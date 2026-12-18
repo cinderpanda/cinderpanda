@@ -2,6 +2,7 @@
 // the model, a step done in the browser, an answer from Studio. Looking at settings is not a test.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { applyDepth } from '../shared/thinking.ts';
 import type { ImageRef, SetupTest } from '../shared/types.ts';
 import type { Host } from './host.ts';
 import type { Images } from './images.ts';
@@ -18,18 +19,20 @@ const result = (checks: Check[], good: string): SetupTest => {
 export async function testLocal(provider: Provider, preferred?: string): Promise<SetupTest> {
   const checks: Check[] = [];
   const s = await provider.status();
-  const up = s.ready || /^Running/.test(s.detail);
-  checks.push({ label: `${s.label} answers on this PC`, ok: up, help: up ? undefined : s.help?.text ?? s.detail });
+  const cloud = provider.kind === 'cloud';
+  const up = cloud || s.ready || /^Running/.test(s.detail);
+  if (!cloud) checks.push({ label: `${s.label} answers on this PC`, ok: up, help: up ? undefined : s.help?.text ?? s.detail });
   if (!up) return result(checks, '');
   const model = s.models.find((m) => m.id === preferred) ?? s.models[0];
-  checks.push({ label: 'It has a chat model', ok: !!model, help: model ? undefined : s.id === 'ollama' ? 'Download one under Settings, Models.' : `Load a model in ${s.label}.` });
+  checks.push({ label: 'It has a chat model', ok: !!model, help: model ? undefined : cloud ? 'Choose a model for the menu first.' : s.id === 'ollama' ? 'Download one under Settings, Models.' : `Load a model in ${s.label}.` });
   if (!model) return result(checks, '');
   const started = Date.now();
   try {
     const turn = await provider.turn({
       taskId: randomUUID(), conversationId: 'setup-test', model: model.id, round: 1, system: 'You are being tested. Do exactly what the user asks.', skills: [],
-      messages: [{ seq: 1, entry: { role: 'user', content: 'Reply with the single word: ready' } }], tools: [], thinking: false,
+      messages: [{ seq: 1, entry: { role: 'user', content: 'Reply with the single word: ready' } }], tools: [], effort: applyDepth('none', model.efforts).effort,
     }, { signal: AbortSignal.timeout(240_000), onText() {}, onThinking() {}, onRelay() {} });
+    if (cloud) checks.push({ label: `${s.label} accepts your key`, ok: true });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const said = turn.text.trim();
     checks.push({ label: said ? `${model.label} replied in ${seconds} seconds: "${said.slice(0, 80)}"` : `${model.label} gives a reply`, ok: !!said, help: said ? undefined : 'It ended without writing anything. Try another model.' });

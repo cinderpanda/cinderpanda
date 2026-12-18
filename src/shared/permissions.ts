@@ -23,6 +23,7 @@ export const OPS = {
   network: { group: 'This PC', label: 'Scripts that use the internet', note: 'The browser has its own settings' },
   'browser.open': { group: 'Browser', label: 'Open websites and search', note: 'Addresses on your own network ask first' },
   'browser.read': { group: 'Browser', label: 'Read pages and take screenshots', note: '' },
+  'pictures.send': { group: 'Browser', label: 'Send screenshots to a cloud model', note: 'Only with your own API keys. Off: the model gets a description made on this PC, or only text' },
   'browser.act': { group: 'Browser', label: 'Click, type and fill in forms', note: 'Buying, sending and deleting always ask' },
   'browser.script': { group: 'Browser', label: 'Run code in a page', note: 'Asks every time', always: true },
   'browser.clipboard': { group: 'Clipboard', label: 'Let pages in Ember\'s browser copy', note: 'Pages can never read your clipboard', binary: true },

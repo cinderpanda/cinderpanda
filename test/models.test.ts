@@ -80,7 +80,7 @@ async function serve(handler: RequestListener) {
   await new Promise((r) => server.once('listening', r));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => { server.closeAllConnections(); server.close(); } };
 }
-const turnOf = (model: string): TurnRequest => ({ taskId: 't', conversationId: 'c', model, round: 1, system: 's', skills: [{ name: 'k', text: 'skill text' }], messages: [{ seq: 1, entry: { role: 'user', content: 'hi' } }], tools: [tool('look', () => '')], thinking: true });
+const turnOf = (model: string): TurnRequest => ({ taskId: 't', conversationId: 'c', model, round: 1, system: 's', skills: [{ name: 'k', text: 'skill text' }], messages: [{ seq: 1, entry: { role: 'user', content: 'hi' } }], tools: [tool('look', () => '')], effort: 'none' });
 const hooks = { signal: new AbortController().signal, onText() {}, onThinking() {}, onRelay() {} };
 
 test('Ollama: paid cloud models are never listed, used or downloaded; downloads report progress', async () => {

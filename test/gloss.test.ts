@@ -1,3 +1,4 @@
+import { DEPTH } from '../src/shared/thinking.ts';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -129,8 +130,9 @@ test('a model stuck in a loop is stopped', async () => {
   assert.equal(runs, LIMITS.repeats);
   const u = setup(Array.from({ length: 99 }, (_, n) => ({ toolCalls: [call('echo', { n })] })), [tool('echo', () => 'x')]);
   await u.ask();
-  assert.equal(u.requests.length, LIMITS.rounds);
+  assert.equal(u.requests.length, DEPTH.medium.rounds + LIMITS.ending); // it may still write an answer
   assert.equal(u.last().task!.state, 'FAILED');
+  assert.match(u.last().task!.error!, /all 30 rounds/);
 });
 
 test('empty, cut-off and unreadable replies do not count as finished', async () => {

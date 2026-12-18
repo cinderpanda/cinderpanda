@@ -1,7 +1,7 @@
 {
   "name": "ember",
   "productName": "Ember",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "A personal AI environment powered by Gloss 1",
@@ -13,6 +13,7 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@fontsource-variable/cascadia-code": "^5.3.1",
     "@fontsource-variable/dm-sans": "^5.3.1",

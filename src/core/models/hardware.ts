@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { totalmem } from 'node:os';
+import { statfs } from 'node:fs/promises';
+import { homedir, totalmem } from 'node:os';
 import type { Fit, Hardware } from '../../shared/types.ts';
 
 const run = (file: string, args: string[]) => new Promise<string>((resolve) => {
@@ -8,7 +9,12 @@ const run = (file: string, args: string[]) => new Promise<string>((resolve) => {
 const GB = 1e9;
 let cached: Promise<Hardware> | undefined;
 
-export function hardware(): Promise<Hardware> { return cached ??= detect(); }
+export async function hardware(): Promise<Hardware> {
+  // Free space changes, so it is looked up each time. Ollama keeps its models in the home folder
+  // unless it was told otherwise.
+  const disk = await statfs(process.env.OLLAMA_MODELS || homedir()).then((s) => (s.bavail * s.bsize) / GB, () => undefined);
+  return { ...(await (cached ??= detect())), diskGb: disk };
+}
 
 async function detect(): Promise<Hardware> {
   const ramGb = totalmem() / GB;

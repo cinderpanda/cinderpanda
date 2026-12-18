@@ -42,9 +42,14 @@ export class Library {
           cards.push({ ...base, maker: n.maker, categories: ['cloud', ...n.categories], caps: m.caps, strengths: n.strengths, limits: 'You paste and copy each round yourself, and what you paste goes to that website. The site decides which model answers.' });
           continue;
         }
+        if (s.kind === 'cloud') {
+          const [maker, rest] = m.id.includes('/') ? m.id.split('/') : [s.label, ''];
+          cards.push({ ...base, maker: rest ? maker : s.label, categories: ['cloud', ...(m.caps.thinking ? ['reasoning' as const] : []), 'general'], caps: m.caps, efforts: m.efforts, context: m.context, free: m.free, price: m.price, strengths: `Runs at ${s.label}, with your own key.`, limits: `What you write, and what Ember reads for you, is sent to ${s.label}.${m.free ? ' Free models have daily limits.' : ' Your account there pays for it.'}` });
+          continue;
+        }
         const known = s.id === 'ollama' ? CATALOG.find((c) => c.model === m.id) : undefined;
         cards.push({
-          ...base, maker: known?.maker ?? '', params: known?.params ?? m.params, quant: m.quant ?? known?.quant, sizeGb: m.sizeGb ?? known?.sizeGb, context: m.context ?? known?.context, caps: m.caps,
+          ...base, maker: known?.maker ?? '', params: known?.params ?? m.params, quant: m.quant ?? known?.quant, sizeGb: m.sizeGb ?? known?.sizeGb, context: m.context ?? known?.context, caps: m.caps, efforts: m.efforts,
           categories: ['local', ...(known?.categories ?? guess(m.caps, m.sizeGb))], tested: known?.tested,
           strengths: known?.strengths ?? 'You added this one yourself, so Ember has no notes about it.', limits: known?.limits ?? (m.caps.tools ? 'Not known.' : 'Cannot use tools.'),
           fit: m.sizeGb ? fitOf(m.sizeGb, hw) : undefined,
@@ -84,7 +89,7 @@ export class Library {
     const { cards } = await this.all();
     const now = cards.find((c) => c.provider === current.provider && c.model === current.model);
     if (pictures) {
-      const sees = cards.filter((c) => c.ready && c.caps.vision && c !== now).sort((a, b) => Number(b.caps.tools) - Number(a.caps.tools))[0];
+      const sees = cards.filter((c) => c.ready && c.caps.vision && c.categories.includes('local') && c !== now).sort((a, b) => Number(b.caps.tools) - Number(a.caps.tools))[0];
       return sees ? { target: { provider: sees.provider, model: sees.model }, label: sees.label, why: 'It can see pictures, on this PC' } : null;
     }
     const local = cards.filter((c) => c.ready && c.categories.includes('local') && c.caps.tools && c !== now && c.fit && FIT_ORDER[c.fit.level] < 3 && (c.sizeGb ?? 0) > (now?.sizeGb ?? 0) * 1.2)

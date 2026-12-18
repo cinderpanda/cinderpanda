@@ -1,6 +1,7 @@
 // Themes. A theme is nine colours; everything else is worked out from them, and every text colour
 // is moved until it is readable on the surface it sits on. So no theme, including the user's own,
 // can end up with text that cannot be read.
+import { m } from './i18n/mark.ts';
 import type { Appearance, Theme, ThemeColors, Typography } from '../shared/types.ts';
 
 type Rgb = [number, number, number];
@@ -44,31 +45,31 @@ export function readable(color: string, on: string[], ratio: number): string {
 
 const ORANGE = '#e8601c';
 const ORANGE_DARK = '#f4732b';
-const t = (id: string, name: string, group: string, dark: boolean, c: Partial<ThemeColors> & Pick<ThemeColors, 'bg' | 'side' | 'text' | 'line'>): Theme => ({
+const theme = (id: string, name: string, group: string, dark: boolean, c: Partial<ThemeColors> & Pick<ThemeColors, 'bg' | 'side' | 'text' | 'line'>): Theme => ({
   id, name, group, dark,
   colors: { chat: c.bg, reply: c.chat ?? c.bg, accent: dark ? ORANGE_DARK : ORANGE, accent2: dark ? '#c9a4ff' : '#6d4bb0', bubble: mix(c.chat ?? c.bg, c.accent ?? (dark ? ORANGE_DARK : ORANGE), dark ? 0.17 : 0.12), ...c },
 });
 
 export const THEMES: Theme[] = [
-  t('ember-day', 'Ember Day', 'Light', false, { bg: '#fcfbfa', side: '#f5f1ee', line: '#e5dcd5', text: '#2b1a14' }),
-  t('sky', 'Sky', 'Light', false, { bg: '#fafcff', side: '#eef3fa', line: '#d8e1ec', text: '#17202e', bubble: '#e3edfa', accent2: '#2563c9' }),
-  t('sage', 'Sage', 'Light', false, { bg: '#fafcf9', side: '#eef3ec', line: '#d9e2d5', text: '#1c261b', bubble: '#e4eede', accent2: '#39764a' }),
-  t('ember-night', 'Ember Night', 'Dark', true, { bg: '#1a1412', side: '#15100e', line: '#372c27', text: '#f4e9e1' }),
-  t('midnight', 'Midnight', 'Dark', true, { bg: '#11151d', side: '#0c1017', line: '#262e3b', text: '#e6ebf3', bubble: '#1f2a3d', accent2: '#8ab4ff' }),
-  t('forest', 'Forest', 'Dark', true, { bg: '#121815', side: '#0d1310', line: '#27332c', text: '#e5eee8', bubble: '#1e2e25', accent2: '#8fd3a6' }),
-  t('porcelain', 'Porcelain', 'Neutral', false, { bg: '#fbfbfb', side: '#f2f2f2', line: '#dedede', text: '#1d1d1d', bubble: '#ebebeb', accent2: '#555555' }),
-  t('graphite', 'Graphite', 'Neutral', true, { bg: '#1e1e1e', side: '#171717', line: '#343434', text: '#ececec', bubble: '#2f2f2f', accent2: '#b5b5b5' }),
-  t('terracotta', 'Terracotta', 'Warm', false, { bg: '#fbf3ea', side: '#f3e5d6', line: '#e2cdb7', text: '#3a2115', bubble: '#f5d9c0', accent: '#d2511a', accent2: '#8a5a1f' }),
-  t('cocoa', 'Cocoa', 'Warm', true, { bg: '#2a1d17', side: '#221712', line: '#4a372d', text: '#f7e8da', bubble: '#4a2d1b', accent2: '#e6bd6a' }),
-  t('blank', 'Blank', 'Minimal', false, { bg: '#ffffff', side: '#ffffff', line: '#ececec', text: '#191919', bubble: '#f4f4f4', accent2: '#555555' }),
-  t('ink', 'Ink', 'Minimal', true, { bg: '#0b0b0b', side: '#0b0b0b', line: '#232323', text: '#ededed', bubble: '#1b1b1b', accent2: '#a8a8a8' }),
-  t('contrast-light', 'Bright Contrast', 'High contrast', false, { bg: '#ffffff', side: '#f0f0f0', line: '#767676', text: '#000000', bubble: '#ffe3d1', accent: '#c23f00', accent2: '#4b00a8' }),
-  t('contrast-dark', 'Dark Contrast', 'High contrast', true, { bg: '#000000', side: '#000000', line: '#8c8c8c', text: '#ffffff', bubble: '#3a1c08', accent: '#ff8a3d', accent2: '#d9b8ff' }),
+  theme('ember-day', 'Ember Day', m('Light'), false, { bg: '#fcfbfa', side: '#f5f1ee', line: '#e5dcd5', text: '#2b1a14' }),
+  theme('sky', 'Sky', m('Light'), false, { bg: '#fafcff', side: '#eef3fa', line: '#d8e1ec', text: '#17202e', bubble: '#e3edfa', accent2: '#2563c9' }),
+  theme('sage', 'Sage', m('Light'), false, { bg: '#fafcf9', side: '#eef3ec', line: '#d9e2d5', text: '#1c261b', bubble: '#e4eede', accent2: '#39764a' }),
+  theme('ember-night', 'Ember Night', m('Dark'), true, { bg: '#1a1412', side: '#15100e', line: '#372c27', text: '#f4e9e1' }),
+  theme('midnight', 'Midnight', m('Dark'), true, { bg: '#11151d', side: '#0c1017', line: '#262e3b', text: '#e6ebf3', bubble: '#1f2a3d', accent2: '#8ab4ff' }),
+  theme('forest', 'Forest', m('Dark'), true, { bg: '#121815', side: '#0d1310', line: '#27332c', text: '#e5eee8', bubble: '#1e2e25', accent2: '#8fd3a6' }),
+  theme('porcelain', 'Porcelain', m('Neutral'), false, { bg: '#fbfbfb', side: '#f2f2f2', line: '#dedede', text: '#1d1d1d', bubble: '#ebebeb', accent2: '#555555' }),
+  theme('graphite', 'Graphite', m('Neutral'), true, { bg: '#1e1e1e', side: '#171717', line: '#343434', text: '#ececec', bubble: '#2f2f2f', accent2: '#b5b5b5' }),
+  theme('terracotta', 'Terracotta', m('Warm'), false, { bg: '#fbf3ea', side: '#f3e5d6', line: '#e2cdb7', text: '#3a2115', bubble: '#f5d9c0', accent: '#d2511a', accent2: '#8a5a1f' }),
+  theme('cocoa', 'Cocoa', m('Warm'), true, { bg: '#2a1d17', side: '#221712', line: '#4a372d', text: '#f7e8da', bubble: '#4a2d1b', accent2: '#e6bd6a' }),
+  theme('blank', 'Blank', m('Minimal'), false, { bg: '#ffffff', side: '#ffffff', line: '#ececec', text: '#191919', bubble: '#f4f4f4', accent2: '#555555' }),
+  theme('ink', 'Ink', m('Minimal'), true, { bg: '#0b0b0b', side: '#0b0b0b', line: '#232323', text: '#ededed', bubble: '#1b1b1b', accent2: '#a8a8a8' }),
+  theme('contrast-light', 'Bright Contrast', m('High contrast'), false, { bg: '#ffffff', side: '#f0f0f0', line: '#767676', text: '#000000', bubble: '#ffe3d1', accent: '#c23f00', accent2: '#4b00a8' }),
+  theme('contrast-dark', 'Dark Contrast', m('High contrast'), true, { bg: '#000000', side: '#000000', line: '#8c8c8c', text: '#ffffff', bubble: '#3a1c08', accent: '#ff8a3d', accent2: '#d9b8ff' }),
 ];
 
 export const COLOR_NAMES: [keyof ThemeColors, string][] = [
-  ['accent', 'Accent'], ['accent2', 'Second accent'], ['bg', 'Background'], ['side', 'Sidebar'], ['chat', 'Conversation'],
-  ['bubble', 'Your messages'], ['reply', 'Ember\'s messages'], ['line', 'Borders'], ['text', 'Text'],
+  ['accent', m('Accent')], ['accent2', m('Second accent')], ['bg', m('Background')], ['side', m('Sidebar')], ['chat', m('Conversation')],
+  ['bubble', m('Your messages')], ['reply', m('Ember\'s messages')], ['line', m('Borders')], ['text', m('Text')],
 ];
 
 export const findTheme = (id: string, a: Appearance): Theme | undefined => [...a.custom, ...THEMES].find((x) => x.id === id);

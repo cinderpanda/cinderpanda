@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
@@ -33,6 +34,7 @@ const finish = async () => {
 };
 const answer = () => page.locator('article.reply').last().locator('.prose').last().innerText();
 try {
+  await settle(page);
   await page.getByText('What are we working on?').waitFor();
   const png = await page.evaluate(async () => {
     const c = new OffscreenCanvas(500, 300); const x = c.getContext('2d');

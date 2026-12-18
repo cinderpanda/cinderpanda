@@ -1,4 +1,5 @@
 // What the companion does is read from the real task. It never acts on a timer or a guess.
+import { m } from './i18n/mark.ts';
 import { isFinal, type Step, type Task } from '../shared/types.ts';
 
 export type Pose = 'idle' | 'thinking' | 'searching' | 'reading' | 'coding' | 'executing' | 'writing' | 'waiting' | 'completed' | 'error';
@@ -17,6 +18,6 @@ export function poseFor(task: Task | undefined, draft = ''): Pose {
 
 // Plain words for screen readers and the tooltip.
 export const POSE_TEXT: Record<Pose, string> = {
-  idle: 'Ember is relaxing', thinking: 'Ember is thinking', searching: 'Ember is searching', reading: 'Ember is reading', coding: 'Ember is writing code',
-  executing: 'Ember is running something', writing: 'Ember is writing', waiting: 'Ember is waiting for you', completed: 'Ember is done', error: 'Something went wrong',
+  idle: m('Ember is relaxing'), thinking: m('Ember is thinking'), searching: m('Ember is searching'), reading: m('Ember is reading'), coding: m('Ember is writing code'),
+  executing: m('Ember is running something'), writing: m('Ember is writing'), waiting: m('Ember is waiting for you'), completed: m('Ember is done'), error: m('Something went wrong'),
 };

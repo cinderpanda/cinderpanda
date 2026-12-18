@@ -4,7 +4,8 @@
 // programs, values worked out while running, code built from text) makes the script "unclear", and
 // unclear scripts always need the user. So a trick this file misses leads to a question, not to
 // something running by itself.
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
+import { SECRET_NAME } from '../redact.ts';
 import { resolvePath } from '../tools/paths.ts';
 import type { Operation } from './guard.ts';
 import type { Cmd, Method, Parsed } from './parse.ts';
@@ -61,6 +62,20 @@ const BLOCKED = {
 };
 const BY_HAND = 'The user can do it in an administrator window. Or find a way that needs no such rights.';
 
+// Where the registry keeps environment variables, or a key above it, whose listing shows them too.
+const ENVIRONMENT = /[\\/]environment([\\/\s"']|$)/i;
+const ABOVE_IT = /^(registry::)?(hk(cu|lm|u)|hkey_(current_user|local_machine|users)):?[\\/]*(s-1-[\d-]+|system([\\/][^\\/]+([\\/]control([\\/]session manager)?)?)?)?[\\/]*$/i;
+const showsEnvironment = (key: string) => ENVIRONMENT.test(key) || ABOVE_IT.test(key.replace(/[\\/][^\\/]*[*?[].*$/, '\\'));
+
+// Other ways to write a place on this PC, such as \\?\C:\x, \\localhost\C$\x and C:\x::$DATA, so
+// that they meet the same rules as C:\x.
+function onThisPc(file: string): string {
+  const plain = file.replace(/^[\\/]{2}[?.][\\/](?=[a-z]:)/i, '').replace(/^[\\/]{2}[?.][\\/]unc[\\/]/i, '\\\\').replace(/::?\$data$/i, '');
+  const shared = /^[\\/]{2}([^\\/]+)[\\/]([a-z])\$(.*)$/i.exec(plain);
+  const here = shared && (/^(localhost|127\.[\d.]+|0--1\.ipv6-literal\.net)$/i.test(shared[1]) || shared[1].toLowerCase() === hostname().toLowerCase());
+  return here ? `${shared[2]}:${shared[3]}` : plain;
+}
+
 // What a script may be made of and still count as fully understood.
 const PLAIN = set(`ScriptBlockAst NamedBlockAst StatementBlockAst PipelineAst CommandAst CommandExpressionAst CommandParameterAst AssignmentStatementAst VariableExpressionAst
 StringConstantExpressionAst ExpandableStringExpressionAst ConstantExpressionAst MemberExpressionAst InvokeMemberExpressionAst TypeExpressionAst ConvertExpressionAst TypeConstraintAst IndexExpressionAst
@@ -68,7 +83,7 @@ ArrayLiteralAst ArrayExpressionAst HashtableAst ParenExpressionAst SubExpression
 WhileStatementAst SwitchStatementAst TryStatementAst CatchClauseAst BreakStatementAst ContinueStatementAst ReturnStatementAst ThrowStatementAst FileRedirectionAst MergingRedirectionAst
 FunctionDefinitionAst ParamBlockAst ParameterAst`);
 const SAFE_TYPES = new RegExp('^(System\\.(' + [
-  'String|Char|Boolean|S?Byte|U?Int(16|32|64)|Single|Double|Decimal|Math|DateTime|DateTimeOffset|TimeSpan|Guid|Version|Uri|Array|Object|Void|Convert|BitConverter|Environment|StringComparison|StringSplitOptions|DayOfWeek',
+  'String|Char|Boolean|S?Byte|U?Int(16|32|64)|Single|Double|Decimal|Math|DateTime|DateTimeOffset|TimeSpan|TimeZoneInfo|Guid|Version|Uri|Array|Object|Void|Convert|BitConverter|Environment|StringComparison|StringSplitOptions|DayOfWeek',
   'Text\\.(Encoding|StringBuilder|UTF8Encoding|RegularExpressions\\.\\w+)', 'Globalization\\.\\w+', 'Collections\\.(ArrayList|Hashtable|Specialized\\.OrderedDictionary|Generic\\..+)',
   'IO\\.(Path|File|Directory|FileInfo|DirectoryInfo)', 'Management\\.Automation\\.(PSObject|PSCustomObject|SwitchParameter)',
 ].join('|') + ')(\\[\\])?|ordered|pscustomobject)$', 'i');
@@ -78,7 +93,6 @@ appendline toarray add count`);
 const SAFE_STATIC = /^System\.(String|Char|Math|DateTime|DateTimeOffset|TimeSpan|Guid|Version|Array|U?Int(16|32|64)|Double|Decimal|IO\.Path|Text\.RegularExpressions\.Regex|BitConverter)$/;
 const IO_READ = /^(readalltext|readalllines|readallbytes|readlines|exists|getfiles|getdirectories|getfilesystementries|enumeratefiles|enumeratedirectories|getlastwritetime|getcreationtime|getattributes)$/;
 const IO_WRITE = /^(writealltext|writealllines|writeallbytes|appendalltext|appendalllines|create|createdirectory|copy|move|createtext|setattributes|setlastwritetime|replace)$/;
-const SECRET_NAME = /token|secret|passw|api_?key|credential|private/i;
 
 type FileOp = 'files.read' | 'files.write' | 'files.delete';
 type Undo = Operation['undo'];
@@ -145,7 +159,7 @@ class Analysis {
     if (value === null) return this.add({ op, risk, unclear: true, undo, why: `It ${VERB[op]} something that is only decided while it runs.` });
     const drive = /^(?:microsoft\.powershell\.core\\)?(registry|[a-z]{2,})::?/i.exec(value);
     if (drive && !/^filesystem$/i.test(drive[1])) return this.drive(drive[1].toLowerCase(), value, op);
-    let file = value.replace(/^.*filesystem::/i, '');
+    let file = onThisPc(value.replace(/^.*filesystem::/i, ''));
     if (!/^([a-z]:[\\/]|[a-z]:$|~|%|[\\/]{2})/i.test(file)) {
       if (this.moves || /^[a-z]:|^[\\/]/i.test(file)) return this.add({ op, risk, unclear: true, undo, why: `It ${VERB[op]} "${file}", and which folder that is in is only decided while it runs.` });
       file = `${this.cwd}\\${file}`;
@@ -164,6 +178,7 @@ class Analysis {
     if (drive === 'env') return looking ? this.add({ op: 'secrets', risk: 'restricted', target: value, why: 'Environment variables can hold keys and tokens.' }) : this.unclear('It changes environment variables.');
     if (/^(hk|registry)/.test(drive)) {
       if (SECURITY_KEYS.test(value)) return this.block(looking ? 'This part of the registry holds security data.' : BLOCKED.guard, { target: value });
+      if (looking && showsEnvironment(value)) return this.add({ op: 'secrets', risk: 'restricted', target: value, why: 'Environment variables can hold keys and tokens.' });
       return this.add(looking ? { op: 'powershell.read', target: value } : { op: 'system.change', risk: 'high', target: value, undo: 'partly', why: 'Changes the Windows registry.' });
     }
     if (drive === 'cert') return this.add({ op: 'secrets', risk: 'restricted', target: value, why: 'This is where certificates and their keys are kept.' });
@@ -196,7 +211,7 @@ class Analysis {
     if (c.splat) this.unclear(`The options of ${c.name} are only decided while it runs.`);
     if (c.bad) this.unclear(`Ember could not match the options of ${c.name}.`);
     if (param(c, ['OutVariable', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'PipelineVariable'])) this.unclear('It stores results in a way Ember can\'t follow.');
-    if (param(c, ['CimSession', 'Session']) || (param(c, ['ComputerName']) && !NET.test(name))) this.add({ op: 'network', risk: 'high', target: names('ComputerName'), why: 'Works on another computer.' });
+    if (param(c, ['CimSession', 'Session']) || (param(c, ['ComputerName']) && !NET.test(name) && name !== 'test-connection')) this.add({ op: 'network', risk: 'high', target: names('ComputerName'), why: 'Works on another computer.' });
 
     if (name === 'set-netfirewallprofile' && param(c, ['Enabled']) && !/^(true|1)$/i.test(names('Enabled') ?? '')) return this.block(BLOCKED.guard, { instead: 'Allow one program through the firewall instead of turning it off.' });
     if (/-service$/.test(name) && !LOOK.has(name) && param(c, ['Name', 'DisplayName', 'InputObject'])?.v?.some((n) => GUARDS.test(n))) return this.block(BLOCKED.guard);
@@ -214,7 +229,7 @@ class Analysis {
     if (name === 'set-clipboard') return this.add({ op: 'clipboard.write', risk: 'moderate', target: 'Your clipboard', undo: 'no', why: 'Replaces what you copied last.' });
     if (name === 'clear-recyclebin') return this.add({ op: 'files.delete', risk: 'high', target: 'The Recycle Bin', undo: 'no', why: 'Empties the Recycle Bin for good.' });
     if (SOFTWARE.test(name)) return this.add({ op: 'software', risk: 'high', target: names('Name', 'Package', 'Path'), undo: 'partly', why: 'Installs or removes software.' });
-    if (name === 'test-connection' || name === 'resolve-dnsname') return this.add({ op: 'network', risk: 'low', target: names('TargetName', 'Name'), why: 'Contacts another computer.' });
+    if (name === 'test-connection' || name === 'resolve-dnsname') return this.contact(param(c, ['TargetName', 'ComputerName', 'Name'])?.v ?? [null]);
     if (NET.test(name)) return this.net(c, name);
     if (name === 'remove-item') return this.places(c, 'files.delete', PATHS, 'no');
     if (name === 'new-item') {
@@ -231,6 +246,11 @@ class Analysis {
     if (SETTINGS.test(name)) {
       return this.add({ op: 'system.change', risk: 'high', target: names('Name', 'DisplayName', 'TaskName', 'Id', 'InputObject'), undo: 'partly', why: name === 'stop-process' ? 'Closes programs. Unsaved work in them is lost.' : 'Changes how Windows is set up.' });
     }
+    if (/^get-(ciminstance|wmiobject)$/.test(name)) {
+      const what = param(c, ['ClassName', 'Class', 'Query']);
+      if (!what?.v) return this.unclear('It looks something up that is only decided while it runs.');
+      if (/win32_environment/i.test(what.v.join())) return this.add({ op: 'secrets', risk: 'restricted', target: what.v.join(), why: 'Environment variables can hold keys and tokens.' });
+    }
     if (READ.has(name)) return this.places(c, 'files.read', PATHS);
     if (/^(set|push|pop)-location$/.test(name)) return; // harmless itself; see `moves`
     if (name === 'new-object') {
@@ -241,6 +261,13 @@ class Analysis {
     if (name === 'foreach-object' && param(c, ['MemberName'])) return this.method({ type: null, name: names('MemberName') ?? null, args: [] });
     if (name === 'tee-object') return param(c, PATHS) ? this.places(c, 'files.write', PATHS, 'no') : param(c, ['Variable']) ? this.unclear('It stores results in a way Ember can\'t follow.') : undefined;
     if (!LOOK.has(name)) this.unclear(`Ember has no safety rule for ${c.name}.`);
+  }
+
+  // Just asking for a name can carry something out, hidden in the name. A short, fixed one can't.
+  private contact(names: (string | null)[]) {
+    if (this.p.variables.some((v) => /^(env:|home$)/i.test(v))) names = [null]; // facts about this PC could be in the name
+    const plain = names.every((n) => n !== null && n.length <= 60 && n.split('.').every((x) => x.length <= 24));
+    this.add(plain ? { op: 'network', risk: 'low', target: names.join(' '), why: 'Contacts another computer.' } : { op: 'network', risk: 'moderate', target: names.map((n) => n ?? '?').join(' '), unclear: names.includes(null), why: names.includes(null) ? 'It contacts an address that is only decided while it runs.' : 'Connects to the internet and could send or download data.' });
   }
 
   private async net(c: Cmd, name: string): Promise<void> {
@@ -271,11 +298,12 @@ class Analysis {
     if (name === 'netsh.exe' && /firewall/i.test(shown) && /\boff\b|disable/i.test(shown)) return this.block(BLOCKED.guard);
     if (/^(sc|net|net1)\.exe$/.test(name) && has(/^(stop|delete|config|pause)$/i) && has(GUARDS)) return this.block(BLOCKED.guard);
     if (name === 'reg.exe' && SECURITY_KEYS.test(shown)) return this.block(/^query$/i.test(first ?? '') ? 'This part of the registry holds security data.' : BLOCKED.guard);
+    if (name === 'reg.exe' && /^(query|export|save)$/i.test(first ?? '') && (ENVIRONMENT.test(shown) || (ABOVE_IT.test(c.args[1] ?? '') && (has(/^\/s$/i) || !/^query$/i.test(first ?? ''))))) return this.add({ op: 'secrets', risk: 'restricted', target: line, why: 'Environment variables can hold keys and tokens.' });
     if (SHELLS.has(name)) {
       if (/^(powershell|pwsh)\.exe$/.test(name) && has(/^[-/]e(c|n|nc\w*)?$/i)) return this.block(BLOCKED.hidden, { instead: 'Write the script in plain text.' });
       return this.unclear(`It starts ${label} with commands of its own.`);
     }
-    if (LOOK_PROGRAMS.has(name) && real) return this.add(/^(ping|nslookup|tracert)/.test(name) ? { op: 'network', risk: 'low', target: line, why: 'Contacts another computer.' } : { op: 'powershell.read' });
+    if (LOOK_PROGRAMS.has(name) && real) return /^(ping|nslookup|tracert)/.test(name) ? this.contact(c.args) : this.add({ op: 'powershell.read' });
     if (SOFTWARE_PROGRAMS[name]?.test(first ?? 'install')) return this.add({ op: 'software', risk: 'high', target: line, undo: 'partly', why: 'Installs, updates or removes software.' });
     if (name === 'winget.exe' && /^(list|search|show|--version)$/i.test(first ?? '')) return this.add({ op: 'network', risk: 'low', why: 'Asks Windows\' app catalogue.' });
     if (real && ((name === 'reg.exe' && /^query$/i.test(first ?? '')) || (name === 'sc.exe' && /^(query|queryex|qc)$/i.test(first ?? '')))) return this.add({ op: 'powershell.read', target: line });

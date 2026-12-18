@@ -7,7 +7,7 @@ dialog::backdrop { background: rgb(12 8 6 / .46); }
 .settings[open] { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); }
 .settings nav { display: flex; flex-direction: column; gap: .2rem; padding: 1.1rem .75rem; background: var(--side); color: var(--on-side); border-right: 1px solid var(--line); }
 .settings nav h2 { padding: .1rem .6rem .9rem; font-size: 1.1rem; }
-.settings nav button { justify-content: flex-start; gap: .65rem; border: 0; background: none; color: var(--side-soft); }
+.settings nav button { justify-content: flex-start; text-align: left; gap: .65rem; border: 0; background: none; color: var(--side-soft); }
 .settings nav button:hover, .settings nav [aria-current] { background: var(--side-hover); color: var(--on-side); }
 .settings nav [aria-current] svg { color: var(--ember); }
 .settings-page { display: flex; flex-direction: column; gap: calc(1rem * var(--d)); min-height: 0; overflow-y: auto; padding: 0 1.5rem 1.5rem; }

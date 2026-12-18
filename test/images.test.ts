@@ -74,7 +74,7 @@ test('Ollama and the OpenAI-style servers get pictures in their own format', asy
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const b64 = Buffer.from(PNG).toString('base64');
-  const req = { taskId: 't', conversationId: 'c', model: 'm', round: 1, system: '', skills: [], tools: [], thinking: false, messages: [{ seq: 1, entry: { role: 'user' as const, content: 'what is it', pictures: [b64] } }] };
+  const req = { taskId: 't', conversationId: 'c', model: 'm', round: 1, system: '', skills: [], tools: [], messages: [{ seq: 1, entry: { role: 'user' as const, content: 'what is it', pictures: [b64] } }] };
   const hooks = { signal: AbortSignal.timeout(5000), onText() {}, onThinking() {}, onRelay() {} };
   await new OllamaProvider(url).turn(req, hooks);
   await new OpenAiLocalProvider(LOCAL_RUNTIMES[0], url).turn(req, hooks);
@@ -125,4 +125,21 @@ test('deleting a chat deletes its pictures', async () => {
   assert.ok(!readdirSync(join(dataDir, 'images')).length);
   assert.ok(readFileSync(join(dataDir, 'ember.db')).length);
   await core.close();
+});
+
+test('a screenshot is gone after the task, unless the user keeps it', async () => {
+  const dir = tempDir();
+  const images = new Images(dir, async () => 'text');
+  const a = await images.save('Screenshot', PNG, true);
+  const b = await images.save('Screenshot', PNG, true);
+  const own = await images.save('mine', PNG);
+  await images.text(a);
+  await images.keep(b);
+  await images.forget([a, b, own]);
+  assert.deepEqual([images.exists(a), images.exists(b), images.exists(own)], [false, true, true]);
+  assert.equal(readdirSync(dir).filter((f) => f.includes(a.id)).length, 0, 'the text found in it is gone too');
+  const shown = await images.forModel([{ seq: 1, entry: { role: 'tool', callId: 'x', name: 'browser_screenshot', content: 'Took it.', images: [a] } }], 'see');
+  assert.match(shown.entries[0].entry.content, /deleted after use/);
+  const crash = await images.save('Screenshot', PNG, true);
+  assert.equal(new Images(dir).exists(crash), false, 'one left over from a crash is deleted at the next start');
 });

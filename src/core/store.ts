@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
 import type { Conversation, ImageRef, Message, Settings, SetupTest, Step, Task, TaskState } from '../shared/types.ts';
+import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
+import type { CloudConnection } from '../shared/cloud.ts';
 import type { ModelMessage } from './providers/types.ts';
 
 const SCHEMA = `
@@ -40,10 +42,11 @@ CREATE INDEX IF NOT EXISTS audit_by_time ON audit(at);
 `;
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', localThinking: false,
+  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', depth: 'medium', newChatDepth: 'last', limits: DEFAULT_LIMITS,
+  language: 'system', tour: { welcomed: false, again: false },
   appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
-  companion: { show: true, calm: false }, roblox: true, browserWidth: 45,
+  companion: { show: true, calm: false }, roblox: true, keepScreenshots: false, browserWidth: 45,
 };
 
 type Row = Record<string, any>;
@@ -56,7 +59,7 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec(SCHEMA);
     // Columns that came later. Chats from older versions are kept as they are.
-    for (const table of ['messages', 'steps']) {
+    for (const table of ['messages', 'steps', 'tasks']) {
       const has = (this.db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).some((c) => c.name === 'extra');
       if (!has) this.db.exec(`ALTER TABLE ${table} ADD COLUMN extra TEXT`);
     }
@@ -126,11 +129,12 @@ export class Store {
 
   // ---- tasks and steps ----
   saveTask(t: Task) {
-    this.db.prepare(`INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?)
+    const extra = JSON.stringify({ depth: t.depth, plan: t.plan, usage: t.usage, waited: t.waited });
+    this.db.prepare(`INSERT INTO tasks (id, conversation_id, message_id, provider, model, state, error, started_at, finished_at, extra) VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, error = excluded.error,
-        provider = excluded.provider, model = excluded.model, finished_at = excluded.finished_at`)
+        provider = excluded.provider, model = excluded.model, finished_at = excluded.finished_at, extra = excluded.extra`)
       .run(t.id, t.conversationId, t.messageId, t.provider, t.model, t.state, t.error ?? null,
-        t.startedAt, t.finishedAt ?? null);
+        t.startedAt, t.finishedAt ?? null, extra);
   }
   getTask(id: string): Task | undefined {
     const r = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Row | undefined;
@@ -140,7 +144,7 @@ export class Store {
     const steps = this.db.prepare('SELECT * FROM steps WHERE task_id = ? ORDER BY seq').all(r.id) as Row[];
     return {
       id: r.id, conversationId: r.conversation_id, messageId: r.message_id, provider: r.provider, model: r.model,
-      state: r.state as TaskState, error: opt(r.error), startedAt: r.started_at, finishedAt: opt(r.finished_at),
+      state: r.state as TaskState, error: opt(r.error), startedAt: r.started_at, finishedAt: opt(r.finished_at), ...(r.extra ? JSON.parse(r.extra) : {}),
       steps: steps.map((s) => ({
         id: s.id, taskId: s.task_id, seq: s.seq, kind: s.kind, title: s.title, status: s.status,
         callId: opt(s.call_id), input: opt(s.input), output: opt(s.output),
@@ -153,7 +157,7 @@ export class Store {
       ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status,
         input = excluded.input, output = excluded.output, finished_at = excluded.finished_at, extra = excluded.extra`)
       .run(s.id, s.taskId, s.seq, s.kind, s.title, s.status, s.callId ?? null, s.input ?? null,
-        s.output ?? null, s.startedAt, s.finishedAt ?? null, s.images?.length ? JSON.stringify({ images: s.images }) : null);
+        s.output ?? null, s.startedAt, s.finishedAt ?? null, s.images?.length || s.note ? JSON.stringify({ images: s.images, note: s.note }) : null);
   }
   // After a crash nothing is really running. Actions that had started get status "unknown":
   // they may have finished, so they are never run again automatically.
@@ -212,14 +216,21 @@ export class Store {
     return { ...DEFAULT_PERMISSIONS, ...saved, rules: { ...DEFAULT_PERMISSIONS.rules, ...saved?.rules } };
   }
   savePermissions(patch: Partial<Permissions>): Permissions { const next = { ...this.getPermissions(), ...patch }; this.keep('permissions', next); return next; }
+  getConnections(): CloudConnection[] { return this.value('connections') ?? []; }
+  saveConnections(list: CloudConnection[]) { this.keep('connections', list); }
+  getOwnSkills(): Record<string, string> { return this.value('skills') ?? {}; }
+  saveOwnSkills(list: Record<string, string>) { this.keep('skills', list); }
   getTests(): Record<string, SetupTest> { return this.value('tests') ?? {}; }
   saveTest(id: string, test: SetupTest) { this.keep('tests', { ...this.getTests(), [id]: test }); }
   getSettings(): Settings {
-    const saved = this.value<Partial<Settings>>('settings') ?? {};
+    const { localThinking, ...saved } = this.value<Partial<Settings> & { localThinking?: boolean }>('settings') ?? {};
+    // The old switch for local models became the six modes. What it did stays as it was.
+    if (localThinking !== undefined && !isDepth(saved.depth)) saved.depth = localThinking ? 'medium' : 'none';
     const d = DEFAULT_SETTINGS;
     // Groups are filled in one by one, so a setting added later gets its default.
     return {
       ...d, ...saved, appearance: { ...d.appearance, ...saved.appearance }, typography: { ...d.typography, ...saved.typography }, companion: { ...d.companion, ...saved.companion },
+      limits: { ...d.limits, ...saved.limits }, tour: { ...d.tour, ...saved.tour },
     };
   }
   saveSettings(patch: Partial<Settings>): Settings {

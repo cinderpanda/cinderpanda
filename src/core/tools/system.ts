@@ -14,6 +14,7 @@ $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 [pscustomobject]@{
   Computer = $env:COMPUTERNAME
   Windows = "$($os.Caption) (build $($os.BuildNumber))"
+  Time = '{0:yyyy-MM-dd HH:mm}, time zone {1}, UTC{0:zzz}' -f (Get-Date), [TimeZoneInfo]::Local.Id
   Uptime = ((Get-Date) - $os.LastBootUpTime).ToString('d\\.hh\\:mm')
   CPU = "$($cpu.Name.Trim()), $($cpu.NumberOfLogicalProcessors) threads, $($cpu.LoadPercentage)% load"
   Memory = "{0:N1} GB free of {1:N1} GB" -f ($os.FreePhysicalMemory / 1MB), ($os.TotalVisibleMemorySize / 1MB)
@@ -39,8 +40,8 @@ Get-Process | Group-Object ProcessName | ForEach-Object {
 export const systemTools: Tool[] = [
   {
     name: 'get_system_info', kind: 'system', doing: 'reading', params: {},
-    description: 'Windows version, uptime, CPU load, memory, graphics and free disk space.',
-    plan: () => ({ title: 'Checking system information', ...looking('Windows version, memory, processor, graphics and disk space'), run: fixed(INFO) }),
+    description: 'Windows version, uptime, time and time zone, CPU load, memory, graphics and free disk space.',
+    plan: () => ({ title: 'Checking system information', ...looking('Windows version, computer name, time zone, memory, processor, graphics and disk space'), run: fixed(INFO) }),
   },
   {
     name: 'list_installed_apps', kind: 'system', doing: 'searching',

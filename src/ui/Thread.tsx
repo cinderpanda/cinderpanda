@@ -1,3 +1,4 @@
+import { m, t, tc, useLanguage } from './i18n/index.ts';
 import lua from 'highlight.js/lib/languages/lua';
 import powershell from 'highlight.js/lib/languages/powershell';
 import { common } from 'lowlight';
@@ -69,7 +70,7 @@ function Reply({ message: m, by, draft, children }: { message: Message; by?: str
       {m.task && <Activity task={m.task} writing={!!text?.trim()} />}
       {text && <div ref={body}><Prose text={text} /></div>}
       {children}
-      {!live && m.content && <footer className="reply-foot"><CopyButton label="Copy message" text={() => ({ text: m.content, html: body.current ? cleanHtml(body.current) : undefined })} />{by && <span>{by}</span>}</footer>}
+      {!live && m.content && <footer className="reply-foot"><CopyButton label={t('Copy message')} text={() => ({ text: m.content, html: body.current ? cleanHtml(body.current) : undefined })} />{by && <span>{by}</span>}</footer>}
     </article>
   );
 }
@@ -89,13 +90,13 @@ export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
     return () => { gone = true; };
   }, [ask, task.id]);
   if (!final || (task.state === 'COMPLETED' && !(noTools && better))) return null;
-  const text = { CANCELLED: 'You stopped this.', INTERRUPTED: 'Ember closed before this was finished.', COMPLETED: 'This model can\'t use tools.', FAILED: task.error }[task.state as 'FAILED'] ?? '';
+  const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Ember closed before this was finished.'), COMPLETED: m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
   const done = task.state === 'COMPLETED';
   return (
     <div className={`outcome${task.state === 'FAILED' ? ' bad' : ''}`}>
-      <span>{text}</span>
-      {last && !done && <button onClick={() => onResume()}><RotateCw size={14} />{task.state === 'FAILED' ? 'Try again' : 'Continue'}</button>}
-      {better && <button title={better.why} onClick={() => (done ? onUse(better.target) : onResume(better.target))}><ArrowLeftRight size={14} />{done ? 'Use' : 'Continue with'} {better.label}</button>}
+      <span>{tc(text)}</span>
+      {last && !done && <button onClick={() => onResume()}><RotateCw size={14} />{task.state === 'FAILED' ? t('Try again') : t('Continue')}</button>}
+      {better && <button title={tc(better.why)} onClick={() => (done ? onUse(better.target) : onResume(better.target))}><ArrowLeftRight size={14} />{done ? t('Use {0}', better.label) : t('Continue with {0}', better.label)}</button>}
     </div>
   );
 }
@@ -105,7 +106,7 @@ const Prose = memo(({ text }: { text: string }) => (
     <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { languages: LANGUAGES }]]} components={{
       a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
       // Pictures from the internet are not loaded: a web address can carry private data out.
-      img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || 'Picture'}</a>,
+      img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || t('Picture')}</a>,
       pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
       table: ({ children }) => <div className="table"><table>{children}</table></div>,
     }}>{text}</Markdown>
@@ -114,5 +115,6 @@ const Prose = memo(({ text }: { text: string }) => (
 
 function CodeBlock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
-  return <div className="code"><CopyButton label="Copy code" text={() => ref.current?.textContent ?? ''} /><pre ref={ref}>{children}</pre></div>;
+  useLanguage();
+  return <div className="code"><CopyButton label={t('Copy code')} text={() => ref.current?.textContent ?? ''} /><pre ref={ref}>{children}</pre></div>;
 }

@@ -3,6 +3,7 @@ import { Copy, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ImageRef, TextPart } from '../shared/types.ts';
 import { api, copyImage } from './bridge.ts';
+import { t, tc } from './i18n/index.ts';
 
 const MAX_SIDE = 2048;
 const MAX_TEXT = 400_000;
@@ -35,14 +36,14 @@ export async function attach(file: File): Promise<Attachment> {
   const key = crypto.randomUUID();
   if (/^(image\/(?!svg)|$)/.test(file.type) && !/\.(txt|md|json|log|lua|luau)$/i.test(file.name)) {
     try { return { key, image: await api('addImage', { name: file.name, data: await redraw(file) }) }; } catch (e) {
-      if (file.type) throw new Error(e instanceof DOMException ? `${file.name} could not be opened as a picture. PNG, JPEG, WebP, GIF, BMP and AVIF work.` : String((e as Error).message));
+      if (file.type) throw new Error(e instanceof DOMException ? t('{0} could not be opened as a picture. PNG, JPEG, WebP, GIF, BMP and AVIF work.', file.name) : String((e as Error).message));
     }
   }
-  if (file.size > MAX_TEXT) throw new Error(`${file.name} is too large to attach. Tell Ember where it is and ask to read it instead.`);
+  if (file.size > MAX_TEXT) throw new Error(t('{0} is too large to attach. Tell Ember where it is and ask to read it instead.', file.name));
   const bytes = new Uint8Array(await file.arrayBuffer());
   let text: string;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = '\0'; }
-  if (text.includes('\0')) throw new Error(`${file.name} can't be attached. Ember takes pictures and plain text files.`);
+  if (text.includes('\0')) throw new Error(t('{0} can\'t be attached. Ember takes pictures and plain text files.', file.name));
   return { key, file: { name: file.name, text } };
 }
 
@@ -61,19 +62,22 @@ const load = (image: ImageRef) => {
   }
   return url;
 };
-function usePicture(image: ImageRef) {
+function usePicture(image: ImageRef, live: boolean) {
   const [src, setSrc] = useState<string | null>('');
-  useEffect(() => { let gone = false; load(image).then((s) => { if (!gone) setSrc(s); }, () => { if (!gone) setSrc(null); }); return () => { gone = true; }; }, [image.id]);
+  useEffect(() => { let gone = false; load(image).then((s) => { if (!gone) setSrc(s); }, () => { if (!gone) setSrc(null); }); return () => { gone = true; if (image.temp) loaded.delete(image.id); }; }, [image.id, live]);
   return src;
 }
 
-export function Picture({ image }: { image: ImageRef }) {
-  const src = usePicture(image);
+// Screenshots are temporary: once the task is over they are deleted, unless the user keeps them.
+export function Picture({ image, live = false }: { image: ImageRef; live?: boolean }) {
+  const src = usePicture(image, live);
   const [open, setOpen] = useState(false);
-  if (src === null) return <span className="picture gone">{image.name} is gone</span>;
+  const [kept, setKept] = useState(false);
+  if (src === null) return <span className="picture gone">{image.temp ? t('Deleted after use: {0}', tc(image.name)) : t('{0} is gone', image.name)}</span>;
   return (
     <>
-      <button type="button" className="picture" onClick={() => setOpen(true)} aria-label={`Show ${image.name}`} title={image.name}>{src && <img src={src} alt={image.name} />}</button>
+      <button type="button" className="picture" onClick={() => setOpen(true)} aria-label={t('Show {0}', tc(image.name))} title={tc(image.name)}>{src && <img src={src} alt={image.name} />}</button>
+      {live && image.temp && src && <button type="button" className="link" disabled={kept} onClick={() => { api('keepImage', { image }).then(() => setKept(true), () => {}); }}>{kept ? t('Will be kept') : t('Keep this picture')}</button>}
       {open && src && <Viewer image={image} src={src} onClose={() => setOpen(false)} />}
     </>
   );
@@ -85,9 +89,9 @@ function Viewer({ image, src, onClose }: { image: ImageRef; src: string; onClose
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="viewer" onCancel={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} aria-label={image.name}>
-      <header><b>{image.name}</b><span>{image.width} × {image.height}</span>
-        <button onClick={() => { copyImage(image).then(() => setNote('Copied'), () => setNote('Could not copy')); }}><Copy size={15} />{note || 'Copy picture'}</button>
-        <button className="icon" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      <header><b>{tc(image.name)}</b><span>{image.width} × {image.height}</span>
+        <button onClick={() => { copyImage(image).then(() => setNote(t('Copied')), () => setNote(t('Could not copy'))); }}><Copy size={15} />{note || t('Copy picture')}</button>
+        <button className="icon" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
       </header>
       <img src={src} alt={image.name} />
     </dialog>

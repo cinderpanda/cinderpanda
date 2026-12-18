@@ -20,7 +20,7 @@ Use `find` in browser_read on long pages. For facts from the web, open the sourc
 ## Looking
 
 - browser_read is for words. browser_screenshot is for looks: layout, colours, pictures, charts.
-- If you can't see pictures, you only get the text in a screenshot. Then don't judge how a page looks. Say that a model that can see is needed.
+- If you can't see pictures, a model on this PC describes the screenshot to you, or you get only its text. Say which it was when it matters.
 - browser_select_text marks something on the page for the user.
 
 ## Testing a web app
@@ -42,7 +42,18 @@ Use `find` in browser_read on long pages. For facts from the web, open the sourc
 
 ## When something goes wrong
 
+Find out what is in the way before you try again. Solve it yourself when it is safe.
+
+- A failed step comes with what Ember sees on the page: a dialog in front, an error message, a field that is not filled in. Start with that.
+- "Nothing visible changed": something probably covers the button, the page wants another field first, or it is still loading. Read the page again. If that explains nothing, use browser_screenshot with a `question`, such as "why does the Save button not react?".
 - "There is no element" or "The page changed": read again and use the new number.
-- The page did not open: tell the user the exact reason. Try once more at most.
 - A cookie notice covers the page: choose the option that rejects or allows only what is necessary.
+- A dialog or menu is open: close it with its own button, or with browser_key Escape.
+- The page is empty or stuck: wait by reading once more, then browser_go reload, then browser_console.
+- The page did not open: check the address. Try another way to the same information, such as a search.
 - The page asks to sign in: ask the user to sign in in the panel, if they want to.
+- After three different attempts, tell the user what you saw and what is in the way.
+
+## Screenshots
+
+Use one when it can tell you something that reading can't. Grey boxes cover private details: never ask for them. Some pages, such as mail, messages and banks, need the user's approval each time. Pictures are deleted when the task is done.

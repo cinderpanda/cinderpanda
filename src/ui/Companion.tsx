@@ -1,5 +1,6 @@
 // The red panda on its swing. One drawing with movable parts: each pose only changes where the
 // parts are, and the browser animates between them. See styles/companion.css.
+import { t } from './i18n/index.ts';
 import { useEffect, useRef, useState } from 'react';
 import { isFinal, type Task } from '../shared/types.ts';
 import { POSE_TEXT, poseFor, type Pose } from './companion-state.ts';
@@ -67,7 +68,7 @@ interface Props { task?: Task; draft?: string; home: boolean; calm: boolean }
 export function Companion({ task, draft = '', home, calm }: Props) {
   const pose = usePose(task, draft);
   const glance = useGlance(pose === 'idle' && !calm);
-  return <div className={`perch${home ? ' home' : ''}${calm ? ' calm' : ''}`}><PandaOnSwing pose={pose} mood={glance ?? MOOD[pose]} /></div>;
+  return <div data-tour="panda" className={`perch${home ? ' home' : ''}${calm ? ' calm' : ''}`}><PandaOnSwing pose={pose} mood={glance ?? MOOD[pose]} /></div>;
 }
 
 const LIMB = '#63392a';
@@ -76,7 +77,7 @@ const ROPE = '#a5754d';
 export function PandaOnSwing({ pose, mood = MOOD[pose] }: { pose: Pose; mood?: Mood }) {
   const sit = SIT.has(pose);
   return (
-    <svg viewBox="0 0 160 250" className={`companion ${sit ? 'sit' : 'hang'} pose-${pose}`} role="img" aria-label={POSE_TEXT[pose]}>
+    <svg viewBox="0 0 160 250" className={`companion ${sit ? 'sit' : 'hang'} pose-${pose}`} role="img" aria-label={t(POSE_TEXT[pose])}>
       <g className="c-swing">
         <path d="M34-40V104M126-40V104" stroke={ROPE} strokeWidth="2.6" />
         <g className="c-torso">

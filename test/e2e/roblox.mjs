@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 const app = await _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')) } });
@@ -20,12 +21,13 @@ const finish = async (allow) => {
     if (r === 'done') return;
     console.log('  approval:', (await page.locator('.approval').innerText()).replace(/\s+/g, ' ').slice(0, 260));
     await shot('r-approval');
-    await page.locator('.approval').getByRole('button', { name: allow ? 'Allow once' : 'Decline' }).click();
+    await page.locator('.approval').getByRole('button', { name: allow ? 'Approve once' : 'Reject' }).click();
     await page.waitForTimeout(500);
   }
 };
 const last = () => page.locator('article.reply').last();
 try {
+  await settle(page);
   const { connections } = await page.evaluate(() => window.ember.call('connections', { retry: true })).then((r) => r.ok);
   assert.equal(connections[0].places.length, 1);
   assert.match(connections[0].places[0].name, /practice/i, 'only a practice place may be open');

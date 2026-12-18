@@ -182,15 +182,35 @@ main { container: main / inline-size; position: relative; display: flex; flex-di
 .send.stop { background: var(--text); color: var(--chat); }
 .picker { position: relative; min-width: 0; }
 .picker-button { min-height: 2rem; padding: 0 .6rem; max-width: 100%; background: none; border-color: transparent; color: var(--soft); white-space: nowrap; }
-.menu { position: absolute; left: 0; bottom: calc(100% + .5rem); z-index: 20; width: min(20.5rem, calc(100vw - 3rem)); max-height: min(30rem, 62vh); display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line); border-radius: calc(var(--r) * 1.3); box-shadow: var(--shadow); overflow: hidden; }
+.picker > .picker-button { anchor-name: --model-button; } .picker-button > span { overflow: hidden; text-overflow: ellipsis; }
+.think > .picker-button { anchor-name: --think-button; } .think .menu { position-anchor: --think-button; }
+/* Opens to the side of the button with more room, and is never taller than that room. */
+.menu { position: fixed; inset: auto; position-anchor: --model-button; position-area: top span-right; position-try: most-height flip-block; margin: .5rem 0; padding: 0; color: var(--text); width: min(20.5rem, calc(100cqi - 5rem)); max-height: min(30rem, calc(100% - 1rem)); display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line); border-radius: calc(var(--r) * 1.3); box-shadow: var(--shadow); overflow: hidden; }
 .menu-scope { padding: .6rem; border-bottom: 1px solid var(--line); } .menu-scope p { margin: .5rem .2rem 0; color: var(--soft); font-size: .88rem; }
 .menu-list { overflow-y: auto; padding: .4rem; }
 .menu-group h4 { display: flex; justify-content: space-between; padding: .5rem .55rem .25rem; } .menu-group h4 small { font-weight: var(--w); color: var(--faint); }
-.menu-group button { width: 100%; justify-content: space-between; border: 0; background: none; padding: 0 .55rem; font-weight: var(--w); text-align: left; }
-.menu-group button small { margin-left: .5rem; color: var(--faint); } .menu-group button svg { color: var(--ember-text); }
+.menu-group button { width: 100%; justify-content: flex-start; gap: .6rem; border: 0; background: none; padding: 0 .55rem; font-weight: var(--w); text-align: left; }
+.menu-group button small { margin-left: .5rem; color: var(--faint); } .menu-group button > span:not(.logo) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .menu-group button > svg:last-child { color: var(--ember-text); }
 .menu-group button[aria-checked=true] { background: var(--ember-wash); color: var(--on-wash); }
 .menu-none { padding: .8rem; color: var(--soft); }
-.menu-all { justify-content: space-between; border-width: 1px 0 0; border-radius: 0; min-height: 2.6rem; }
+.menu-foot { display: flex; border-top: 1px solid var(--line); } .menu-foot button { flex: 1; border: 0; border-radius: 0; min-height: 2.6rem; background: none; white-space: nowrap; }
+.logo { flex: none; object-fit: contain; } .logo.mono { display: inline-block; background: currentColor; mask-size: contain; mask-repeat: no-repeat; mask-position: center; } .logo.generic { color: var(--soft); }
+.with-logo { display: inline-flex; align-items: center; gap: .45rem; }
+/* ---- thinking mode ---- */
+.pips { display: inline-flex; align-items: flex-end; gap: 2px; height: .9rem; flex: none; }
+.pips i { width: 3px; border-radius: 2px; background: color-mix(in oklab, currentColor 28%, transparent); height: 35%; }
+.pips i:nth-child(2) { height: 50%; } .pips i:nth-child(3) { height: 65%; } .pips i:nth-child(4) { height: 82%; } .pips i:nth-child(5) { height: 100%; }
+.pips i.on { background: var(--ember); } .pips.full i.on { background: linear-gradient(to top, var(--ember), var(--second)); }
+.think-menu { width: min(23rem, calc(100cqi - 2rem)); max-height: calc(100% - 1rem); }
+.think-menu [role=radio] { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: .6rem; align-items: center; width: 100%; padding: .4rem .6rem; border: 0; background: none; text-align: left; font-weight: var(--w); line-height: 1.3; }
+.think-menu [role=radio]:hover { background: var(--hover); } .think-menu [aria-checked=true] { background: var(--ember-wash) !important; color: var(--on-wash); }
+.think-menu [role=radio] small { display: block; color: var(--soft); } .think-menu [aria-checked=true] small { color: inherit; } .think-menu em { font-style: normal; font-size: .8rem; color: var(--faint); }
+.think-note { padding: .55rem .95rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .88rem; }
+.think-limits { padding: .4rem .95rem; border-top: 1px solid var(--line); } .think-limits .slider { grid-template-columns: 7.5rem minmax(0, 1fr) 3.8rem; gap: .7rem; font-size: .9rem; }
+.think-default { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .5rem .95rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--soft); } .think-default select { min-height: 1.8rem; max-width: 14rem; }
+.plan { display: grid; gap: .3rem; margin: .5rem 0 .3rem .2rem; color: var(--soft); font-size: .94rem; } .plan li { display: flex; gap: .6rem; align-items: baseline; }
+.plan i { display: grid; place-items: center; width: 1rem; height: 1rem; flex: none; align-self: center; border: 1.5px solid var(--line); border-radius: 50%; } .plan .now { color: var(--text); } .plan .now i { border-color: var(--ember); } .plan .done i { background: var(--good); border-color: transparent; color: var(--bg); }
+.activity-facts, .step-note { color: var(--soft); font-size: .9rem; white-space: pre-line; } .activity-facts { margin: .3rem 0 0 .2rem; }
 .segments { display: flex; gap: 2px; padding: 3px; background: var(--sunken); border-radius: calc(var(--r) + 1px); }
 .segments button { flex: 1; min-height: 1.85rem; padding: 0 .75rem; border: 0; background: none; color: var(--soft); border-radius: calc(var(--r) - 1px); white-space: nowrap; }
 .segments button[aria-checked=true] { background: var(--raised); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .16); }

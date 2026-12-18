@@ -4,8 +4,8 @@
 // own text reader (OCR) finds in it, and is told so in plain words, because text is not the same
 // as seeing. Everything here happens on this PC.
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ImageRef } from '../shared/types.ts';
 import { clip, type Entry } from './context.ts';
@@ -25,24 +25,32 @@ export class Images {
   private dir: string;
   private ocr: (file: string) => Promise<string>;
   private reading = new Map<string, Promise<string>>();
-  constructor(dir: string, ocr = readText) { this.dir = dir; this.ocr = ocr; mkdirSync(dir, { recursive: true }); }
+  constructor(dir: string, ocr = readText) {
+    this.dir = dir; this.ocr = ocr; mkdirSync(dir, { recursive: true });
+    for (const f of readdirSync(dir)) if (f.includes('.temp.')) rmSync(join(dir, f), { force: true }); // left over from a crash
+  }
 
-  private file(i: Pick<ImageRef, 'id' | 'mime'>) {
+  private file(i: Pick<ImageRef, 'id' | 'mime' | 'temp'>) {
     if (!/^[0-9a-f-]{36}$/.test(i.id)) throw new Error('That is not a picture of Ember\'s.');
-    return join(this.dir, `${i.id}.${i.mime === 'image/png' ? 'png' : 'jpg'}`);
+    const end = i.mime === 'image/png' ? 'png' : 'jpg';
+    const kept = join(this.dir, `${i.id}.${end}`);
+    return i.temp && !existsSync(kept) ? join(this.dir, `${i.id}.temp.${end}`) : kept; // a temporary one the user kept
   }
 
   // Only real PNG and JPEG files are kept. The window converts everything else first.
-  async save(name: string, data: Uint8Array): Promise<ImageRef> {
+  async save(name: string, data: Uint8Array, temp = false): Promise<ImageRef> {
     if (data.length > MAX_BYTES) throw new Error('This picture is larger than 20 MB.');
     const bytes = Buffer.from(data);
     const size = pngSize(bytes) ?? jpegSize(bytes);
     if (!size) throw new Error('Ember could not read this picture.');
-    const image: ImageRef = { id: randomUUID(), name: name.replace(/[\x00-\x1f]/g, '').slice(0, 120) || 'picture', mime: size.mime, width: size.width, height: size.height };
+    const image: ImageRef = { id: randomUUID(), name: name.replace(/[\x00-\x1f]/g, '').slice(0, 120) || 'picture', mime: size.mime, width: size.width, height: size.height, ...(temp ? { temp } : {}) };
     await writeFile(this.file(image), bytes);
     return image;
   }
-  data(image: Pick<ImageRef, 'id' | 'mime'>): Promise<Buffer> { return readFile(this.file(image)); }
+  exists(image: ImageRef) { return existsSync(this.file(image)); }
+  async keep(image: ImageRef) { const from = this.file(image); if (!existsSync(from)) throw new Error('This picture is already deleted.'); if (!from.includes('.temp.')) return; const to = from.replace('.temp.', '.'); if (existsSync(`${from}.txt`)) await rename(`${from}.txt`, `${to}.txt`); await rename(from, to); }
+  async forget(images: ImageRef[]) { await this.remove(images.filter((i) => i.temp && this.file(i).includes('.temp.'))); }
+  data(image: Pick<ImageRef, 'id' | 'mime' | 'temp'>): Promise<Buffer> { return readFile(this.file(image)); }
   async remove(images: ImageRef[]) { for (const i of images) { await rm(this.file(i), { force: true }); await rm(`${this.file(i)}.txt`, { force: true }); } }
 
   // The text in a picture, read once and kept. Empty when there is none.
@@ -62,8 +70,8 @@ export class Images {
 
   // Turns stored entries into what this model gets.
   async forModel(entries: Entry[], sight: Sight): Promise<Shown> {
-    const all = entries.flatMap((e) => (e.entry.role === 'assistant' ? [] : e.entry.images ?? []));
-    if (!all.length) return { entries, seen: [], read: [] };
+    const all = entries.flatMap((e) => (e.entry.role === 'assistant' ? [] : e.entry.images ?? [])).filter((i) => this.exists(i));
+    if (!entries.some((e) => e.entry.role !== 'assistant' && e.entry.images?.length)) return { entries, seen: [], read: [] };
     const newest = new Set(all.slice(-NEWEST).map((i) => i.id));
     const seen: ImageRef[] = [];
     const read: Shown['read'] = [];
@@ -80,7 +88,7 @@ export class Images {
       if (m.role !== 'tool') await flush(out.at(-1)?.seq ?? e.seq);
       if (m.role === 'assistant' || !m.images?.length) { out.push(e); continue; }
       const mine = m.images.filter((i) => newest.has(i.id));
-      const notes = m.images.filter((i) => !newest.has(i.id)).map((i) => `[The picture "${i.name}" was here. It is no longer attached, to save space.]`);
+      const notes = m.images.filter((i) => !newest.has(i.id)).map((i) => (this.exists(i) ? `[The picture "${i.name}" was here. It is no longer attached, to save space.]` : `[The picture "${i.name}" was here. It was deleted after use. Take a new one if you need it.]`));
       if (sight !== 'see') {
         for (const image of mine) {
           const text = await this.text(image).catch(() => '');

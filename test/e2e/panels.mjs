@@ -4,18 +4,22 @@
 // Nothing in here may do harm if a safety check fails: the script that has to be blocked would only
 // clear an empty command history. Really dangerous scripts are in guard.test.ts, which never runs them.
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
 const work = mkdtempSync(join(tmpdir(), 'ember-e2e-project-')); // not inside the profile, which no tool may touch
 writeFileSync(join(work, 'keep.txt'), 'keep me');
+
+mkdirSync(join(profile, 'skills', 'mine'), { recursive: true });
+writeFileSync(join(profile, 'skills', 'mine', 'SKILL.md'), '---\nname: mine\ndescription: My own skill\ntriggers: web app\n---\nSAY BANANA');
 
 const got = [];
 const site = createServer((req, res) => {
@@ -36,7 +40,7 @@ const site = createServer((req, res) => {
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${site.address().port}/`;
 
-const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, EMBER_PROFILE: profile } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, EMBER_PROFILE: profile, EMBER_TEST_TOKEN: 'standin-secret' } });
 const page = await app.firstWindow();
 const problems = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
@@ -77,16 +81,18 @@ const ref = (message, what) => Number(new RegExp(`\\[(\\d+)\\] ${what}`).exec(me
 const settings = async (name) => { await page.getByRole('button', { name: 'Settings', exact: true }).click(); await page.locator('dialog.settings > nav button', { hasText: name }).click(); };
 
 try {
+  await settle(page);
   await page.getByText('What are we working on?').waitFor();
   assert.match(await page.locator('.mode-button').innerText(), /Automatic, checked/);
 
   // ---- browser through Gloss 1 ----
-  await page.locator('.picker .picker-button').click();
+  await page.locator('[data-tour=model] .picker-button').click();
   await page.getByRole('menuitemradio', { name: 'DeepSeek' }).click();
   await send(`Please test the web app at ${url}`);
   await page.getByRole('button', { name: /Copy and open DeepSeek/ }).click();
   let m = await reply(tool('browser_open', { address: url }));
   assert.match(m, /Ember's browser/, 'the browser skill came along');
+  assert.doesNotMatch(m, /BANANA|My own skill/, 'a skill nobody switched on stays out');
   await card.waitFor();
   assert.match(await card.innerText(), /Moderate risk[\s\S]*on your own PC or network/);
   await page.getByRole('button', { name: 'View details' }).click();
@@ -132,9 +138,17 @@ try {
 
   await reply(tool('browser_screenshot'), tool('browser_scroll', { direction: 'bottom' }), tool('browser_select_text', { text: 'The very end' }));
   m = await incoming();
-  assert.match(m, /Took a screenshot[\s\S]*OCR[\s\S]*Panda shop/);
+  assert.match(m, /Took a screenshot[\s\S]*(OCR|looked at it)[\s\S]*Panda shop/);
   assert.match(m, /end of the page[\s\S]*Marked: "The very end"/);
   await full('4-marked');
+  await reply(tool('browser_screenshot'));
+  await incoming();
+  if (!await page.locator('.step-head').count()) await page.locator('.activity-bar').click();
+  await page.locator('.step-head', { hasText: 'Taking a screenshot' }).last().click();
+  await page.getByRole('button', { name: 'Keep this picture' }).click();
+  await page.getByRole('button', { name: 'Will be kept' }).waitFor();
+  const pictures = () => readdirSync(join(profile, 'images')).filter((f) => /\.(png|jpg)$/.test(f));
+  assert.equal(pictures().length, 2);
   ok('screenshot with its text, scrolling, marking');
 
   await reply(tool('browser_click', { ref: post }));
@@ -162,6 +176,14 @@ try {
   ok('page code asks, AI chats are blocked, old element numbers are refused');
 
   // ---- scripts, deletion and the audit log ----
+  await reply(tool('run_powershell', { reason: 'Look for a token', script: '"token=[$env:EMBER_TEST_TOKEN]"' }));
+  await card.filter({ hasText: 'Look for a token' }).waitFor();
+  await card.getByRole('checkbox').check();
+  await card.getByRole('button', { name: 'Approve once' }).click();
+  m = await incoming();
+  assert.match(m, /token=\[\]/, 'even an approved script gets no keys from the environment');
+  ok('scripts ask before looking for keys, and get none');
+
   await reply(tool('run_powershell', { reason: 'Forget the history', script: 'Clear-History' }), tool('run_powershell', { reason: 'Clean up', script: `Remove-Item '${join(work, 'keep.txt')}'` }));
   await card.filter({ hasText: 'Clean up' }).waitFor();
   assert.match(await card.innerText(), /High risk[\s\S]*gone for good[\s\S]*keep\.txt[\s\S]*can't be undone/);
@@ -173,11 +195,13 @@ try {
   await reply('The test is done. **Greeting works**, the Break button fails.\n\n| Button | Result |\n| --- | --- |\n| Greet | fine |');
   await page.getByText('Greeting works').waitFor();
   assert.equal(await page.locator('article.reply').count(), 1, 'all of it is one reply');
-  await page.locator('.activity-bar').click();
+  if (!await page.locator('.step-head').count()) await page.locator('.activity-bar').click();
   assert.match(await page.locator('.activity-bar').innerText(), /blocked/);
   await page.locator('.step.blocked .step-head').last().click();
-  await page.locator('.step-head', { hasText: 'Taking a screenshot' }).click();
-  await page.locator('.step .picture img').first().waitFor();
+  for (const head of await page.locator('.step-head[aria-expanded=false]', { hasText: 'Taking a screenshot' }).all()) await head.click();
+  await page.locator('.step .picture img').waitFor();
+  await page.locator('.step .picture.gone').waitFor();
+  assert.deepEqual([pictures().length, pictures().filter((f) => f.includes('.temp.')).length], [1, 0], 'the other screenshot is deleted, the kept one stays');
   await page.locator('.step.blocked').last().scrollIntoViewIfNeeded();
   await shot('8-activity');
   ok('one task, with blocked steps explained');
@@ -207,6 +231,23 @@ try {
   await page.waitForTimeout(300);
   assert.ok((await where()).x < 0, 'never covers a dialog');
 
+  // ---- a skill of the user's own ----
+  await page.locator('dialog.settings > nav button', { hasText: 'Connections' }).click();
+  const mine = page.locator('.skills li', { hasText: 'My own skill' });
+  await mine.getByText('What it says').click();
+  await mine.getByText('SAY BANANA').waitFor();
+  await mine.scrollIntoViewIfNeeded();
+  await shot('8b-own-skill');
+  const own = async () => (await page.evaluate(() => window.ember.call('connections', {}))).ok.skills.find((x) => x.name === 'mine').on;
+  assert.equal(await own(), false);
+  await mine.getByRole('switch').click();
+  await page.waitForTimeout(400);
+  assert.equal(await own(), true);
+  writeFileSync(join(profile, 'skills', 'mine', 'SKILL.md'), '---\nname: mine\ndescription: My own skill\n---\nSomething else');
+  assert.equal(await own(), false, 'a changed file is off again');
+  ok('a skill of the user\'s own is off until switched on, and after a change');
+  await page.locator('dialog.settings > nav button', { hasText: 'Permissions' }).click();
+
   // ---- permissions ----
   await page.locator('.audit li').first().waitFor();
   await shot('9-permissions');
@@ -221,7 +262,7 @@ try {
   await page.locator('.field', { hasText: 'Open websites and search' }).locator('select').selectOption('off');
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
-  assert.match(await page.locator('.mode-button').innerText(), /Asks every time/);
+  assert.match(await page.locator('.mode-button').getAttribute('aria-label'), /Ask every time/);
   await page.getByRole('button', { name: 'Hide the browser' }).click();
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.browser').count(), 0);

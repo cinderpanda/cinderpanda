@@ -1,6 +1,8 @@
 // Types shared by the core process, the Electron main process and the interface.
 
+import type { CloudConnection } from './cloud.ts';
 import type { AuditEntry, Mode, Permissions, Risk } from './permissions.ts';
+import type { Depth, Effort, ThinkingLimits } from './thinking.ts';
 
 export type TaskState =
   | 'THINKING'
@@ -17,12 +19,12 @@ export const FINAL_STATES: TaskState[] = ['COMPLETED', 'FAILED', 'CANCELLED', 'I
 export const isFinal = (s: TaskState) => FINAL_STATES.includes(s);
 
 export type StepStatus = 'running' | 'waiting' | 'ok' | 'failed' | 'denied' | 'blocked' | 'cancelled' | 'unknown';
-export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image';
+export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image' | 'plan';
 // What a tool is doing, for the companion's animation.
 export type Doing = 'searching' | 'reading' | 'coding' | 'executing';
 
 // A picture Ember keeps for a chat. The file itself stays in Ember's data folder.
-export interface ImageRef { id: string; name: string; mime: 'image/png' | 'image/jpeg'; width: number; height: number }
+export interface ImageRef { id: string; name: string; mime: 'image/png' | 'image/jpeg'; width: number; height: number; temp?: boolean } // temp: deleted when the task ends
 // A long paste or a text file, kept apart from what the user typed.
 export interface TextPart { name: string; text: string }
 
@@ -37,10 +39,13 @@ export interface Step {
   doing?: Doing; // only known while the task runs
   input?: string; // what was requested, e.g. the script
   output?: string; // what came back
+  note?: string; // thinking: what the mode really meant for this model. Never what it thought
   images?: ImageRef[];
   startedAt: number;
   finishedAt?: number;
 }
+
+export interface PlanItem { text: string; state: 'open' | 'now' | 'done' }
 
 export interface Task {
   id: string;
@@ -50,6 +55,10 @@ export interface Task {
   model: string;
   state: TaskState;
   error?: string;
+  depth?: Depth; // missing in tasks from before the six modes
+  plan?: PlanItem[];
+  usage?: { input: number; output: number }; // tokens, as the provider counted them
+  waited?: number; // milliseconds spent waiting for the user
   startedAt: number;
   finishedAt?: number;
   steps: Step[];
@@ -113,12 +122,13 @@ export interface RelayRequest {
 }
 
 export interface Caps { tools: boolean; thinking: boolean; vision: boolean }
-export interface ModelInfo { id: string; label: string; caps: Caps; sizeGb?: number; params?: string; quant?: string; context?: number }
+export interface ModelInfo { id: string; label: string; caps: Caps; efforts?: Effort[]; sizeGb?: number; params?: string; quant?: string; context?: number; free?: boolean; price?: [number, number] }
 
 export interface ProviderStatus {
   id: string;
   label: string;
-  kind: 'local' | 'relay';
+  kind: 'local' | 'relay' | 'cloud';
+  brand?: string; // whose service it is, for the logo
   ready: boolean;
   installed: boolean;
   detail: string;
@@ -126,7 +136,7 @@ export interface ProviderStatus {
   models: ModelInfo[];
 }
 
-export interface Hardware { gpu?: string; vramGb: number; ramGb: number }
+export interface Hardware { gpu?: string; vramGb: number; ramGb: number; diskGb?: number }
 export type Category = 'local' | 'cloud' | 'coding' | 'reasoning' | 'general' | 'fast' | 'lightweight' | 'experimental';
 export interface Fit { level: 'good' | 'tight' | 'slow' | 'no'; text: string; needsGb: number }
 
@@ -148,6 +158,9 @@ export interface ModelCard {
   quant?: string;
   sizeGb?: number;
   context?: number;
+  efforts?: Effort[];
+  free?: boolean;
+  price?: [number, number];
   fit?: Fit;
 }
 export interface Download { model: string; status: string; percent?: number; error?: string }
@@ -165,7 +178,8 @@ export interface ConnectionStatus {
   tools: { name: string; title: string; asks: boolean; core: boolean }[];
   places: { id: string; name: string }[];
 }
-export interface SkillInfo { name: string; description: string; custom: boolean; connection?: string }
+// on: models can use it. A skill the user added starts switched off. text: only for those, so it can be read first.
+export interface SkillInfo { name: string; description: string; custom: boolean; on: boolean; text?: string; connection?: string }
 
 // ---- look and feel ----
 export interface ThemeColors { bg: string; side: string; chat: string; bubble: string; reply: string; line: string; text: string; accent: string; accent2: string }
@@ -195,11 +209,16 @@ export interface Settings {
   provider: string;
   model: string;
   customInstructions: string;
-  localThinking: boolean;
+  depth: Depth; // the thinking mode chosen in the message box
+  newChatDepth: Depth | 'last'; // what a new chat starts with
+  limits: ThinkingLimits;
+  language: string; // 'system' or a language Ember has
+  tour: { welcomed: boolean; again: boolean }; // again: show the welcome at the next start
   appearance: Appearance;
   typography: Typography;
   companion: { show: boolean; calm: boolean };
   roblox: boolean;
+  keepScreenshots: boolean; // of Ember's browser, in the chat
   browserWidth: number; // share of the window, in percent
 }
 
@@ -227,9 +246,9 @@ export interface Api {
   bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[] };
   conversations(p: { query?: string }): Conversation[];
   messages(p: { conversationId: string }): Message[];
-  send(p: { conversationId?: string; text: string; images?: ImageRef[]; files?: TextPart[]; provider: string; model: string }): { conversationId: string };
+  send(p: { conversationId?: string; text: string; images?: ImageRef[]; files?: TextPart[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
   cancel(p: { taskId: string }): void;
-  resume(p: { taskId: string; target?: Target }): void;
+  resume(p: { taskId: string; target?: Target; depth?: Depth }): void;
   // Changes the model in charge of a running task. The next message's model is separate.
   switchModel(p: { taskId: string; target: Target }): void;
   suggestModel(p: { taskId: string }): { target: Target; label: string; why: string } | null;
@@ -244,6 +263,7 @@ export interface Api {
   download(p: { model: string }): void;
   cancelDownload(p: { model: string }): void;
   deleteModel(p: { model: string }): void;
+  useOwnSkill(p: { name: string; on: boolean }): void;
   connections(p: { retry?: boolean }): { connections: ConnectionStatus[]; skills: SkillInfo[] };
   fonts(): { installed: string[]; custom: CustomFont[] };
   importFont(p: { path: string }): CustomFont;
@@ -251,6 +271,7 @@ export interface Api {
   removeFont(p: { file: string }): void;
   saveSettings(p: Partial<Settings>): Settings;
   addImage(p: { name: string; data: Uint8Array }): ImageRef;
+  keepImage(p: { image: ImageRef }): void;
   imageData(p: { image: ImageRef }): Uint8Array;
   // Only the window can call these. No tool has a way to reach them.
   savePermissions(p: Partial<Permissions>): Permissions;
@@ -258,6 +279,13 @@ export interface Api {
   clearAudit(): void;
   guides(): { tests: Record<string, SetupTest>; ocr: string[] };
   testSetup(p: { id: string }): SetupTest;
+  // Cloud connections. A key goes from the window to the main process, never through here.
+  cloud(): CloudConnection[];
+  connectCloud(p: import('./cloud.ts').NewConnection & { id: string; slot?: string; ending: string }): CloudConnection; // only the main process
+  removeCloud(p: { id: string }): void; // only the main process
+  refreshCloud(p: { id: string }): CloudConnection;
+  showCloudModels(p: { id: string; shown: string[] }): CloudConnection;
+  addCloudModel(p: { id: string; model: string }): CloudConnection;
   startRelayTest(p: { site: string }): { taskId: string };
 }
 export type ApiMethod = keyof Api;

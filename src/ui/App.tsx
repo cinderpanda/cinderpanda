@@ -3,19 +3,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { BrowserState } from '../shared/browser.ts';
 import { MODES, type Permissions } from '../shared/permissions.ts';
 import { isFinal, type Approval, type Conversation, type Message, type ProviderStatus, type RelayRequest, type Settings, type Target } from '../shared/types.ts';
-import { api, browser, browserState, exportChat, onEvent } from './bridge.ts';
+import { api, browser, browserState, exportChat, notify, onEvent, setWords } from './bridge.ts';
 import { BrowserPanel } from './BrowserPanel.tsx';
 import { ApprovalCard, RelayCard } from './Cards.tsx';
 import { Companion } from './Companion.tsx';
 import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
 import { applyLook } from './look.ts';
 import { BUNDLED, loadCustomFonts } from './fonts.ts';
-import { ModelMenu, labelOf } from './ModelMenu.tsx';
+import { ModelMenu, findModel, labelOf } from './ModelMenu.tsx';
 import { Panda } from './Panda.tsx';
+import { m, resolveLanguage, setLanguage, t, tc, useLanguage } from './i18n/index.ts';
+import { Tour, type Section } from './Tour.tsx';
+import { Welcome } from './Welcome.tsx';
 import { SettingsDialog, type Page } from './settings/Settings.tsx';
+import { ThinkMenu } from './ThinkMenu.tsx';
 import { Outcome, Thread } from './Thread.tsx';
 
-const SUGGESTIONS = ['What is using the most memory right now?', 'How much space is left on my drives?', 'Which version of Firefox do I have?'];
+const SUGGESTIONS = [m('What is using the most memory right now?'), m('How much space is left on my drives?'), m('Which version of Firefox do I have?')];
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 const isSmall = () => innerWidth <= 760;
 
@@ -42,10 +46,14 @@ export function App() {
   const [wide, setWide] = useState(false);
   const [width, setWidth] = useState(45); // the browser's share of the window, in percent
   const [dropping, setDropping] = useState(false);
+  const [intro, setIntro] = useState<'welcome' | { tour?: Section }>(); // the introduction, or one part of it
+  useLanguage();
   const composerRef = useRef<ComposerHandle>(null);
   const runningRef = useRef<string>(undefined);
   const pageRef = useRef(page);
   pageRef.current = page;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const hiddenDuring = useRef<string>(undefined); // the user closed the panel during this task, so it stays closed
   const currentRef = useRef(current);
   const queryRef = useRef(query);
@@ -72,7 +80,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    bootstrap().then((b) => setChoice({ provider: b.settings.provider, model: b.settings.model })).catch(fail);
+    bootstrap().then((b) => {
+      setChoice({ provider: b.settings.provider, model: b.settings.model });
+      if (!b.settings.tour.welcomed || b.settings.tour.again) setIntro('welcome');
+    }).catch(fail);
     browser('layout').then(browserState).then(setWeb).catch(fail); // after a reload the panel starts closed
     refreshProviders();
     return onEvent((e) => {
@@ -81,12 +92,13 @@ export function App() {
         case 'models': return refreshProviders();
         case 'message': {
           const m = e.message;
+          if (m.task?.state === 'COMPLETED') notify(t('Ember is done'), m.content.slice(0, 120));
           if (m.conversationId !== currentRef.current) return;
           return setMessages((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
         }
         case 'task': return setMessages((l) => l.map((m) => (m.id === e.task.messageId ? { ...m, task: e.task } : m)));
         case 'draft': return setDrafts((d) => ({ ...d, [e.taskId]: e.text }));
-        case 'approval': return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
+        case 'approval': notify(t('Ember needs your approval'), tc(e.approval.title)); return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
         case 'approval-closed': return setApprovals((l) => l.filter((a) => a.id !== e.id));
         case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
@@ -100,7 +112,7 @@ export function App() {
         case 'core-restarted':
           bootstrap().catch(fail);
           if (currentRef.current) loadMessages(currentRef.current);
-          return setError('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.');
+          return setError(t('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
       }
     });
   }, [bootstrap, fail, loadMessages, refreshList, refreshProviders]);
@@ -112,16 +124,21 @@ export function App() {
     return () => DARK.removeEventListener('change', change);
   }, []);
   useLayoutEffect(() => { if (settings) applyLook(settings, dark); }, [settings, dark]);
+  const wanted = settings && resolveLanguage(settings.language);
+  useEffect(() => { if (wanted) setLanguage(wanted).then(() => setWords({
+    ready: t('Ready for {0}'), readyBody: t('The next message is on your clipboard. Paste it into the same chat.'), folder: t('Choose a folder'), font: t('Choose a font'), fonts: t('Fonts'),
+    cut: t('Cut'), copy: t('Copy'), paste: t('Paste'), all: t('Select all'),
+  })).catch(fail); }, [wanted, fail]);
   const ready = !!settings;
   useEffect(() => {
     // Imported fonts live outside the app's own files, so they are loaded only when one is in use.
-    const t = settings?.typography;
-    if (t && [t.ui, t.read, t.code].some((f) => !BUNDLED.some((b) => b.family === f))) api('fonts').then((f) => loadCustomFonts(f.custom)).catch(fail);
+    const type = settings?.typography;
+    if (type && [type.ui, type.read, type.code].some((f) => !BUNDLED.some((b) => b.family === f))) api('fonts').then((f) => loadCustomFonts(f.custom)).catch(fail);
   }, [ready]);
 
   useEffect(() => {
-    const t = setTimeout(refreshList, query ? 150 : 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(refreshList, query ? 150 : 0);
+    return () => clearTimeout(timer);
   }, [query, refreshList]);
 
   const open = useCallback((c?: Conversation) => {
@@ -129,9 +146,11 @@ export function App() {
     setCurrent(c?.id);
     setMessages([]);
     setError('');
+    const s = settingsRef.current;
+    if (!c && s && s.newChatDepth !== 'last' && s.newChatDepth !== s.depth) api('saveSettings', { depth: s.newChatDepth }).then(setSettings).catch(fail);
     if (c) { setChoice({ provider: c.provider, model: c.model }); loadMessages(c.id); }
     if (isSmall()) setSidebar(false);
-  }, [loadMessages]);
+  }, [loadMessages, fail]);
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -147,7 +166,7 @@ export function App() {
   const send = async (d: Draft) => {
     setError('');
     try {
-      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice });
+      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice, depth: settings?.depth });
       if (!current) { currentRef.current = conversationId; setCurrent(conversationId); loadMessages(conversationId); }
       return true;
     } catch (e) { fail(e); return false; }
@@ -169,24 +188,25 @@ export function App() {
   const switchTask = (t: Target) => { if (running) api('switchModel', { taskId: running.id, target: t }).then(() => use(t)).catch(fail); };
   const companion = settings?.companion;
   const task = messages.findLast((m) => m.task)?.task;
-  const errorBar = error && <div className="error-bar" role="alert"><span>{error}</span><button className="link" onClick={() => setError('')}>Dismiss</button></div>;
+  const errorBar = error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>;
   const composer = (
-    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use}>
-      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} />
-      {permissions && <button type="button" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={`${MODES[permissions.mode].label}. Click to change permissions`} aria-label={`Permissions: ${MODES[permissions.mode].label}`}><ShieldCheck size={14} /><span>{MODES[permissions.mode].short}</span></button>}
+    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use} onKeys={() => setPage('keys')}>
+      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={() => setPage('keys')} />
+      {permissions && <button type="button" data-tour="permissions" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={t('{0}. Click to change permissions', t(MODES[permissions.mode].label))} aria-label={t('Permissions: {0}', t(MODES[permissions.mode].label))}><ShieldCheck size={14} /><span>{t(MODES[permissions.mode].short)}</span></button>}
+      {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(depth) => { void save({ depth }); }} onSave={save} />}
     </Composer>
   );
 
   return (
     <div className={`app${sidebar ? '' : ' narrow'}${panel ? ' browsing' : ''}`} style={panel ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
-      <aside className="sidebar" inert={!sidebar}>
+      <aside className="sidebar" inert={!sidebar} data-tour="sidebar">
         <div className="brand">
-          <Panda size={30} /><b>Ember</b>
-          <button className="icon" onClick={() => setSidebar(false)} aria-label="Hide sidebar"><PanelLeft size={18} /></button>
+          <Panda size={30} /><b>{t('Ember')}</b>
+          <button className="icon" onClick={() => setSidebar(false)} aria-label={t('Hide sidebar')}><PanelLeft size={18} /></button>
         </div>
-        <button className="new" onClick={() => open()}><Plus size={17} />New chat<kbd>Ctrl N</kbd></button>
-        <label className="search"><Search size={15} /><input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats" /></label>
-        <nav aria-label="Chats">
+        <button className="new" data-tour="new" onClick={() => open()}><Plus size={17} />{t('New chat')}<kbd>{t('Ctrl N')}</kbd></button>
+        <label className="search" data-tour="search"><Search size={15} /><input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search chats')} /></label>
+        <nav aria-label={t('Chats')}>
           {groupByDay(conversations).map(([day, list]) => (
             <div key={day} className="day">
               <h2>{day}</h2>
@@ -196,24 +216,24 @@ export function App() {
               ))}
             </div>
           ))}
-          {!conversations.length && <p className="none">{query ? 'No chats match that.' : 'Your chats will appear here.'}</p>}
+          {!conversations.length && <p className="none">{query ? t('No chats match that.') : t('Your chats will appear here.')}</p>}
         </nav>
-        <button className="side-settings" onClick={() => setPage('guides')}><BookOpen size={17} />Setup guide</button>
-        <button className="side-settings" onClick={() => setPage('general')}><Gear size={17} />Settings</button>
+        <button className="side-settings" onClick={() => setPage('guides')}><BookOpen size={17} />{t('Setup guide')}</button>
+        <button className="side-settings" data-tour="settings" onClick={() => setPage('general')}><Gear size={17} />{t('Settings')}</button>
       </aside>
       {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
 
-      <main className={`${companion?.show ? 'has-perch' : ''}${dropping ? ' dropping' : ''}`}
+      <main data-drop={t('Drop pictures or text files here')} className={`${companion?.show ? 'has-perch' : ''}${dropping ? ' dropping' : ''}`}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false); }}
         onDrop={(e) => { e.preventDefault(); setDropping(false); composerRef.current?.add([...e.dataTransfer.files]); }}>
         {companion?.show && <Companion task={task} draft={task && drafts[task.id]} home={!current} calm={companion.calm} />}
         <header className="top">
-          {!sidebar && <button className="icon" onClick={() => setSidebar(true)} aria-label="Show sidebar"><PanelLeft size={18} /></button>}
+          {!sidebar && <button className="icon" onClick={() => setSidebar(true)} aria-label={t('Show sidebar')}><PanelLeft size={18} /></button>}
           <h1>{active?.title}</h1>
           {active && messages.length > 0 && (
-            <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label="Save chat as a file" title="Save chat as a file"><Download size={17} /></button>
+            <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label={t('Save chat as a file')} title={t('Save chat as a file')}><Download size={17} /></button>
           )}
-          {!panel && <button className="icon" onClick={openPanel} aria-label="Open Ember's browser" title="Open Ember's browser"><Globe size={17} /></button>}
+          {!panel && <button className="icon" data-tour="browser" onClick={openPanel} aria-label={t('Open Ember\'s browser')} title={t('Open Ember\'s browser')}><Globe size={17} /></button>}
         </header>
         {current ? (
           <>
@@ -222,7 +242,7 @@ export function App() {
                 <>
                   {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
                   {relays.filter((r) => r.taskId === task.id).map((r) => <RelayCard key={r.code} relay={r} copied={copied.includes(r.code)} onError={fail} />)}
-                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target }).catch(fail); }} />
+                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target, depth: settings?.depth }).catch(fail); }} />
                 </>
               )}
             </Thread>
@@ -231,10 +251,10 @@ export function App() {
         ) : (
           <div className="welcome">
             {companion && !companion.show && <Panda size={96} />}
-            <h2>What are we working on?</h2>
+            <h2>{t('What are we working on?')}</h2>
             {errorBar}
             {composer}
-            <div className="ideas">{SUGGESTIONS.map((s) => <button key={s} onClick={() => { void send({ text: s, images: [], files: [] }); }}>{s}</button>)}</div>
+            <div className="ideas">{SUGGESTIONS.map((s) => <button key={s} onClick={() => { void send({ text: t(s), images: [], files: [] }); }}>{t(s)}</button>)}</div>
           </div>
         )}
       </main>
@@ -243,7 +263,15 @@ export function App() {
         <BrowserPanel state={web} task={running} wide={wide} onWide={setWide} onHide={hidePanel} onStop={stop} onError={fail}
           onResize={(percent, done) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) save({ browserWidth: w }); }} />
       )}
-      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} onPage={setPage} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} />}
+      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} onPage={setPage} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
+      {intro === 'welcome' && settings && (
+        <Welcome settings={settings} current={choice} onSave={save} onUse={use}
+          onClose={(tour) => { void save({ tour: { welcomed: true, again: false } }); setIntro(tour ? {} : undefined); }} />
+      )}
+      {intro && intro !== 'welcome' && (
+        <Tour key={intro.tour ?? 'all'} section={intro.tour} onEnd={() => { setIntro(undefined); setPage(undefined); }}
+          onGo={({ page: to, section }) => { setPage(to); if (section === 'chats' || (section === 'settings' && !to)) setSidebar(true); else if (isSmall()) setSidebar(false); }} />
+      )}
       {deleting && (
         <DeleteDialog chat={deleting} onClose={() => setDeleting(undefined)} onDelete={async () => {
           setDeleting(undefined);
@@ -262,7 +290,7 @@ function groupByDay(list: Conversation[]): [string, Conversation[]][] {
   const day = 86_400_000;
   const groups = new Map<string, Conversation[]>();
   for (const c of list) {
-    const name = c.updatedAt >= today ? 'Today' : c.updatedAt >= today - day ? 'Yesterday' : c.updatedAt >= today - 6 * day ? 'This week' : 'Earlier';
+    const name = c.updatedAt >= today ? t('Today') : c.updatedAt >= today - day ? t('Yesterday') : c.updatedAt >= today - 6 * day ? t('This week') : t('Earlier');
     const group = groups.get(name);
     if (group) group.push(c); else groups.set(name, [c]);
   }
@@ -275,7 +303,7 @@ function ChatRow({ chat, on, attention, onOpen, onDelete, onRename }: ChatRowPro
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
-      <input className="rename" defaultValue={chat.title} autoFocus aria-label="Chat name" onFocus={(e) => e.target.select()}
+      <input className="rename" defaultValue={chat.title} autoFocus aria-label={t('Chat name')} onFocus={(e) => e.target.select()}
         onBlur={(e) => { setEditing(false); if (e.target.value !== chat.title) onRename(e.target.value); }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') e.currentTarget.value = chat.title;
@@ -286,9 +314,9 @@ function ChatRow({ chat, on, attention, onOpen, onDelete, onRename }: ChatRowPro
   return (
     <div className={`chat${on ? ' on' : ''}`}>
       <button className="chat-open" onClick={onOpen} aria-current={on || undefined}><span>{chat.title}</span>{chat.snippet && <small>{chat.snippet}</small>}</button>
-      {attention && <i className="dot" title="Waiting for you" />}
-      <button className="icon" onClick={() => setEditing(true)} aria-label={`Rename ${chat.title}`}><Pencil size={14} /></button>
-      <button className="icon" onClick={onDelete} aria-label={`Delete ${chat.title}`}><Trash2 size={14} /></button>
+      {attention && <i className="dot" title={t('Waiting for you')} />}
+      <button className="icon" onClick={() => setEditing(true)} aria-label={t('Rename {0}', chat.title)}><Pencil size={14} /></button>
+      <button className="icon" onClick={onDelete} aria-label={t('Delete {0}', chat.title)}><Trash2 size={14} /></button>
     </div>
   );
 }
@@ -298,9 +326,9 @@ function DeleteDialog({ chat, onClose, onDelete }: { chat: Conversation; onClose
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="confirm" onCancel={onClose} aria-labelledby="delete-title">
-      <h2 id="delete-title">Delete this chat?</h2>
-      <p>"{chat.title}" and its activity history will be gone for good. Files Ember changed stay as they are.</p>
-      <div className="row end"><button onClick={onClose} autoFocus>Keep it</button><button className="danger" onClick={onDelete}>Delete chat</button></div>
+      <h2 id="delete-title">{t('Delete this chat?')}</h2>
+      <p>{t('"{0}" and its activity history will be gone for good. Files Ember changed stay as they are.', chat.title)}</p>
+      <div className="row end"><button onClick={onClose} autoFocus>{t('Keep it')}</button><button className="danger" onClick={onDelete}>{t('Delete chat')}</button></div>
     </dialog>
   );
 }

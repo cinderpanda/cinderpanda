@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
@@ -23,16 +24,17 @@ const shot = async (name) => { await page.waitForTimeout(350); await page.screen
 const clip = { read: () => app.evaluate(({ clipboard }) => clipboard.readText()), write: (t) => app.evaluate(({ clipboard }, t) => clipboard.writeText(t), t) };
 const saved = await clip.read();
 const ask = async (t) => { await page.getByLabel('Message Ember').fill(t); await page.keyboard.press('Enter'); };
-const pick = async (name) => { await page.locator('.picker .picker-button').click(); await page.getByRole('menuitemradio', { name }).click(); };
+const pick = async (name) => { await page.locator('[data-tour=model] .picker-button').click(); await page.getByRole('menuitemradio', { name }).click(); };
 const pose = (name, ms = 60_000) => page.locator(`.perch .pose-${name}`).waitFor({ timeout: ms });
 const idle = (ms = 240_000) => page.locator('.send.stop').waitFor({ state: 'detached', timeout: ms });
 
 try {
+  await settle(page);
   await page.getByText('What are we working on?').waitFor();
   await page.evaluate(() => window.ember.call('saveSettings', { theme: 'dark' }));
   await pose('idle');
   await shot('1-welcome-dark');
-  await page.locator('.picker .picker-button').click();
+  await page.locator('[data-tour=model] .picker-button').click();
   await shot('2-model-menu');
   await page.keyboard.press('Escape');
 
@@ -101,7 +103,7 @@ try {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.locator('.relay').waitFor();
   // Hand the running task from the website to the local model: same reply, same history
-  await page.locator('.picker .picker-button').click();
+  await page.locator('[data-tour=model] .picker-button').click();
   await shot('9-switch-menu');
   await page.getByRole('menuitemradio', { name: /Qwen 3\.5 4B/ }).click();
   await page.locator('.relay').waitFor({ state: 'detached' });
@@ -161,6 +163,7 @@ try {
   app = await launch();
   page = await app.firstWindow();
   watch();
+  await settle(page);
   await page.getByText('What are we working on?').waitFor();
   await page.waitForTimeout(500);
   const look = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [getComputedStyle(document.body).fontFamily, getComputedStyle(document.body).backgroundColor, s.getPropertyValue('--mono')]; });

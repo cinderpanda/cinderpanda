@@ -7,7 +7,7 @@ const SHORT_RESULT = 600;
 const PICTURE_CHARS = 5000; // what one picture takes of a model's room, roughly
 
 const size = (e: ModelMessage) => e.content.length
-  + (e.role === 'assistant' && e.toolCalls ? JSON.stringify(e.toolCalls).length : 0) + (e.role === 'user' ? PICTURE_CHARS * (e.pictures?.length ?? 0) : 0) + 20;
+  + (e.role === 'assistant' && e.toolCalls ? JSON.stringify(e.toolCalls).length : 0) + (e.role === 'assistant' && e.native ? JSON.stringify(e.native.data).length / 2 : 0) + (e.role === 'user' ? PICTURE_CHARS * (e.pictures?.length ?? 0) : 0) + 20;
 const total = (list: Entry[]) => list.reduce((n, e) => n + size(e.entry), 0);
 
 export function clip(text: string, max: number): string {

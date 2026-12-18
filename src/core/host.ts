@@ -4,6 +4,7 @@ export interface Host {
   browser(op: string, params: object, signal?: AbortSignal): Promise<unknown>;
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;
+  key(id: string): Promise<string>; // one API key, right before it is used
 }
 
 interface Port { on(e: 'message', fn: (m: { data: any }) => void): void; postMessage(m: unknown): void }
@@ -29,6 +30,7 @@ export function connectHost(port: Port): Host {
   return {
     browser: (op, params, signal) => ask('browser', op, params, signal),
     readClipboard: () => ask('clipboard', 'read', {}) as Promise<string>,
+    key: (id) => ask('key', 'open', { id }) as Promise<string>,
     writeClipboard: (text) => ask('clipboard', 'write', { text }) as Promise<void>,
   };
 }

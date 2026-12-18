@@ -1,3 +1,4 @@
+import { t } from './i18n/index.ts';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { copyText } from './bridge.ts';
@@ -5,6 +6,7 @@ import { copyText } from './bridge.ts';
 type Source = string | (() => string | { text: string; html?: string });
 
 // Copies, and says so for a moment in the same place.
+// Texts for the translation: m('Copy') m('Copied') m('Could not copy') m('Copy message') m('Copy code')
 export function CopyButton({ text, label = 'Copy', words = false }: { text: Source; label?: string; words?: boolean }) {
   const [state, setState] = useState<'' | 'Copied' | 'Could not copy'>('');
   const copy = async () => {
@@ -14,8 +16,8 @@ export function CopyButton({ text, label = 'Copy', words = false }: { text: Sour
     setTimeout(() => setState(''), 1600);
   };
   return (
-    <button type="button" className={`copy${words ? ' quiet' : ' icon'}${state ? ' said' : ''}`} aria-label={state || label} title={state || label} onClick={(e) => { e.stopPropagation(); void copy(); }}>
-      {state === 'Copied' ? <Check size={15} /> : <Copy size={15} />}{(words || state) && <span role="status">{state || label}</span>}
+    <button type="button" className={`copy${words ? ' quiet' : ' icon'}${state ? ' said' : ''}`} aria-label={t(state || label)} title={t(state || label)} onClick={(e) => { e.stopPropagation(); void copy(); }}>
+      {state === 'Copied' ? <Check size={15} /> : <Copy size={15} />}{(words || state) && <span role="status">{t(state || label)}</span>}
     </button>
   );
 }

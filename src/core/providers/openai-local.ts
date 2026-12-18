@@ -5,7 +5,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import { toFunction } from './ollama.ts';
-import { withSkills, type ModelMessage, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
+import { readChat, toChat } from './chat-format.ts';
+import { withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
 
 const FIRST_CHUNK_MS = 240_000;
 const NEXT_CHUNK_MS = 90_000;
@@ -89,68 +90,16 @@ export class OpenAiLocalProvider implements Provider {
       const res = await fetch(`${this.rt.base}/v1/chat/completions`, {
         method: 'POST', signal: AbortSignal.any([hooks.signal, idle.signal]), headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: req.model, stream: true, messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toOpenAi(m.entry))],
+          model: req.model, stream: true, messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toChat(m.entry))],
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}),
         }),
       });
       if (!res.ok || !res.body) throw new Error(`${label} said: ${(await res.text().catch(() => '')).slice(0, 300) || res.statusText}`);
-      let text = '';
-      let thinking = '';
-      let finish: string | undefined;
-      const calls: { name: string; args: string }[] = [];
-      for await (const data of events(res.body)) {
-        clearTimeout(timer);
-        timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS);
-        if (data === '[DONE]') break;
-        const chunk = JSON.parse(data);
-        if (chunk.error) throw new Error(`${label} said: ${chunk.error.message ?? chunk.error}`);
-        const choice = chunk.choices?.[0];
-        if (!choice) continue;
-        const d = choice.delta ?? {};
-        if (d.reasoning_content) hooks.onThinking(thinking += d.reasoning_content);
-        if (d.content) hooks.onText(text += d.content);
-        for (const c of d.tool_calls ?? []) {
-          const call = calls[c.index ?? 0] ??= { name: '', args: '' };
-          call.name += c.function?.name ?? '';
-          call.args += c.function?.arguments ?? '';
-        }
-        finish = choice.finish_reason ?? finish;
-      }
-      if (!finish) throw new Error(`${label} stopped in the middle of its reply.`);
-      const toolCalls: TurnResult['toolCalls'] = [];
-      for (const c of calls.filter(Boolean)) {
-        try { toolCalls.push({ id: '', name: c.name, args: c.args.trim() ? JSON.parse(c.args) : {} }); } catch {
-          return { text, toolCalls: [], finish: 'stop', malformed: `The arguments for ${c.name} were not valid JSON.` };
-        }
-      }
-      return { text, toolCalls, finish: finish === 'length' ? 'length' : 'stop' };
+      return await readChat(res.body, label, hooks, () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS); });
     } catch (err) {
       if (idle.signal.aborted) throw new Error(`${label} stopped responding.`);
       if (!hooks.signal.aborted && err instanceof TypeError) throw new Error(`Ember could not reach ${label}. Start its server, then choose Continue.`);
       throw err;
     } finally { clearTimeout(timer); }
   }
-}
-
-async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  let rest = '';
-  const decoder = new TextDecoder();
-  for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
-    rest += decoder.decode(chunk, { stream: true });
-    const parts = rest.split(/\r?\n/);
-    rest = parts.pop()!;
-    for (const p of parts) if (p.startsWith('data:')) yield p.slice(5).trim();
-  }
-}
-
-function toOpenAi(m: ModelMessage) {
-  if (m.role === 'tool') return { role: 'tool', tool_call_id: m.callId, content: m.content };
-  if (m.role === 'user') {
-    if (!m.pictures?.length) return { role: 'user', content: m.content };
-    return { role: 'user', content: [{ type: 'text', text: m.content }, ...m.pictures.map((p) => ({ type: 'image_url', image_url: { url: `data:image/${p.startsWith('iVBOR') ? 'png' : 'jpeg'};base64,${p}` } }))] };
-  }
-  return {
-    role: 'assistant', content: m.content,
-    ...(m.toolCalls ? { tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : {}),
-  };
 }

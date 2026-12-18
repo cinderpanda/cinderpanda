@@ -33,7 +33,7 @@ export class McpConnection {
     this.log = '';
     const transport = new StdioClientTransport({ command: this.command, args: this.args, stderr: 'pipe' });
     transport.stderr?.on('data', (d: unknown) => { this.log = (this.log + String(d)).slice(-2000); });
-    const client = new Client({ name: 'ember', version: '0.3.0' });
+    const client = new Client({ name: 'ember', version: '0.4.0' });
     client.onclose = () => { if (this.client === client) { this.client = undefined; this.tools = []; } };
     this.starting = client;
     try {

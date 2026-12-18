@@ -1,20 +1,23 @@
-import { Blocks, BookOpen, Check, Cpu, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
+import { Blocks, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Permissions } from '../../shared/permissions.ts';
 import type { ConnectionStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
 import { api } from '../bridge.ts';
 import { PandaOnSwing } from '../Companion.tsx';
+import { LANGUAGES, m, systemLanguage, t, tc } from '../i18n/index.ts';
+import { SECTIONS, type Section } from '../Tour.tsx';
 import { Guides } from './Guides.tsx';
 import { FontPage, ThemePage } from './Looks.tsx';
+import { KeysPage } from './Keys.tsx';
 import { Models } from './Models.tsx';
 import { PermissionsPage } from './Permissions.tsx';
 
-export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'theme' | 'fonts' | 'connections';
-const PAGES = [['general', 'General', SlidersHorizontal], ['guides', 'Setup guide', BookOpen], ['permissions', 'Permissions', ShieldCheck], ['models', 'Models', Cpu], ['connections', 'Connections', Blocks], ['theme', 'Theme', Palette], ['fonts', 'Fonts', Type]] as const;
+export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'theme' | 'fonts' | 'connections';
+const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['connections', m('Connections'), Blocks], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
 
-interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; onPage(p: Page): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void }
+interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; onPage(p: Page): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onIntro(what: 'welcome' | { tour?: Section }): void }
 
-export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, onPage, onSave, onUse, onSwitch, onClose }: Props) {
+export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, onPage, onSave, onUse, onSwitch, onClose, onIntro }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
@@ -25,17 +28,18 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
   const props = { settings, dark, onSave, onError: fail };
   return (
     <dialog ref={ref} className="settings" onCancel={(e) => { e.preventDefault(); close(); }} aria-labelledby="settings-title">
-      <nav aria-label="Settings">
-        <h2 id="settings-title">Settings</h2>
-        {PAGES.map(([id, name, Icon]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)}><Icon size={16} /><span>{name}</span></button>)}
+      <nav aria-label={t('Settings')}>
+        <h2 id="settings-title">{t('Settings')}</h2>
+        {PAGES.map(([id, name, Icon]) => <button key={id} data-tour={`page-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)}><Icon size={16} /><span>{t(name)}</span></button>)}
       </nav>
       <div className={`settings-page page-${page}`}>
-        <header><h2>{PAGES.find(([id]) => id === page)![1]}</h2><button className="icon" onClick={close} aria-label="Close settings"><X size={18} /></button></header>
-        {error && <div className="error-bar" role="alert"><span>{error}</span><button className="link" onClick={() => setError('')}>Dismiss</button></div>}
-        {page === 'general' && <General {...props} />}
+        <header><h2>{t(PAGES.find(([id]) => id === page)![1])}</h2><button className="icon" onClick={close} aria-label={t('Close settings')}><X size={18} /></button></header>
+        {error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>}
+        {page === 'general' && <General {...props} onIntro={onIntro} />}
         {page === 'guides' && <Guides relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
         {page === 'permissions' && <PermissionsPage value={permissions} onChange={onPermissions} onError={fail} />}
         {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onError={fail} />}
+        {page === 'keys' && <KeysPage {...props} current={current} onUse={onUse} />}
         {page === 'connections' && <Connections {...props} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
@@ -50,57 +54,77 @@ function Switch({ label, note, checked, onChange }: { label: string; note?: stri
   return <label className="field"><span>{label}{note && <small>{note}</small>}</span><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} /></label>;
 }
 
-function General({ settings, onSave }: PageProps) {
+function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro'>) {
   const [custom, setCustom] = useState(settings.customInstructions);
   const c = settings.companion;
   return (
     <>
-      <label className="field stack"><span>Your instructions<small>Ember follows these in every chat</small></span>
-        <textarea rows={5} value={custom} onChange={(e) => setCustom(e.target.value)} onBlur={() => { if (custom !== settings.customInstructions) onSave({ customInstructions: custom }); }} placeholder="For example: Keep answers short. I build games in Roblox Studio." />
+      <label className="field"><span>{t('Language')}<small>{t('Of the interface. Ember answers in the language you write in')}</small></span>
+        <select value={settings.language} onChange={(e) => onSave({ language: e.target.value })} aria-label={t('Language')}>
+          <option value="system">{t('Like Windows ({0})', LANGUAGES.find(([id]) => id === systemLanguage())![1])}</option>
+          {LANGUAGES.map(([id, name]) => <option key={id} value={id} lang={id}>{name}</option>)}
+        </select>
       </label>
-      <Switch label="Let local models think first" note="Slower, but often better on harder questions" checked={settings.localThinking} onChange={(localThinking) => onSave({ localThinking })} />
-      <h3>Companion</h3>
+      <label className="field stack"><span>{t('Your instructions')}<small>{t('Ember follows these in every chat')}</small></span>
+        <textarea rows={5} value={custom} onChange={(e) => setCustom(e.target.value)} onBlur={() => { if (custom !== settings.customInstructions) onSave({ customInstructions: custom }); }} placeholder={t('For example: Keep answers short. I build games in Roblox Studio.')} />
+      </label>
+      <Switch label={t('Keep browser screenshots')} note={t('Off: pictures Ember takes in its browser are deleted when the task ends')} checked={settings.keepScreenshots} onChange={(keepScreenshots) => onSave({ keepScreenshots })} />
+      <h3>{t('Introduction')}</h3>
+      <Switch label={t('Show it again at the next start')} note={t('The welcome and the tour. Your chats, keys, models and settings stay as they are')} checked={settings.tour.again} onChange={(again) => onSave({ tour: { welcomed: true, again } })} />
+      <div className="row"><button onClick={() => onIntro('welcome')}>{t('Show it now')}</button><button onClick={() => onIntro({})}>{t('Only the tour')}</button></div>
+      <div className="row small"><span className="hint">{t('One part of the tour:')}</span>{SECTIONS.map(([id, name]) => <button key={id} className="link" onClick={() => onIntro({ tour: id })}>{t(name)}</button>)}</div>
+      <h3>{t('Companion')}</h3>
       <div className="companion-settings">
         <div className="companion-sample"><PandaOnSwing pose={c.show ? 'idle' : 'thinking'} /></div>
         <div>
-          <Switch label="Show the panda" note="It shows what Ember is doing: thinking, searching, reading, coding" checked={c.show} onChange={(show) => onSave({ companion: { ...c, show } })} />
-          <Switch label="Calm movement" note="It changes poses but doesn't swing or look around" checked={c.calm} onChange={(calm) => onSave({ companion: { ...c, calm } })} />
+          <Switch label={t('Show the panda')} note={t('It shows what Ember is doing: thinking, searching, reading, coding')} checked={c.show} onChange={(show) => onSave({ companion: { ...c, show } })} />
+          <Switch label={t('Calm movement')} note={t('It changes poses but doesn\'t swing or look around')} checked={c.calm} onChange={(calm) => onSave({ companion: { ...c, calm } })} />
         </div>
       </div>
-      <p className="about">Ember 0.3, powered by Gloss 1. Your chats and pictures stay on this PC, except what you paste into websites or type in the browser.</p>
+      <p className="about">{t('Ember 0.4, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Ember type in the browser.')}</p>
     </>
   );
 }
 
-const STATE: Record<ConnectionStatus['state'], string> = { 'not-installed': 'Not installed', off: 'Off', connecting: 'Connecting', waiting: 'Not connected', connected: 'Connected', error: 'Problem' };
+const STATE: Record<ConnectionStatus['state'], string> = { 'not-installed': m('Not installed'), off: m('Off'), connecting: m('Connecting'), waiting: m('Not connected'), connected: m('Connected'), error: m('Problem') };
 
 function Connections({ settings, onSave, onError }: PageProps) {
   const [data, setData] = useState<{ connections: ConnectionStatus[]; skills: SkillInfo[] }>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (retry: boolean) => { setBusy(retry); try { setData(await api('connections', { retry })); } catch (e) { onError(e); } finally { setBusy(false); } }, [onError]);
-  useEffect(() => { void load(true); const t = setInterval(() => { void load(false); }, 5000); return () => clearInterval(t); }, [load, settings.roblox]);
-  if (!data) return <p className="loading">Checking connections</p>;
+  useEffect(() => { void load(true); const timer = setInterval(() => { void load(false); }, 5000); return () => clearInterval(timer); }, [load, settings.roblox]);
+  if (!data) return <p className="loading">{t('Checking connections')}</p>;
   return (
     <>
       {data.connections.map((c) => (
         <section key={c.id} className="connection">
           <div className="connection-head">
-            <h3>{c.name}</h3><em className={`state ${c.state}`}>{STATE[c.state]}</em>
-            <button className="icon" disabled={busy} onClick={() => { void load(true); }} aria-label="Check again" title="Check again"><RefreshCw size={15} className={busy ? 'spin' : ''} /></button>
-            <input type="checkbox" role="switch" checked={settings.roblox} onChange={(e) => onSave({ roblox: e.target.checked })} aria-label={`Use ${c.name}`} />
+            <h3>{c.name}</h3><em className={`state ${c.state}`}>{t(STATE[c.state])}</em>
+            <button className="icon" disabled={busy} onClick={() => { void load(true); }} aria-label={t('Check again')} title={t('Check again')}><RefreshCw size={15} className={busy ? 'spin' : ''} /></button>
+            <input type="checkbox" role="switch" checked={settings.roblox} onChange={(e) => onSave({ roblox: e.target.checked })} aria-label={t('Use {0}', c.name)} />
           </div>
-          <p>{c.detail}</p>
-          {c.checks.length > 0 && <ol className="checks">{c.checks.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'bad'}><i>{k.ok ? <Check size={13} /> : <X size={13} />}</i><span>{k.ok ? k.label : `Not yet: ${k.label}`}{k.help && <small>{k.help}</small>}</span></li>)}</ol>}
+          <p>{tc(c.detail)}</p>
+          {c.checks.length > 0 && <ol className="checks">{c.checks.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'bad'}><i>{k.ok ? <Check size={13} /> : <X size={13} />}</i><span>{k.ok ? tc(k.label) : t('Not yet: {0}', tc(k.label))}{k.help && <small>{tc(k.help)}</small>}</span></li>)}</ol>}
           {c.tools.length > 0 && (
-            <details><summary>{c.tools.length} tools, from Roblox's own MCP server</summary>
-              <ul className="tool-list">{[...c.tools].sort((a, b) => Number(a.asks) - Number(b.asks)).map((t) => <li key={t.name}><span>{t.title}</span><small>{t.asks ? 'Asks first' : 'Only reads'}</small></li>)}</ul>
+            <details><summary>{t('{0} tools, from Roblox\'s own MCP server', c.tools.length)}</summary>
+              <ul className="tool-list">{[...c.tools].sort((a, b) => Number(a.asks) - Number(b.asks)).map((x) => <li key={x.name}><span>{x.title}</span><small>{x.asks ? t('Asks first') : t('Only reads')}</small></li>)}</ul>
             </details>
           )}
         </section>
       ))}
-      <h3>Skills</h3>
-      <p className="hint">A skill is written know-how that Ember loads when a chat needs it. The connection above provides the tools.</p>
-      <ul className="skills">{data.skills.map((s) => <li key={s.name}><b>{s.name}</b><p>{s.description}</p>{s.custom && <small>Yours</small>}</li>)}</ul>
+      <h3>{t('Skills')}</h3>
+      <p className="hint">{t('A skill is written know-how that Ember loads when a chat needs it. The connection above provides the tools.')}</p>
+      <ul className="skills">{data.skills.map((s) => (
+        <li key={`${s.name} ${s.custom}`}>
+          <b>{s.name}</b><p>{s.custom ? s.description : tc(s.description)}</p>
+          {s.custom && (
+            <>
+              <Switch label={t('Use this skill')} note={t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
+              <details><summary>{t('What it says')}</summary><pre>{s.text}</pre></details>
+            </>
+          )}
+        </li>
+      ))}</ul>
     </>
   );
 }

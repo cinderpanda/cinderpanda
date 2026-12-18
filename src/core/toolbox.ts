@@ -4,6 +4,7 @@
 // Large connections start with a small core set; find_tools adds the rest on request, because long
 // tool lists make small models worse at choosing.
 import type { ConnectionStatus } from '../shared/types.ts';
+import { atLeast, type Depth } from '../shared/thinking.ts';
 import type { BrowserContext } from './tools/browser.ts';
 import { browserTools } from './tools/browser.ts';
 import type { RobloxStudio } from './mcp/roblox.ts';
@@ -20,13 +21,16 @@ export class Toolbox {
   private base: Tool[];
   private skills: Skills;
   private roblox: RobloxStudio;
-  private browser?: Omit<BrowserContext, 'conversationId' | 'said' | 'seen'>;
+  private browser?: Omit<BrowserContext, 'conversationId' | 'said' | 'seen' | 'sight' | 'maySend' | 'describe'> & { maySend(): BrowserContext['maySend']; describer(): Promise<BrowserContext['describe']> };
   private seen = new Map<string, Set<string>>(); // conversation id -> addresses found on pages
   constructor(base: Tool[], skills: Skills, roblox: RobloxStudio, browser?: Toolbox['browser']) { this.base = base; this.skills = skills; this.roblox = roblox; this.browser = browser; }
 
-  async for(conversationId: string, messages: ModelMessage[]): Promise<Toolset> {
-    const all = this.skills.all();
+  async for(conversationId: string, messages: ModelMessage[], depth: Depth = 'medium', sight: BrowserContext['sight'] = 'text'): Promise<Toolset> {
+    const all = this.skills.usable();
     const active = this.skills.active(messages);
+    // The two highest modes can look things up without having to ask for the browser first.
+    const web = all.find((s) => s.connection === 'browser');
+    if (web && this.browser && atLeast(depth, 'ultra') && !active.some((s) => s.name === web.name)) active.push(web);
     const tools = [...this.base];
     const notes: string[] = [];
     const rest = all.filter((s) => !active.some((a) => a.name === s.name));
@@ -47,7 +51,7 @@ export class Toolbox {
       const seen = this.seen.get(conversationId) ?? new Set<string>();
       this.seen.set(conversationId, seen);
       const said = messages.filter((m) => m.role === 'user' && !m.content.startsWith('[Automatic note')).map((m) => m.content).join('\n');
-      tools.push(...browserTools({ ...this.browser, conversationId, said, seen }));
+      tools.push(...browserTools({ ...this.browser, conversationId, said, seen, sight, maySend: this.browser.maySend(), describe: sight === 'here' ? undefined : await this.browser.describer() }));
     }
     return { tools, skills: active, notes };
   }

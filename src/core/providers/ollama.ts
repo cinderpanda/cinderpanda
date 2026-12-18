@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import type { ToolSpec } from '../tools/types.ts';
-import { withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
+import { withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
 
 const CONTEXT_TOKENS = 16_384;
 // Loading a model from disk can take a while; after that, silence means something is wrong.
@@ -15,7 +16,7 @@ export class OllamaProvider implements Provider {
   id = 'ollama';
   kind = 'local' as const;
   private base: string;
-  private known = new Map<string, { caps: Caps; context?: number; chat: boolean }>(); // by digest
+  private known = new Map<string, { caps: Caps; context?: number; chat: boolean; efforts: Effort[]}>(); // by digest
 
 
   constructor(base = 'http://127.0.0.1:11434') { this.base = base; }
@@ -28,6 +29,11 @@ export class OllamaProvider implements Provider {
     return found ? (await this.details(found)).caps : { tools: true, thinking: true, vision: false };
   }
 
+  async effortsOf(model: string): Promise<Effort[]> {
+    const found = (await this.tags().catch(() => [])).find((m) => m.name === model);
+    return found ? (await this.details(found)).efforts : [];
+  }
+
   private async tags(): Promise<Tag[]> {
     const res = await fetch(`${this.base}/api/tags`, { signal: AbortSignal.timeout(3000) });
     // Ollama can also list models that run on its paid cloud. Ember never uses those.
@@ -37,10 +43,10 @@ export class OllamaProvider implements Provider {
     const cached = this.known.get(m.digest);
     if (cached) return cached;
     const res = await fetch(`${this.base}/api/show`, { method: 'POST', body: JSON.stringify({ model: m.name }), signal: AbortSignal.timeout(5000) });
-    const d = await res.json() as { capabilities?: string[]; model_info?: Record<string, unknown> };
+    const d = await res.json() as { capabilities?: string[]; model_info?: Record<string, unknown>; thinking?: { values?: unknown[] } };
     const c = d.capabilities ?? [];
     const context = Object.entries(d.model_info ?? {}).find(([k]) => k.endsWith('.context_length'))?.[1];
-    const info = { caps: { tools: c.includes('tools'), thinking: c.includes('thinking'), vision: c.includes('vision') }, context: Number(context) || undefined, chat: !c.length || c.includes('completion') };
+    const info = { caps: { tools: c.includes('tools'), thinking: c.includes('thinking'), vision: c.includes('vision') }, context: Number(context) || undefined, chat: !c.length || c.includes('completion'), efforts: c.includes('thinking') ? thinkValues(d.thinking?.values, m.name) : [] };
     this.known.set(m.digest, info);
     return info;
   }
@@ -79,7 +85,7 @@ export class OllamaProvider implements Provider {
       for (const m of await this.tags()) {
         const d = await this.details(m);
         if (!d.chat) continue; // models for search or classification cannot hold a conversation
-        models.push({ id: m.name, label: prettyName(m.name), caps: d.caps, context: d.context, sizeGb: m.size / 1e9, params: m.details?.parameter_size, quant: m.details?.quantization_level });
+        models.push({ id: m.name, label: prettyName(m.name), caps: d.caps, efforts: d.efforts, context: d.context, sizeGb: m.size / 1e9, params: m.details?.parameter_size, quant: m.details?.quantization_level });
       }
       return { ...s, ready: models.length > 0, installed: true, models, detail: models.length ? 'Running on this PC' : 'Running, but it has no chat model yet' };
     } catch {
@@ -100,10 +106,11 @@ export class OllamaProvider implements Provider {
       const model = (await this.tags()).find((m) => m.name === req.model);
       if (!model) throw new Error(`${req.model} is not installed in Ollama. Choose another model, or download it under Models.`);
       const { caps } = await this.details(model);
+      const think = !caps.thinking || !req.effort ? undefined : req.effort === 'none' ? false : req.effort === 'on' ? true : req.effort;
       const res = await fetch(`${this.base}/api/chat`, {
         method: 'POST', signal, headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: req.model, stream: true, ...(caps.thinking ? { think: req.thinking } : {}),
+          model: req.model, stream: true, ...(think === undefined ? {} : { think }),
           messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toOllama(m.entry))],
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}),
           options: { num_ctx: CONTEXT_TOKENS },
@@ -115,7 +122,8 @@ export class OllamaProvider implements Provider {
         throw new Error(`Ollama said: ${safeError(body) || res.statusText}`);
       }
       let text = '';
-      let thinking = '';
+      let thought = 0;
+      let usage: Usage | undefined;
       let finish: TurnResult['finish'] | undefined;
       const toolCalls: ToolCall[] = [];
       for await (const line of lines(res.body)) {
@@ -123,15 +131,15 @@ export class OllamaProvider implements Provider {
         timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS);
         const chunk = JSON.parse(line);
         if (chunk.error) throw new Error(`Ollama said: ${chunk.error}`);
-        if (chunk.message?.thinking) hooks.onThinking(thinking += chunk.message.thinking);
+        if (chunk.message?.thinking) hooks.onThinking(thought += chunk.message.thinking.length);
         if (chunk.message?.content) hooks.onText(text += chunk.message.content);
         for (const c of chunk.message?.tool_calls ?? []) {
           toolCalls.push({ id: '', name: String(c.function?.name ?? ''), args: c.function?.arguments ?? {} });
         }
-        if (chunk.done) finish = chunk.done_reason === 'length' ? 'length' : 'stop';
+        if (chunk.done) { finish = chunk.done_reason === 'length' ? 'length' : 'stop'; usage = { input: chunk.prompt_eval_count ?? 0, output: chunk.eval_count ?? 0 }; }
       }
       if (!finish) throw new Error('The local model stopped in the middle of its reply.');
-      return { text, toolCalls, finish };
+      return { text, toolCalls, finish, usage };
     } catch (err) {
       if (idle.signal.aborted) throw new Error('The local model stopped responding.');
       if (!hooks.signal.aborted && err instanceof TypeError) throw new Error('Ember could not reach Ollama. Open it from the Start menu, then choose Continue.');
@@ -179,6 +187,13 @@ export function toFunction(t: ToolSpec) {
 
 function safeError(body: string): string {
   try { return String(JSON.parse(body).error ?? ''); } catch { return body.slice(0, 300); }
+}
+
+// Newer versions of Ollama say which values a model takes. Older ones only say that it can think.
+function thinkValues(values: unknown[] | undefined, name: string): Effort[] {
+  if (!values?.length) return /gpt-oss/i.test(name) ? ['low', 'medium', 'high'] : ['none', 'on'];
+  const levels = LEVELS.filter((l) => l !== 'none' && values.includes(l));
+  return [...(values.includes(false) ? ['none' as const] : []), ...(levels.length ? levels : values.includes(true) ? ['on' as const] : [])];
 }
 
 const isCloud = (name: string) => /[:-]cloud$/i.test(name);

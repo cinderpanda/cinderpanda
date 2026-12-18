@@ -28,7 +28,8 @@ export interface Plan {
   script?: string; // an exact script the user may allow for good
   run(signal: AbortSignal, onOutput: (text: string) => void): Promise<string | ToolOutput>;
 }
-export interface ToolOutput { text: string; images?: ImageRef[] }
+// show: pictures only the user gets to see.
+export interface ToolOutput { text: string; images?: ImageRef[]; show?: ImageRef[] }
 
 export interface Tool extends ToolSpec {
   kind: StepKind;

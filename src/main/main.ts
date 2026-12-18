@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Permissions } from '../shared/permissions.ts';
 import type { CoreEvent, RelayRequest } from '../shared/types.ts';
+import { randomUUID } from 'node:crypto';
+import type { CloudConnection, NewConnection } from '../shared/cloud.ts';
+import { withoutSecrets } from '../core/redact.ts';
 import { EmberBrowser } from './browser.ts';
+import { Vault } from './vault.ts';
 
 if (process.env.EMBER_PROFILE) app.setPath('userData', process.env.EMBER_PROFILE);
 app.setAppUserModelId('ember.desktop');
@@ -25,7 +29,7 @@ const calls = new Map<number, { resolve(v: any): void; reject(e: Error): void }>
 function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
     serviceName: 'Ember core',
-    env: { ...process.env, EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills') },
+    env: { ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills') },
   });
   core = child;
   ready = new Promise((resolve) => {
@@ -64,6 +68,7 @@ const browser = new EmberBrowser({
   window: () => win, mayCopy: () => permissions?.rules['browser.clipboard'] === 'allow',
   changed: (state, reveal) => toWindow({ type: 'browser', state, reveal }),
 });
+const vault = new Vault(join(app.getPath('userData'), 'keys.json'));
 const hostCalls = new Map<number, AbortController>();
 async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: number; kind: string; op: string; params: any }) {
   const abort = new AbortController();
@@ -71,7 +76,9 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
   try {
     let result: unknown;
     if (kind === 'browser') result = await browser.run(op, params, abort.signal);
-    else if (op === 'read') result = await clipboard.readText();
+    else if (kind === 'key') result = await vault.open(String(params.id));
+    else if (kind === 'clipboard' && op === 'read') result = await clipboard.readText();
+    else if (kind !== 'clipboard') throw new Error('Not allowed');
     else { lastSeen = String(params.text); await clipboard.writeText(lastSeen); }
     child.postMessage({ hostReply: id, result });
   } catch (e) { child.postMessage({ hostReply: id, error: e instanceof Error ? e.message : String(e) }); } finally { hostCalls.delete(id); }
@@ -92,8 +99,6 @@ function onCoreEvent(e: CoreEvent) {
   if (e.type === 'permissions') permissions = e.permissions;
   if (e.type === 'relay') void onRelay(e.relay);
   if (e.type === 'relay-closed') relays.delete(e.taskId);
-  if (e.type === 'approval') notify('Ember needs your approval', e.approval.title);
-  if (e.type === 'message' && e.message.task?.state === 'COMPLETED') notify('Ember is done', e.message.content.slice(0, 120));
   if (!relays.size) { clearInterval(watcher); watcher = undefined; }
   toWindow(e);
 }
@@ -109,7 +114,7 @@ async function onRelay(relay: RelayRequest) {
   // Anything else the user copied in the meantime is left alone.
   if (!relay.fresh && lastReply && now === lastReply && relays.has(relay.taskId)) {
     await copyRelay(relay.taskId, false);
-    notify(`Ready for ${relay.siteName}`, 'The next message is on your clipboard. Paste it into the same chat.');
+    notify(words.ready.replace('{0}', relay.siteName), words.readyBody);
   }
 }
 
@@ -135,6 +140,10 @@ async function copyRelay(taskId: string, fresh: boolean): Promise<string> {
   return url;
 }
 
+// The few texts this process shows itself. The interface sends them in the chosen language.
+const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your clipboard. Paste it into the same chat.', folder: 'Choose a folder', font: 'Choose a font', fonts: 'Fonts', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all' };
+export type Words = typeof words;
+
 function notify(title: string, body: string) {
   if (!win || win.isFocused() || !Notification.isSupported() || process.env.EMBER_PROFILE) return;
   const n = new Notification({ title, body, icon: join(root, 'assets', 'icon.png'), silent: true });
@@ -151,11 +160,31 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
   });
 }
 handle('ember:call', async (method: string, params) => {
-  if (method === 'importFont') throw new Error('Not allowed'); // only through the file dialog
+  if (['importFont', 'connectCloud', 'removeCloud'].includes(method)) throw new Error('Not allowed'); // these have their own way in, below
   const result = await callCore(method, params);
   if (method === 'bootstrap') permissions = result.permissions;
   if (method === 'saveSettings' || method === 'bootstrap') nativeTheme.themeSource = (method === 'bootstrap' ? result.settings : result).theme;
   return result;
+});
+// A key comes in here and never goes back to the window. It is tried out under another name first,
+// so a key that works is only replaced by one that works too.
+handle('ember:save-key', async (p: NewConnection & { id?: string; key: string }): Promise<CloudConnection> => {
+  const id = p.id ?? `cloud-${randomUUID()}`;
+  if (!/^cloud-[\w-]{8,60}$/.test(id)) throw new Error('Not allowed');
+  const key = String(p.key ?? '').trim();
+  const { provider, label, base, protocol, local } = p;
+  if (!key && !(provider === 'custom' && local)) throw new Error('Enter a key first.');
+  const slot = key ? `${id}--new` : undefined;
+  try {
+    if (slot) await vault.save(slot, key);
+    const done = await callCore('connectCloud', { id, slot, ending: key.slice(-4), provider, label, base, protocol, local });
+    if (key) await vault.save(id, key); else await vault.remove(id);
+    return done;
+  } finally { if (slot) await vault.remove(slot).catch(() => {}); }
+});
+handle('ember:remove-key', async (id: string) => {
+  await vault.remove(String(id)); // the key first: whatever happens next, it is gone
+  await callCore('removeCloud', { id });
 });
 handle('ember:copy-relay', async (taskId: string, open: boolean, fresh: boolean) => {
   const url = await copyRelay(taskId, fresh);
@@ -171,7 +200,9 @@ handle('ember:copy-image', async (image: { id: string; mime: string }) => {
   const png = nativeImage.createFromBuffer(Buffer.from(data)).toPNG();
   await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
 });
-handle('ember:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: 'Choose a folder', properties: ['openDirectory'] })).filePaths[0] ?? null);
+handle('ember:notify', (title: string, body: string) => notify(String(title).slice(0, 100), String(body).slice(0, 200)));
+handle('ember:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); });
+handle('ember:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: words.folder, properties: ['openDirectory'] })).filePaths[0] ?? null);
 handle('ember:browser', async (action: string, value?: any) => {
   switch (action) {
     case 'state': return browser.state();
@@ -197,7 +228,7 @@ handle('ember:export', async (conversationId: string) => {
 });
 
 handle('ember:import-font', async () => {
-  const { filePaths } = await dialog.showOpenDialog(win!, { title: 'Choose a font', properties: ['openFile'], filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
+  const { filePaths } = await dialog.showOpenDialog(win!, { title: words.font, properties: ['openFile'], filters: [{ name: words.fonts, extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
   return filePaths[0] ? callCore('importFont', { path: filePaths[0] }) : null;
 });
 
@@ -215,8 +246,8 @@ function createWindow() {
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {
     const items = isEditable
-      ? [{ role: 'cut' as const, enabled: can.canCut }, { role: 'copy' as const, enabled: can.canCopy }, { role: 'paste' as const, enabled: can.canPaste }, { type: 'separator' as const }, { role: 'selectAll' as const }]
-      : selectionText.trim() ? [{ role: 'copy' as const }] : [];
+      ? [{ role: 'cut' as const, label: words.cut, enabled: can.canCut }, { role: 'copy' as const, label: words.copy, enabled: can.canCopy }, { role: 'paste' as const, label: words.paste, enabled: can.canPaste }, { type: 'separator' as const }, { role: 'selectAll' as const, label: words.all }]
+      : selectionText.trim() ? [{ role: 'copy' as const, label: words.copy }] : [];
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
   const openOutside = (url: string) => { if (/^https?:\/\//i.test(url)) void shell.openExternal(url); };
@@ -230,6 +261,7 @@ else {
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
     startCore();
     createWindow();
   });

@@ -3,10 +3,13 @@
 // It has its own profile, so it shares no cookies, logins or history with Firefox. This file only
 // carries out single, already permitted steps. What may be done is decided in the core, and each
 // step names the site it was decided for: if the page moved somewhere else since, nothing happens.
+import { isIP } from 'node:net';
 import { session, WebContentsView, type BrowserWindow, type Debugger, type Rectangle, type Session, type WebContents } from 'electron';
-import type { BrowserFacts, BrowserState } from '../shared/browser.ts';
+import { isLocalHost, type BrowserFacts, type BrowserState } from '../shared/browser.ts';
+import { isPrivateIp } from '../shared/network.ts';
 import { CURSOR } from './cursor.ts';
 import { outline } from './outline.ts';
+import { cover, DIAGNOSE, SIGNATURE, SURVEY, type Survey } from './survey.ts';
 
 const PROFILE = 'persist:ember-browser';
 const PARKED = { x: -20_000, y: 0, width: 1000, height: 760 }; // pages keep working while the panel is closed
@@ -40,6 +43,7 @@ export class EmberBrowser {
   private queue: Promise<unknown> = Promise.resolve();
   private hooks: BrowserHooks;
   private made?: Session;
+  private inside = new Set<string>(); // addresses in the home network that the user typed or approved
 
   constructor(hooks: BrowserHooks) { this.hooks = hooks; }
 
@@ -50,9 +54,9 @@ export class EmberBrowser {
     const job = this.queue.then(async () => {
       signal.throwIfAborted();
       const steps: Record<string, () => unknown> = {
-        state: () => this.state(), open: () => this.open(p.url, !!p.tab, signal), read: () => this.read(), facts: () => this.facts(p.ref),
+        state: () => this.state(), open: () => this.open(p.url, !!p.tab, signal), read: () => this.read(p.url), facts: () => this.facts(p.ref),
         click: () => this.click(p, signal), type: () => this.type(p, signal), key: () => this.key(p, signal), scroll: () => this.scroll(p, signal), mark: () => this.mark(p),
-        screenshot: () => this.screenshot(p), console: () => this.tab().console.slice(-80), history: () => this.history(p.go, signal), script: () => this.script(p), tabs: () => this.switchTab(p.go, p.id),
+        screenshot: () => this.screenshot(p), survey: () => this.survey(this.tab()), diagnose: () => this.own(this.tab(), DIAGNOSE()).then((l) => l ?? []), console: () => { if (p.url) this.still(this.tab(), p.url); return this.tab().console.slice(-80); }, history: () => this.history(p.go, signal), script: () => this.script(p), tabs: () => this.switchTab(p.go, p.id),
       };
       if (!Object.hasOwn(steps, op)) throw new Error(`Unknown browser step: ${op}`);
       // A page that was never on screen is not drawn and has no size, so clicks would miss. While the
@@ -84,6 +88,9 @@ export class EmberBrowser {
     const url = text.trim();
     if (!url) return;
     const full = /^https?:\/\//i.test(url) ? url : /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?([/?#]|$)/i.test(url) ? `${/^(localhost|127\.|192\.168\.|10\.)/.test(url) ? 'http' : 'https'}://${url}` : `https://duckduckgo.com/?q=${encodeURIComponent(url)}`;
+    let u: URL;
+    try { u = new URL(full); } catch { return; }
+    if (await this.atHome(u.hostname)) this.inside.add(u.host); // typed by the user, who may go there
     const t = this.active ?? this.create();
     await t.ready;
     await t.wc.loadURL(full).catch(() => {}); // the page itself shows what went wrong
@@ -102,7 +109,7 @@ export class EmberBrowser {
     this.tell();
   }
   // Signs out everywhere and forgets everything in Ember's browser.
-  async forget() { this.close(); await this.profile().clearStorageData(); await this.profile().clearCache(); }
+  async forget() { this.close(); this.inside.clear(); await this.profile().clearStorageData(); await this.profile().clearCache(); }
 
   // ---- tabs ----
 
@@ -111,9 +118,32 @@ export class EmberBrowser {
     const s = this.made = session.fromPartition(PROFILE);
     s.setPermissionRequestHandler((wc, permission, done) => done(this.permit(wc, permission)));
     s.setPermissionCheckHandler((wc, permission) => this.permit(wc, permission));
+    s.webRequest.onBeforeRequest((d, done) => {
+      if (!/^(https?|wss?):/i.test(d.url)) return done({});
+      void this.allowed(d.url, d.resourceType === 'mainFrame', d.webContents?.getURL()).then((ok) => {
+        if (!ok && d.webContents) this.notice(d.webContents, `Ember stopped the way to ${new URL(d.url).host}. It leads into your own network, and nobody approved that.`);
+        done({ cancel: !ok });
+      });
+    });
     s.on('will-download', (e, item, wc) => { e.preventDefault(); this.notice(wc, `The page tried to download "${item.getFilename()}". Ember's browser does not download files.`); });
     return s;
   }
+  // A public page, a redirect, or a public name that points to a device at home must not get Ember's
+  // browser to open something in the home network. What was approved there may load its own parts.
+  private async atHome(hostname: string): Promise<boolean> {
+    if (isLocalHost(hostname) || (isIP(hostname) && isPrivateIp(hostname))) return true;
+    return (await this.profile().resolveHost(hostname).catch(() => ({ endpoints: [] }))).endpoints.some((e) => isPrivateIp(e.address));
+  }
+  private async allowed(url: string, main: boolean, from = ''): Promise<boolean> {
+    const to = new URL(url);
+    if (this.inside.has(to.host) || !(await this.atHome(to.hostname))) return true;
+    let page: URL;
+    try { page = new URL(from); } catch { return false; }
+    const here = /^(localhost|127(\.\d+){3}|\[::1\])$/i;
+    if (page.protocol === 'file:') return !main && here.test(to.hostname); // a page on this PC that talks to a server on this PC
+    return this.inside.has(page.host) && (!main || page.hostname === to.hostname);
+  }
+  private approve(url?: string) { try { const u = new URL(url ?? ''); if (/^https?:$/.test(u.protocol) && isLocalHost(u.hostname)) this.inside.add(u.host); } catch { /* not an address */ } }
   // Camera, microphone, location, notifications and everything else stay off.
   private permit(wc: WebContents | null, permission: string): boolean {
     if (permission === 'fullscreen') return true;
@@ -254,6 +284,7 @@ export class EmberBrowser {
       return {
         tag, type, name, href: link?.href, disabled: !!el.disabled, hint: `${el.autocomplete ?? ''} ${el.name ?? ''} ${el.id ?? ''}`.toLowerCase(),
         editable: el.isContentEditable || tag === 'textarea' || (tag === 'input' && !/^(button|submit|reset|image|checkbox|radio|file|range|color)$/.test(type)), options: tag === 'select' ? [...el.options].map((o: any) => o.text.trim()).slice(0, 60) : undefined,
+        toggles: tag === 'summary' || el.getAttribute('role') === 'tab' || (el.hasAttribute('aria-expanded') && !(form && (type === '' || type === 'submit'))),
         submits: !!form && ((tag === 'button' && (type === '' || type === 'submit')) || (tag === 'input' && (type === 'submit' || type === 'image'))),
         form: form ? { method: (form.method || 'get').toLowerCase(), action: form.action?.href ?? String(form.action), secret: !!form.querySelector('input[type=password]'), fields: fields.length, search: form.getAttribute('role') === 'search' || fields.some((x: any) => x.type === 'search' || /^(q|query|search|s)$/i.test(x.name)) } : undefined,
       };
@@ -269,6 +300,7 @@ export class EmberBrowser {
   // ---- steps ----
 
   private async open(url: string, newTab: boolean, signal: AbortSignal) {
+    this.approve(url);
     const t = newTab || !this.active ? this.create() : this.active;
     this.tell(true);
     await t.ready;
@@ -276,6 +308,7 @@ export class EmberBrowser {
     let problem = '';
     const loading = t.wc.loadURL(url).catch((e: any) => { if (e.code !== 'ERR_ABORTED') problem = String(e.code ?? e.message); });
     await Promise.race([loading, wait(25_000, signal)]).catch((e) => { t.wc.stop(); throw e; });
+    if (problem && t.notices.length) throw new Error(t.notices.splice(0).join(' '));
     if (problem) throw new Error(`The page could not be opened (${problem.toLowerCase().replace(/^err_/, '').replace(/_/g, ' ')}).`);
     return this.after(t, signal, 0);
   }
@@ -294,8 +327,9 @@ export class EmberBrowser {
     return { url: now.wc.getURL(), title: now.wc.getTitle(), newTab: now !== t, notices };
   }
 
-  private async read() {
+  private async read(expected?: string) {
     const t = this.tab();
+    if (expected) this.still(t, expected);
     const { frameTree } = await this.cdp(t, 'Page.getFrameTree');
     const tree = await this.cdp(t, 'Accessibility.getFullAXTree', {}, 15_000);
     const out = outline(tree.nodes);
@@ -307,6 +341,7 @@ export class EmberBrowser {
     t.refs = new Set(out.refs);
     const links = await this.own(t, '[...document.links].slice(0, 600).map((a) => a.href)').catch(() => []);
     const where = await this.own(t, '({ y: Math.round(scrollY), view: innerHeight, page: document.documentElement.scrollHeight, frames: [...document.querySelectorAll("iframe")].filter((f) => f.offsetWidth > 60 && f.offsetHeight > 40).map((f) => f.src) })').catch(() => undefined);
+    if (expected) this.still(t, expected); // also not moved while it was being read
     return { url: t.wc.getURL(), title: t.wc.getTitle(), lines: out.lines, links, where, frames: where?.frames ?? frames };
   }
 
@@ -332,17 +367,27 @@ export class EmberBrowser {
     for (let n = 1; n <= count; n++) for (const type of ['mousePressed', 'mouseReleased']) await this.cdp(t, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: 1, clickCount: n });
   }
 
-  private async click({ ref, url, double }: any, signal: AbortSignal) {
+  private async click({ ref, url, double, link, to }: any, signal: AbortSignal) {
     const t = this.tab();
     this.still(t, url);
+    if (link && await this.on(t, ref, function (this: any) { return (this.nodeType === 1 ? this : this.parentElement).closest('a[href]')?.href; }) !== link) throw new Error('The link leads somewhere else now, so nothing was done. Read the page again.');
+    this.approve(link ?? to);
     this.tell(true);
+    const before = await this.own(t, SIGNATURE).catch(() => undefined);
     await this.press(t, ref, double ? 2 : 1, signal);
-    return this.after(t, signal);
+    const a = await this.after(t, signal);
+    // A click that changes nothing is the most common way to get stuck, so it is said right away.
+    if (before !== undefined && !a.newTab && before === await this.own(t, SIGNATURE).catch(() => undefined)) {
+      const see: string[] = await this.own(t, DIAGNOSE(t.mouse)).catch(() => []) ?? [];
+      a.notices.push(['Nothing visible changed after this click.', ...see].join(' '));
+    }
+    return a;
   }
 
-  private async type({ ref, url, text, submit }: any, signal: AbortSignal) {
+  private async type({ ref, url, text, submit, to }: any, signal: AbortSignal) {
     const t = this.tab();
     this.still(t, url);
+    this.approve(to);
     this.tell(true);
     const chosen = await this.on(t, ref, function (this: any, wanted: string) {
       if (this.tagName !== 'SELECT') return null;
@@ -385,8 +430,9 @@ export class EmberBrowser {
     return this.after(t, signal);
   }
 
-  private async scroll({ direction, amount = 1 }: any, signal: AbortSignal) {
+  private async scroll({ direction, amount = 1, url }: any, signal: AbortSignal) {
     const t = this.tab();
+    if (url) this.still(t, url);
     this.tell(true);
     const { width, height } = await this.own(t, '({ width: innerWidth, height: innerHeight })');
     await this.moveTo(t, width / 2, height / 2, signal);
@@ -398,8 +444,9 @@ export class EmberBrowser {
   }
 
   // Selects text on the page the way a person would mark it, and brings it into view.
-  private async mark({ text }: any) {
+  private async mark({ text, url }: any) {
     const t = this.tab();
+    if (url) this.still(t, url);
     this.tell(true);
     const found = await this.own(t, `(() => {
       const want = ${JSON.stringify(String(text))}.replace(/\\s+/g, ' ').trim().toLowerCase();
@@ -418,8 +465,16 @@ export class EmberBrowser {
     return { text: found.text };
   }
 
-  private async screenshot({ whole }: any) {
+  private async survey(t: Tab): Promise<Survey> {
+    const s = await this.own(t, SURVEY).catch(() => undefined);
+    // Without this look Ember doesn't know what is on the page, so there is no picture either.
+    if (!s) throw new Error('Ember could not check this page for private details, so it took no picture.');
+    return s;
+  }
+
+  private async screenshot({ whole, url }: any) {
     const t = this.tab();
+    if (url) this.still(t, url);
     if (this.hooks.window()?.isMinimized()) throw new Error('Ember\'s window is minimized, so there is nothing to take a picture of. Ask the user to bring it back.');
     this.tell(true);
     try {
@@ -428,8 +483,12 @@ export class EmberBrowser {
       await this.cursor(t, 'hide()');
       const clip = { x: size.x, y: whole ? 0 : size.y, width: size.width, height: whole ? Math.min(size.full, 5000) : size.height, scale: 1 };
       clip.scale = Math.min(2, 1400 / clip.width, 4000 / clip.height);
+      // Looked for before and after, in case something moved or appeared in between.
+      const before = await this.survey(t);
       const { data } = await this.cdp(t, 'Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: !!whole }, 15_000);
-      return { data: new Uint8Array(Buffer.from(data, 'base64')), url: t.wc.getURL(), title: t.wc.getTitle() };
+      const later = await this.survey(t);
+      const png = cover(Buffer.from(data, 'base64'), [...before.boxes, ...later.boxes], { x: clip.x, y: clip.y, w: clip.width, h: clip.height });
+      return { data: new Uint8Array(png), covers: [...new Set([...before.covers, ...later.covers])], url: t.wc.getURL(), title: t.wc.getTitle() };
     } finally { await this.cursor(t, 'show()'); }
   }
 

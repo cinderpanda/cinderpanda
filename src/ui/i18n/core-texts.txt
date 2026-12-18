@@ -1,0 +1,316 @@
+# Texts that Ember's core makes in English and the interface translates when it shows them.
+# {0}, {1} stand for the parts that change. Texts only a model reads are not here.
+# ---- steps
+Thinking
+Answering
+Checking the answer
+Going through the results
+Updated the plan
+Reached the limit for this task
+Asked the model to repeat an unreadable request
+Rejected a request: {0}
+Got a reply through relay
+Waiting for you to relay to {0}
+{0} took over from {1}
+Giving {0} the picture
+Giving {0} the {1} pictures
+{0} got the picture
+{0} got the {1} pictures
+Reading the text in the picture
+Reading the text in the {0} pictures
+Read the text in the picture
+Read the text in the {0} pictures
+{0} only got the text in the picture
+{0} only got the text in the {1} pictures
+{0} has no level for {1}
+Mode: {0}.
+Sent to the model: thinking {0}.
+It used all {0} rounds of the mode {1}.
+It worked for {0} minutes, the time set for Max.
+It used more than {0},000 tokens with a cloud provider.
+Ember asked for the best answer with what is known.
+Choose Continue, or write again, to go on.
+Searching the web for "{0}"
+Opening {0}
+Reading {0}
+Clicking "{0}" on {1}
+Typing "{0}" in {1}
+Choosing "{0}" in {1}
+Pressing {0} on {1}
+Taking a screenshot of {0}
+Going back
+Going forward
+Reloading the page
+Checking the open tabs
+Switching to another tab
+Closing a tab
+Copying text to your clipboard
+Reading your clipboard
+Searching {0} for files {1}
+Looking in {0}
+Checking {0}
+Creating {0}
+Replacing {0}
+Editing {0}
+Checking installed apps
+Looking for installed apps matching "{0}"
+Checking system information
+Checking running programs by processor time
+Checking running programs by memory
+Searching this chat for: {0}
+Looking for tools: {0}
+Using the {0} skill
+Checking what Studio is doing
+Looking through {0}
+Looking through the game
+Inspecting {0}
+Finding scripts named "{0}"
+Searching scripts for "{0}"
+Reading the Output window
+Looking for open Studio windows
+Waiting for Studio to finish a job
+Reading Roblox's guide: {0}
+Searching the Creator Store
+Searching the Creator Store for "{0}"
+Taking a picture of Studio
+Starting a playtest
+Stopping the playtest
+Running Luau in Studio
+# ---- approvals
+Ember wants to read this on your PC.
+Ember wants to change this file.
+Ember wants to create this file.
+Ember wants to put this on your clipboard.
+This is on your clipboard now. The model gets it only if you approve.
+Ember wants to open this in its browser.
+Ember wants to look at a page in its browser.
+Ember wants to look this up on your PC.
+Ember wants to follow this link.
+Ember wants to click this.
+Ember wants to type this.
+Ember wants to type this and press Enter.
+Ember wants to choose this.
+Ember wants to press a key.
+Ember wants to take a picture of this page. Only of the page, never of your screen.
+Ember wants to run this code on {0}. The line above is the model's own description.
+Ember wants to run this PowerShell script. The line above is the model's own description.
+Ember wants to run this Luau code in {0}.
+Ember wants to do this in {0}.
+It runs with your Windows rights. Read it, and reject it if anything looks odd.
+A copy of the old version is kept, so this can be undone.
+This code can change or delete anything in the open place. Save the place first if you are unsure.
+Models from the Creator Store can contain scripts written by strangers.
+This uploads the pictures to Roblox under your account.
+This opens a web address. The address itself can carry information out.
+This starts Roblox's own assistant, which can act in Studio without asking Ember.
+Allow copying for this chat
+Allow reading in {0} for this chat
+Allow changes in {0} for this chat
+Allow clicking and typing on {0} for this chat
+Allow {0} for this chat
+Allow screenshots of {0} for this chat
+Allow script edits in this chat
+Allow playtests in this chat
+# ---- reasons
+This is where Ember keeps its settings, chats and safety log. No tool may touch it.
+This is Ember's own program, including its safety checks.
+This belongs to Windows itself.
+Windows or a browser keeps saved passwords here.
+Deleting all of {0} would wreck this PC or your data.
+Deleted files may be gone for good.
+This place often holds passwords or keys. The model would see them.
+Windows runs this by itself later.
+Installed programs keep their files here.
+Windows can run this kind of file.
+{0} is in a folder where you allow changes.
+{0} is in a folder you allowed.
+You allow reading in this folder, but not changes.
+This is outside the folders you allowed.
+This address is long and came neither from you nor from a page Ember read. It could carry information out.
+This variable looks like a password or key.
+Every command in it only looks at things.
+It reads something that is only decided while it runs.
+It changes something that is only decided while it runs.
+It deletes something that is only decided while it runs.
+Environment variables can hold keys and tokens.
+It changes environment variables.
+Changes the Windows registry.
+This is where certificates and their keys are kept.
+This field is for a password, code or payment details. Ember never fills those in.
+Changes a script in the open place. Undo in Studio takes it back.
+Starts or stops the game in Studio.
+Opens a web address. The address itself can carry information out.
+This can change anything in the open place.
+Ember has no safety rule for this tool.
+Works on another computer.
+It starts another program, and Ember can't see what that program does.
+The clipboard can hold passwords.
+The clipboard can hold passwords or private messages. The model would see all of it.
+Replaces what you copied last.
+Empties the Recycle Bin for good.
+Installs or removes software.
+Installs, updates or removes software.
+Contacts another computer.
+Closes programs. Unsaved work in them is lost.
+Changes how Windows is set up.
+Sends data to the internet.
+Loads something from the internet.
+It contacts an address that is only decided while it runs.
+Connects to the internet and could send or download data.
+Asks Windows' app catalogue.
+Code in a page can read everything on it, and act as you if you are signed in there.
+Ember doesn't know what this does.
+This address is on your own PC or network. Things there often trust whoever asks.
+{0} does not let programs use its chat, so Ember never controls it.
+The model in use runs at a cloud provider, so this picture would be sent there.
+This page may show your private e-mail.
+This page may show private messages.
+This page may show payment or bank details.
+This page may show personal details, passwords or keys.
+Ember's safety policy never allows this.
+You switched this off: {0}.
+You chose to approve everything.
+This could do harm, so it always asks.
+You want to be asked: {0}.
+You allowed this: {0}.
+Not on your list of allowed actions: {0}.
+Automatic, checked: {0}.
+This changes something.
+The user declined this action.
+# ---- models and connections
+Fits on your graphics card
+Only just fits. Close games and other heavy apps first
+Too big for the graphics card alone, so it will be slow
+Too big for this PC
+Running on this PC
+Running, but it has no chat model yet
+Not installed
+Not running
+Installed, but not running
+Connected
+Not tested yet
+The key works, but it has no chat model.
+This server has no list of models. Add a model by its name.
+You paste and copy each round. Uses your own accounts.
+Open Ollama from the Start menu.
+Install Ollama, then come back here to download a model.
+Install LM Studio, download a model in it, then start the server on its Developer page (port 1234).
+Start llama-server with your model on port 8080. Add --jinja so tools work.
+Runs at {0}, with your own key.
+What you write, and what Ember reads for you, is sent to {0}.
+Free models have daily limits.
+Your account there pays for it.
+It can see pictures, on this PC
+A larger model on this PC
+A stronger model, through its website
+Roblox Studio is switched on in Ember
+Switch it on under Settings, Connections.
+Roblox's MCP server is installed
+Install Roblox Studio from create.roblox.com, or open it once so it can update.
+The server starts and answers
+Studio is open and connected
+Roblox Studio is open
+Open Roblox Studio, then open or create a place.
+Studio has joined the MCP server
+Open a place. Then, in Studio, open Assistant, choose the … menu and Manage MCP Servers, and switch on "Enable Studio as MCP server".
+Studio answered a real question
+Connected to {0}.
+Connected to {0} Studio windows.
+Roblox Studio is not open.
+Studio is open, but it has not joined the MCP server yet.
+Roblox's MCP server did not answer.
+# ---- tests
+{0} answers on this PC
+{0} accepts your key
+It has a chat model
+Choose a model for the menu first.
+Download one under Settings, Models.
+Load a model in {0}.
+{0} gives a reply
+{0} replied in {1} seconds: "{2}"
+It ended without writing anything. Try another model.
+Made a test picture
+Windows read the text in it
+Your message reached {0}
+Its reply came back to Ember: "{0}"
+That is an older reply. Copy the newest one.
+No reply code found.
+There is no reply in that text.
+Ember is not waiting for a reply here.
+# ---- errors
+That is not a model name. It should look like qwen3.5:9b.
+That is not a model name. Copy it from the provider's website.
+This task cannot be resumed.
+Only the latest task can be resumed.
+{0} stopped responding.
+{0} stopped in the middle of its reply.
+{0} declined to answer this.
+{0} did not answer in time.
+Ember could not reach {0}. Start its server, then choose Continue.
+{0} is not installed in Ollama. Choose another model, or download it under Models.
+Write a message first.
+The picture "{0}" is gone. Attach it again.
+The connection to this model was removed. Choose another model.
+This conversation no longer exists.
+Stop the task before deleting this conversation.
+Ember is still working in this conversation.
+The local model stopped in the middle of its reply.
+The local model stopped responding.
+Ember could not reach Ollama. Open it from the Start menu, then choose Continue.
+Ember could not reach Ollama. Open it from the Start menu.
+Ember could not open its key storage.
+Ember's key storage is damaged. Delete the key in Settings, API keys, and enter it again.
+Enter a key first.
+Windows could not encrypt the key, so Ember did not save it.
+Windows could not open this key. That happens when Ember's data was copied from another PC or account. Enter the key again in Settings, API keys.
+There is no key for this connection. Add it in Settings, API keys.
+That is not a key. A key has no spaces or special characters.
+Stopped without a final answer.
+Choose Continue to give it more.
+That folder does not exist.
+{0} is too broad. Choose the folder of one project.
+The model wrote nothing.
+The model finished without giving an answer.
+The model kept sending tool requests Ember could not read.
+The model kept repeating the same action, so Ember stopped it.
+The answer was cut off too many times.
+That is not a web address. It should look like https://api.example.com/v1.
+{0} answered, but not like an AI provider does. Check the address.
+The address must not contain a name or password.
+The address must end with its path, without ? or #.
+This address is not on your own PC or network. Untick that box and use https.
+The address must start with http or https.
+This address is on your own PC or network. Tick "This server is on my own PC or network" if that is right.
+The address must start with https, or your key could be read on the way.
+This file is too large to be a font.
+This is not a font file. Ember can use TTF, OTF, WOFF and WOFF2.
+Ember can use TTF, OTF, WOFF and WOFF2 files.
+This picture is larger than 20 MB.
+Ember could not read this picture.
+Ember's core stopped and was restarted. Please try again.
+That model runs on Ollama's paid cloud, so Ember will not use it.
+Ollama's library has no model with that name.
+The download stopped before it was finished. Start it again to continue.
+Ollama could not delete this model.
+You can rephrase it or switch to another model.
+Ember could not reach {0}.
+It tried to send the request to another address, which Ember does not follow.
+The address was not found. Check your internet connection.
+Its certificate is not valid.
+Check your internet connection.
+{0} did not accept the key. Check it in Settings, API keys.
+{0} does not allow this with your key or account.
+Your {0} account has no credit for this.
+{0} does not have this model, or your account can't use it.
+You reached a limit at {0}. Wait a little, or switch to another model.
+This chat is too long for the model.
+{0} has a problem right now ({1}). Try again later, or switch to another model.
+{0} did not accept the request ({1}).
+The browser is not open. Open a page first.
+The page could not be opened ({0}).
+There is no earlier page.
+There is no later page.
+You paste and copy each round yourself, and what you paste goes to that website. The site decides which model answers.
+Open websites, search the web, read pages, click and type, take screenshots, and test web apps in Ember's own browser
+Work in Roblox Studio. Inspect a place, read and edit Luau scripts, playtest, read errors and fix connection problems.
+It looks something up that is only decided while it runs.

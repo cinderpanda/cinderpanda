@@ -1,12 +1,13 @@
 // The safety guard: what it lets through, what it asks about, and what it never allows.
 import assert from 'node:assert/strict';
 import { mkdirSync, symlinkSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Guard, type Operation } from '../src/core/guard/guard.ts';
 import { parseScript } from '../src/core/guard/parse.ts';
 import { analyzeScript } from '../src/core/guard/script.ts';
+import { withoutSecrets } from '../src/core/redact.ts';
 import { resolvePath } from '../src/core/tools/paths.ts';
 import { runPowershellTool } from '../src/core/tools/powershell.ts';
 import { DEFAULT_PERMISSIONS, type Mode, type Permissions } from '../src/shared/permissions.ts';
@@ -241,4 +242,20 @@ test('no tool argument can touch the permissions', async () => {
   await t.ask();
   assert.deepEqual(t.store.getPermissions(), { ...before, mode: 'ask' });
   assert.ok(t.last().task!.steps.filter((s) => s.callId).every((s) => s.status === 'failed'));
+});
+
+test('Ember\'s own data stays out of reach of scripts however the path is written', async () => {
+  const db = join(places.dataDir, 'ember.db');
+  const rest = db.slice(2);
+  for (const p of [db, `\\\\?\\${db}`, `\\\\.\\${db}`, `\\\\localhost\\${db[0]}$${rest}`, `\\\\127.0.0.1\\${db[0]}$${rest}`, `\\\\?\\UNC\\${hostname()}\\${db[0]}$${rest}`, `${db}::$DATA`, `${db}.`]) {
+    assert.equal((await script(`Get-Content -LiteralPath '${p}'`)).decision, 'block', p);
+  }
+  assert.equal((await script("Get-Content -LiteralPath '\\\\server\\c$\\x.txt'")).decision, 'ask', 'another computer');
+});
+
+test('keys in the environment: scripts don\'t get them, and looking them up asks', async () => {
+  const env = withoutSecrets({ PATH: 'C:\\x', USERNAME: 'me', OPENAI_API_KEY: 'a', MY_KEY: 'b', GITHUB_TOKEN: 'c', DB: 'postgres://me:hunter2@host/db', NOTE: `x sk-${'a'.repeat(30)}`, SITE: 'https://example.com/a:b' });
+  assert.deepEqual(env, { PATH: 'C:\\x', USERNAME: 'me', SITE: 'https://example.com/a:b' });
+  for (const s of ['$env:MY_KEY', '$env:OPENAI_API_KEY', 'Get-ChildItem env:', 'Get-ItemProperty HKCU:\\Environment', 'Get-ItemProperty -Path "Registry::HKEY_CURRENT_USER\\Environment"', '[Environment]::GetEnvironmentVariable("MY_KEY", "User")', '[Environment]::GetEnvironmentVariables("User")', "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'", 'reg query HKCU\\Environment', 'reg query HKCU /s', 'Get-ChildItem HKCU:\\', 'Get-ChildItem HKCU:\\ -Recurse', 'Get-ItemProperty HKCU:\\Env*', 'Get-CimInstance Win32_Environment', 'Get-WmiObject -Query "select * from Win32_Environment"', '$c = "Win32_" + "Environment"; Get-CimInstance $c', '$x = whoami; nslookup "$x.example.com"', `ping ${'a'.repeat(40)}.example.com`, 'Resolve-DnsName "$env:USERNAME.example.com"']) assert.equal((await script(s)).decision, 'ask', s);
+  for (const s of ['$env:USERNAME', '[TimeZoneInfo]::Local.DisplayName', 'Get-ItemProperty HKCU:\\Software\\Classes', 'Get-ChildItem HKCU:\\Software', 'reg query HKCU\\Software', 'Get-CimInstance Win32_OperatingSystem', 'Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3"', 'ping 8.8.8.8', 'nslookup example.com', 'Test-Connection example.com']) assert.equal((await script(s)).decision, 'allow', s);
 });

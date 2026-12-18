@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir, release } from 'node:os';
 import { join } from 'node:path';
+import { DEPTH, type Depth } from '../shared/thinking.ts';
 import type { Provider } from './providers/types.ts';
 
 // Windows 11 still reports version 10.0; only the build number tells them apart.
@@ -15,18 +16,23 @@ export class Prompts {
 
   relayProtocol() { return this.read('relay-protocol.md'); }
 
-  system(provider: Provider, model: string, custom: string, notes: string[] = []): string {
-    const now = new Date();
+  system(provider: Provider, model: string, custom: string, notes: string[] = [], { depth = 'medium', at = Date.now() }: { depth?: Depth; at?: number } = {}): string {
+    // The time the task began. A clock that moves between two rounds would make the beginning of every
+    // request new, and providers could not reuse what they already read.
+    const now = new Date(at);
     const context = [
       `Date: ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${now.toTimeString().slice(0, 5)}`,
       `PC: ${windowsName()}, home folder ${homedir()}`,
       provider.kind === 'local' ? `The model underneath is ${model}, running locally on this PC.`
+        : provider.kind === 'cloud' ? `The model underneath is ${model}, running at a cloud provider with the user's own key.`
         : `The model underneath runs on the ${model} website, and the user carries each message by hand.`,
       ...notes,
     ].join('\n');
-    const adaptation = this.read(provider.kind === 'local' ? 'provider-local.md' : 'provider-relay.md');
+    const adaptation = this.read(`provider-${provider.kind}.md`);
+    const modes = this.read('thinking-modes.md').split(/^## /m).map((s) => s.split('\n'));
+    const mode = modes.find(([name]) => name.trim() === depth)?.slice(1).join('\n').trim();
     return [
-      this.read('ember-system-prompt.md'), adaptation, `# Right now\n${context}`,
+      this.read('ember-system-prompt.md'), adaptation, mode && `# Thinking mode: ${DEPTH[depth].label}\n\n${mode}`, `# Right now\n${context}`,
       custom.trim() && `# The user's own instructions\n${custom.trim()}`,
     ].filter(Boolean).join('\n\n');
   }
