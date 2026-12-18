@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { homedir, release } from 'node:os';
+import { join } from 'node:path';
+import type { Provider } from './providers/types.ts';
+
+// Windows 11 still reports version 10.0; only the build number tells them apart.
+const windowsName = () => { const build = Number(release().split('.')[2]); return `Windows ${build >= 22000 ? 11 : 10} (build ${build})`; };
+
+// Prompts live in /prompts as plain text so they can be edited without touching code.
+export class Prompts {
+  private dir: string;
+  constructor(dir: string) { this.dir = dir; }
+
+  private read(name: string) { return readFileSync(join(this.dir, name), 'utf8').replace(/<!--[\s\S]*?-->\s*/g, '').trim(); }
+
+  relayProtocol() { return this.read('relay-protocol.md'); }
+
+  system(provider: Provider, model: string, custom: string, notes: string[] = []): string {
+    const now = new Date();
+    const context = [
+      `Date: ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${now.toTimeString().slice(0, 5)}`,
+      `PC: ${windowsName()}, home folder ${homedir()}`,
+      provider.kind === 'local' ? `The model underneath is ${model}, running locally on this PC.`
+        : `The model underneath runs on the ${model} website, and the user carries each message by hand.`,
+      ...notes,
+    ].join('\n');
+    const adaptation = this.read(provider.kind === 'local' ? 'provider-local.md' : 'provider-relay.md');
+    return [
+      this.read('ember-system-prompt.md'), adaptation, `# Right now\n${context}`,
+      custom.trim() && `# The user's own instructions\n${custom.trim()}`,
+    ].filter(Boolean).join('\n\n');
+  }
+}

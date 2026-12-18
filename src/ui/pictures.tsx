@@ -1,0 +1,95 @@
+// Pictures in the window: reading what the user attaches, and showing what Ember keeps.
+import { Copy, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { ImageRef, TextPart } from '../shared/types.ts';
+import { api, copyImage } from './bridge.ts';
+
+const MAX_SIDE = 2048;
+const MAX_TEXT = 400_000;
+export const LONG_PASTE = 4000;
+
+export type Attachment = { key: string; image: ImageRef } | { key: string; file: TextPart };
+
+// Every picture is redrawn before it is kept. That turns WebP, GIF, BMP and AVIF into a format every
+// model takes, and drops hidden data such as the place where a photo was taken.
+async function redraw(blob: Blob): Promise<Uint8Array> {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+  const draw = canvas.getContext('2d')!;
+  draw.imageSmoothingQuality = 'high';
+  draw.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  let out = await canvas.convertToBlob({ type: 'image/png' });
+  if (out.size > 4_000_000) {
+    draw.globalCompositeOperation = 'destination-over'; // JPEG has no see-through parts
+    draw.fillStyle = '#fff';
+    draw.fillRect(0, 0, canvas.width, canvas.height);
+    out = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
+  }
+  return new Uint8Array(await out.arrayBuffer());
+}
+
+// Turns a file into an attachment, or says exactly why it can't be one.
+export async function attach(file: File): Promise<Attachment> {
+  const key = crypto.randomUUID();
+  if (/^(image\/(?!svg)|$)/.test(file.type) && !/\.(txt|md|json|log|lua|luau)$/i.test(file.name)) {
+    try { return { key, image: await api('addImage', { name: file.name, data: await redraw(file) }) }; } catch (e) {
+      if (file.type) throw new Error(e instanceof DOMException ? `${file.name} could not be opened as a picture. PNG, JPEG, WebP, GIF, BMP and AVIF work.` : String((e as Error).message));
+    }
+  }
+  if (file.size > MAX_TEXT) throw new Error(`${file.name} is too large to attach. Tell Ember where it is and ask to read it instead.`);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let text: string;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = '\0'; }
+  if (text.includes('\0')) throw new Error(`${file.name} can't be attached. Ember takes pictures and plain text files.`);
+  return { key, file: { name: file.name, text } };
+}
+
+const loaded = new Map<string, Promise<string>>();
+const load = (image: ImageRef) => {
+  let url = loaded.get(image.id);
+  if (!url) {
+    url = api('imageData', { image }).then((data) => new Promise<string>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result as string);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: image.mime }));
+    }));
+    url.catch(() => loaded.delete(image.id));
+    loaded.set(image.id, url);
+  }
+  return url;
+};
+function usePicture(image: ImageRef) {
+  const [src, setSrc] = useState<string | null>('');
+  useEffect(() => { let gone = false; load(image).then((s) => { if (!gone) setSrc(s); }, () => { if (!gone) setSrc(null); }); return () => { gone = true; }; }, [image.id]);
+  return src;
+}
+
+export function Picture({ image }: { image: ImageRef }) {
+  const src = usePicture(image);
+  const [open, setOpen] = useState(false);
+  if (src === null) return <span className="picture gone">{image.name} is gone</span>;
+  return (
+    <>
+      <button type="button" className="picture" onClick={() => setOpen(true)} aria-label={`Show ${image.name}`} title={image.name}>{src && <img src={src} alt={image.name} />}</button>
+      {open && src && <Viewer image={image} src={src} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function Viewer({ image, src, onClose }: { image: ImageRef; src: string; onClose(): void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="viewer" onCancel={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} aria-label={image.name}>
+      <header><b>{image.name}</b><span>{image.width} × {image.height}</span>
+        <button onClick={() => { copyImage(image).then(() => setNote('Copied'), () => setNote('Could not copy')); }}><Copy size={15} />{note || 'Copy picture'}</button>
+        <button className="icon" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </header>
+      <img src={src} alt={image.name} />
+    </dialog>
+  );
+}

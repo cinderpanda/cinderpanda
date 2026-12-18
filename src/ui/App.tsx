@@ -1,0 +1,306 @@
+import { BookOpen, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as Gear, ShieldCheck, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { BrowserState } from '../shared/browser.ts';
+import { MODES, type Permissions } from '../shared/permissions.ts';
+import { isFinal, type Approval, type Conversation, type Message, type ProviderStatus, type RelayRequest, type Settings, type Target } from '../shared/types.ts';
+import { api, browser, browserState, exportChat, onEvent } from './bridge.ts';
+import { BrowserPanel } from './BrowserPanel.tsx';
+import { ApprovalCard, RelayCard } from './Cards.tsx';
+import { Companion } from './Companion.tsx';
+import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
+import { applyLook } from './look.ts';
+import { BUNDLED, loadCustomFonts } from './fonts.ts';
+import { ModelMenu, labelOf } from './ModelMenu.tsx';
+import { Panda } from './Panda.tsx';
+import { SettingsDialog, type Page } from './settings/Settings.tsx';
+import { Outcome, Thread } from './Thread.tsx';
+
+const SUGGESTIONS = ['What is using the most memory right now?', 'How much space is left on my drives?', 'Which version of Firefox do I have?'];
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+const isSmall = () => innerWidth <= 760;
+
+export function App() {
+  const [settings, setSettings] = useState<Settings>();
+  const [providers, setProviders] = useState<ProviderStatus[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [query, setQuery] = useState('');
+  const [current, setCurrent] = useState<string>();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [relays, setRelays] = useState<RelayRequest[]>([]);
+  const [copied, setCopied] = useState<string[]>([]); // relay codes already on the clipboard
+  const [choice, setChoice] = useState<Target>({ provider: 'ollama', model: '' });
+  const [sidebar, setSidebar] = useState(() => !isSmall());
+  const [page, setPage] = useState<Page>(); // the open settings page
+  const [systemDark, setSystemDark] = useState(() => DARK.matches);
+  const [deleting, setDeleting] = useState<Conversation>();
+  const [error, setError] = useState('');
+  const [permissions, setPermissions] = useState<Permissions>();
+  const [web, setWeb] = useState<BrowserState>({ open: false, url: '', title: '', loading: false, back: false, forward: false, tabs: [] });
+  const [panel, setPanel] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [width, setWidth] = useState(45); // the browser's share of the window, in percent
+  const [dropping, setDropping] = useState(false);
+  const composerRef = useRef<ComposerHandle>(null);
+  const runningRef = useRef<string>(undefined);
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const hiddenDuring = useRef<string>(undefined); // the user closed the panel during this task, so it stays closed
+  const currentRef = useRef(current);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+
+  const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
+  const refreshList = useCallback(() => {
+    const q = queryRef.current;
+    api('conversations', { query: q }).then((list) => { if (q === queryRef.current) setConversations(list); }).catch(fail);
+  }, [fail]);
+  const refreshProviders = useCallback(() => { api('providers').then(setProviders).catch(fail); }, [fail]);
+  const loadMessages = useCallback((id: string) => {
+    api('messages', { conversationId: id }).then((m) => { if (currentRef.current === id) setMessages(m); }).catch(fail);
+  }, [fail]);
+  const bootstrap = useCallback(async () => {
+    const b = await api('bootstrap');
+    setSettings(b.settings);
+    setPermissions(b.permissions);
+    setWidth(b.settings.browserWidth);
+    setConversations(b.conversations);
+    setApprovals(b.approvals);
+    setRelays(b.relays);
+    return b;
+  }, []);
+
+  useEffect(() => {
+    bootstrap().then((b) => setChoice({ provider: b.settings.provider, model: b.settings.model })).catch(fail);
+    browser('layout').then(browserState).then(setWeb).catch(fail); // after a reload the panel starts closed
+    refreshProviders();
+    return onEvent((e) => {
+      switch (e.type) {
+        case 'conversations': return refreshList();
+        case 'models': return refreshProviders();
+        case 'message': {
+          const m = e.message;
+          if (m.conversationId !== currentRef.current) return;
+          return setMessages((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
+        }
+        case 'task': return setMessages((l) => l.map((m) => (m.id === e.task.messageId ? { ...m, task: e.task } : m)));
+        case 'draft': return setDrafts((d) => ({ ...d, [e.taskId]: e.text }));
+        case 'approval': return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
+        case 'approval-closed': return setApprovals((l) => l.filter((a) => a.id !== e.id));
+        case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
+        case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
+        case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
+        case 'permissions': return setPermissions(e.permissions);
+        case 'browser':
+          setWeb(e.state);
+          // Nothing pops up behind the settings, where the connection tests use the browser too.
+          if (e.reveal && !pageRef.current && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) setPanel(true);
+          return;
+        case 'core-restarted':
+          bootstrap().catch(fail);
+          if (currentRef.current) loadMessages(currentRef.current);
+          return setError('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.');
+      }
+    });
+  }, [bootstrap, fail, loadMessages, refreshList, refreshProviders]);
+
+  const dark = settings ? (settings.theme === 'system' ? systemDark : settings.theme === 'dark') : systemDark;
+  useEffect(() => {
+    const change = () => setSystemDark(DARK.matches);
+    DARK.addEventListener('change', change);
+    return () => DARK.removeEventListener('change', change);
+  }, []);
+  useLayoutEffect(() => { if (settings) applyLook(settings, dark); }, [settings, dark]);
+  const ready = !!settings;
+  useEffect(() => {
+    // Imported fonts live outside the app's own files, so they are loaded only when one is in use.
+    const t = settings?.typography;
+    if (t && [t.ui, t.read, t.code].some((f) => !BUNDLED.some((b) => b.family === f))) api('fonts').then((f) => loadCustomFonts(f.custom)).catch(fail);
+  }, [ready]);
+
+  useEffect(() => {
+    const t = setTimeout(refreshList, query ? 150 : 0);
+    return () => clearTimeout(t);
+  }, [query, refreshList]);
+
+  const open = useCallback((c?: Conversation) => {
+    currentRef.current = c?.id;
+    setCurrent(c?.id);
+    setMessages([]);
+    setError('');
+    if (c) { setChoice({ provider: c.provider, model: c.model }); loadMessages(c.id); }
+    if (isSmall()) setSidebar(false);
+  }, [loadMessages]);
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.key === 'n') { e.preventDefault(); open(); }
+      if (e.key === 'k') { e.preventDefault(); setSidebar(true); requestAnimationFrame(() => document.getElementById('search')?.focus()); }
+    };
+    addEventListener('keydown', keys);
+    return () => removeEventListener('keydown', keys);
+  }, [open]);
+
+  const save = (patch: Partial<Settings>) => api('saveSettings', patch).then(setSettings).catch(fail);
+  const send = async (d: Draft) => {
+    setError('');
+    try {
+      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice });
+      if (!current) { currentRef.current = conversationId; setCurrent(conversationId); loadMessages(conversationId); }
+      return true;
+    } catch (e) { fail(e); return false; }
+  };
+
+  // A search can hide the open chat from the list; its title should stay.
+  const found = conversations.find((c) => c.id === current);
+  const lastActive = useRef(found);
+  if (found) lastActive.current = found;
+  const active = lastActive.current?.id === current ? lastActive.current : undefined;
+  const running = messages.find((m) => m.task && !isFinal(m.task.state))?.task;
+  runningRef.current = running?.id;
+  const stop = () => { if (running) api('cancel', { taskId: running.id }).catch(fail); };
+  const hidePanel = () => { setPanel(false); setWide(false); hiddenDuring.current = running?.id; };
+  const openPanel = () => { hiddenDuring.current = undefined; setPanel(true); if (!web.open) browser('new').catch(fail); };
+  const attention = new Set([...approvals, ...relays].map((x) => x.conversationId));
+  const use = (t: Target) => { setChoice(t); void save(t); };
+  // Moving a running task also moves the chat, so the next message doesn't jump back.
+  const switchTask = (t: Target) => { if (running) api('switchModel', { taskId: running.id, target: t }).then(() => use(t)).catch(fail); };
+  const companion = settings?.companion;
+  const task = messages.findLast((m) => m.task)?.task;
+  const errorBar = error && <div className="error-bar" role="alert"><span>{error}</span><button className="link" onClick={() => setError('')}>Dismiss</button></div>;
+  const composer = (
+    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use}>
+      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} />
+      {permissions && <button type="button" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={`${MODES[permissions.mode].label}. Click to change permissions`} aria-label={`Permissions: ${MODES[permissions.mode].label}`}><ShieldCheck size={14} /><span>{MODES[permissions.mode].short}</span></button>}
+    </Composer>
+  );
+
+  return (
+    <div className={`app${sidebar ? '' : ' narrow'}${panel ? ' browsing' : ''}`} style={panel ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
+      <aside className="sidebar" inert={!sidebar}>
+        <div className="brand">
+          <Panda size={30} /><b>Ember</b>
+          <button className="icon" onClick={() => setSidebar(false)} aria-label="Hide sidebar"><PanelLeft size={18} /></button>
+        </div>
+        <button className="new" onClick={() => open()}><Plus size={17} />New chat<kbd>Ctrl N</kbd></button>
+        <label className="search"><Search size={15} /><input id="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats" /></label>
+        <nav aria-label="Chats">
+          {groupByDay(conversations).map(([day, list]) => (
+            <div key={day} className="day">
+              <h2>{day}</h2>
+              {list.map((c) => (
+                <ChatRow key={c.id} chat={c} on={c.id === current} attention={attention.has(c.id)} onOpen={() => open(c)} onDelete={() => setDeleting(c)}
+                  onRename={(title) => { api('rename', { conversationId: c.id, title }).catch(fail); }} />
+              ))}
+            </div>
+          ))}
+          {!conversations.length && <p className="none">{query ? 'No chats match that.' : 'Your chats will appear here.'}</p>}
+        </nav>
+        <button className="side-settings" onClick={() => setPage('guides')}><BookOpen size={17} />Setup guide</button>
+        <button className="side-settings" onClick={() => setPage('general')}><Gear size={17} />Settings</button>
+      </aside>
+      {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
+
+      <main className={`${companion?.show ? 'has-perch' : ''}${dropping ? ' dropping' : ''}`}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false); }}
+        onDrop={(e) => { e.preventDefault(); setDropping(false); composerRef.current?.add([...e.dataTransfer.files]); }}>
+        {companion?.show && <Companion task={task} draft={task && drafts[task.id]} home={!current} calm={companion.calm} />}
+        <header className="top">
+          {!sidebar && <button className="icon" onClick={() => setSidebar(true)} aria-label="Show sidebar"><PanelLeft size={18} /></button>}
+          <h1>{active?.title}</h1>
+          {active && messages.length > 0 && (
+            <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label="Save chat as a file" title="Save chat as a file"><Download size={17} /></button>
+          )}
+          {!panel && <button className="icon" onClick={openPanel} aria-label="Open Ember's browser" title="Open Ember's browser"><Globe size={17} /></button>}
+        </header>
+        {current ? (
+          <>
+            <Thread messages={messages} drafts={drafts} id={current} nameOf={(t) => labelOf(providers, t)}>
+              {(task, last) => (
+                <>
+                  {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
+                  {relays.filter((r) => r.taskId === task.id).map((r) => <RelayCard key={r.code} relay={r} copied={copied.includes(r.code)} onError={fail} />)}
+                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target }).catch(fail); }} />
+                </>
+              )}
+            </Thread>
+            <div className="dock">{errorBar}{composer}</div>
+          </>
+        ) : (
+          <div className="welcome">
+            {companion && !companion.show && <Panda size={96} />}
+            <h2>What are we working on?</h2>
+            {errorBar}
+            {composer}
+            <div className="ideas">{SUGGESTIONS.map((s) => <button key={s} onClick={() => { void send({ text: s, images: [], files: [] }); }}>{s}</button>)}</div>
+          </div>
+        )}
+      </main>
+
+      {panel && (
+        <BrowserPanel state={web} task={running} wide={wide} onWide={setWide} onHide={hidePanel} onStop={stop} onError={fail}
+          onResize={(percent, done) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) save({ browserWidth: w }); }} />
+      )}
+      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} onPage={setPage} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} />}
+      {deleting && (
+        <DeleteDialog chat={deleting} onClose={() => setDeleting(undefined)} onDelete={async () => {
+          setDeleting(undefined);
+          try {
+            await api('remove', { conversationId: deleting.id });
+            if (deleting.id === current) open();
+          } catch (e) { fail(e); }
+        }} />
+      )}
+    </div>
+  );
+}
+
+function groupByDay(list: Conversation[]): [string, Conversation[]][] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const day = 86_400_000;
+  const groups = new Map<string, Conversation[]>();
+  for (const c of list) {
+    const name = c.updatedAt >= today ? 'Today' : c.updatedAt >= today - day ? 'Yesterday' : c.updatedAt >= today - 6 * day ? 'This week' : 'Earlier';
+    const group = groups.get(name);
+    if (group) group.push(c); else groups.set(name, [c]);
+  }
+  return [...groups];
+}
+
+interface ChatRowProps { chat: Conversation; on: boolean; attention: boolean; onOpen(): void; onDelete(): void; onRename(title: string): void }
+
+function ChatRow({ chat, on, attention, onOpen, onDelete, onRename }: ChatRowProps) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <input className="rename" defaultValue={chat.title} autoFocus aria-label="Chat name" onFocus={(e) => e.target.select()}
+        onBlur={(e) => { setEditing(false); if (e.target.value !== chat.title) onRename(e.target.value); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') e.currentTarget.value = chat.title;
+          if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+        }} />
+    );
+  }
+  return (
+    <div className={`chat${on ? ' on' : ''}`}>
+      <button className="chat-open" onClick={onOpen} aria-current={on || undefined}><span>{chat.title}</span>{chat.snippet && <small>{chat.snippet}</small>}</button>
+      {attention && <i className="dot" title="Waiting for you" />}
+      <button className="icon" onClick={() => setEditing(true)} aria-label={`Rename ${chat.title}`}><Pencil size={14} /></button>
+      <button className="icon" onClick={onDelete} aria-label={`Delete ${chat.title}`}><Trash2 size={14} /></button>
+    </div>
+  );
+}
+
+function DeleteDialog({ chat, onClose, onDelete }: { chat: Conversation; onClose(): void; onDelete(): void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="confirm" onCancel={onClose} aria-labelledby="delete-title">
+      <h2 id="delete-title">Delete this chat?</h2>
+      <p>"{chat.title}" and its activity history will be gone for good. Files Ember changed stay as they are.</p>
+      <div className="row end"><button onClick={onClose} autoFocus>Keep it</button><button className="danger" onClick={onDelete}>Delete chat</button></div>
+    </dialog>
+  );
+}

@@ -1,0 +1,78 @@
+// Ember's cursor, drawn over the page it is working in.
+//
+// This runs in its own script world inside the page: it shares the page's picture, but the page's
+// own scripts can't call it, change it or read from it. It shows real input that was sent to the
+// page at the same spot; it never replaces that input.
+const source = function (this: any) {
+  const g = globalThis as any;
+  if (g.__ember) return;
+  const svg = 'http://www.w3.org/2000/svg';
+  const ORANGE = '#e8601c';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const style = (el: any, rules: Record<string, string>) => { for (const [k, v] of Object.entries(rules)) el.style.setProperty(k, v, 'important'); };
+  let layer: any;
+  let arrow: any;
+  let scale = 1;
+
+  const ready = () => {
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.setAttribute('popover', 'manual');
+      layer.setAttribute('aria-hidden', 'true');
+      style(layer, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', 'max-width': 'none', 'max-height': 'none', margin: '0', padding: '0', border: '0', background: 'none', 'pointer-events': 'none', overflow: 'hidden', 'z-index': '2147483647', display: 'block' });
+      const root = layer.attachShadow({ mode: 'closed' });
+      layer.inside = root;
+      arrow = document.createElementNS(svg, 'svg');
+      arrow.setAttribute('viewBox', '0 0 24 24');
+      style(arrow, { position: 'absolute', left: '0', top: '0', width: '26px', height: '26px', 'transform-origin': '0 0', filter: 'drop-shadow(0 2px 3px rgb(0 0 0 / .45))', opacity: '0' });
+      const path = document.createElementNS(svg, 'path');
+      path.setAttribute('d', 'M2 1.5 L2 19 L6.8 14.9 L9.9 22 L13.4 20.5 L10.3 13.6 L16.6 13.2 Z');
+      path.setAttribute('fill', ORANGE); path.setAttribute('stroke', '#fff'); path.setAttribute('stroke-width', '1.6'); path.setAttribute('stroke-linejoin', 'round');
+      arrow.append(path);
+      root.append(arrow);
+    }
+    if (!layer.isConnected) document.documentElement.append(layer);
+    // Shown again each time, so it stays above dialogs the page opened meanwhile.
+    try { if (layer.matches(':popover-open')) layer.hidePopover(); layer.showPopover(); } catch { /* old page modes still show it through z-index */ }
+  };
+  const ring = (x: number, y: number) => {
+    const r = document.createElement('div');
+    const size = 34 * scale;
+    style(r, { position: 'absolute', left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, 'border-radius': '50%', border: `${3 * scale}px solid ${ORANGE}`, 'box-sizing': 'border-box' });
+    layer.inside.append(r);
+    r.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: calm ? 1 : 520, easing: 'ease-out' }).finished.finally(() => r.remove());
+  };
+
+  g.__ember = {
+    place(x: number, y: number, zoom: number) { scale = 1 / zoom; ready(); style(arrow, { opacity: '1', transform: `translate(${x}px, ${y}px) scale(${scale})` }); },
+    async move(fx: number, fy: number, x: number, y: number, zoom: number, ms: number) {
+      scale = 1 / zoom;
+      ready();
+      const at = (a: number, b: number) => `translate(${a}px, ${b}px) scale(${scale})`;
+      style(arrow, { opacity: '1' });
+      if (!calm) await arrow.animate([{ transform: at(fx, fy) }, { transform: at(x, y) }], { duration: ms, easing: 'cubic-bezier(.3,.05,.2,1)' }).finished.catch(() => {});
+      style(arrow, { transform: at(x, y) });
+    },
+    click(x: number, y: number) { ready(); ring(x, y); },
+    outline(x: number, y: number, w: number, h: number, ms: number) {
+      ready();
+      const b = document.createElement('div');
+      const gap = 4 * scale;
+      style(b, { position: 'absolute', left: `${x - gap}px`, top: `${y - gap}px`, width: `${w + gap * 2}px`, height: `${h + gap * 2}px`, 'box-sizing': 'border-box', border: `${2.5 * scale}px solid ${ORANGE}`, 'border-radius': `${6 * scale}px`, 'box-shadow': `0 0 0 ${4 * scale}px rgb(232 96 28 / .22)` });
+      layer.inside.append(b);
+      b.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: ms }).finished.finally(() => b.remove());
+    },
+    // Screenshots show the page alone.
+    hide() { if (layer) style(layer, { visibility: 'hidden' }); },
+    show() { if (layer) style(layer, { visibility: 'visible' }); },
+  };
+
+  // A click Ember makes could trigger a page's own "copy" code. Unless the user allowed that, the
+  // copy is stopped here, before the page's code can fill the clipboard.
+  g.__emberQuiet = 0;
+  for (const type of ['copy', 'cut']) {
+    addEventListener(type, (e) => { if (Date.now() < g.__emberQuiet) { e.preventDefault(); e.stopImmediatePropagation(); g.__emberCopied = true; } }, true);
+  }
+};
+
+export const CURSOR = `(${source.toString()})()`;

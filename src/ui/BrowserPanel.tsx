@@ -1,0 +1,81 @@
+// The panel beside the chat that shows Ember's browser. The page itself is drawn by the main
+// process on top of the empty area here; this only tells it where that area is.
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, PanelRightClose, Plus, RotateCw, ShieldCheck, Square, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { BrowserState } from '../shared/browser.ts';
+import type { Task } from '../shared/types.ts';
+import { browser } from './bridge.ts';
+
+interface Props { state: BrowserState; task?: Task; wide: boolean; onWide(v: boolean): void; onHide(): void; onStop(): void; onResize(percent: number, done: boolean): void; onError(e: unknown): void }
+
+export function BrowserPanel({ state, task, wide, onWide, onHide, onStop, onResize, onError }: Props) {
+  const area = useRef<HTMLDivElement>(null);
+  const [address, setAddress] = useState<string>();
+  const [dragging, setDragging] = useState(false);
+  const [covered, setCovered] = useState(false);
+  const run = (p: Promise<unknown>) => { p.catch(onError); };
+
+  // The page is drawn above everything, so it steps aside while a dialog is open or the edge is dragged.
+  useEffect(() => {
+    const look = () => setCovered(!!document.querySelector('dialog[open]'));
+    const o = new MutationObserver(look);
+    o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    look();
+    return () => o.disconnect();
+  }, []);
+  const shown = state.open && !covered && !dragging;
+  useEffect(() => {
+    if (!shown) { run(browser('layout')); return; }
+    let last = '';
+    const tell = () => {
+      const { x, y, width, height } = area.current!.getBoundingClientRect();
+      const now = [x, y, width, height].join();
+      if (now !== last && width > 1) { last = now; run(browser('layout', { x, y, width, height })); }
+    };
+    const o = new ResizeObserver(tell);
+    o.observe(area.current!);
+    o.observe(document.body);
+    const slide = setInterval(tell, 250); // catches the sidebar sliding, which moves without resizing
+    tell();
+    return () => { o.disconnect(); clearInterval(slide); };
+  }, [shown]);
+  useEffect(() => () => { void browser('layout').catch(() => {}); }, []);
+
+  const step = task?.steps.findLast((s) => (s.status === 'running' || s.status === 'waiting') && s.kind === 'browser');
+  const percent = (x: number) => Math.round((100 * (innerWidth - x)) / innerWidth);
+  return (
+    <section className="browser" aria-label="Ember's browser">
+      <div className="browser-edge" role="separator" aria-orientation="vertical" aria-label="Width of the browser" tabIndex={0}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDragging(true); }}
+        onPointerMove={(e) => { if (dragging) onResize(percent(e.clientX), false); }}
+        onPointerUp={(e) => { if (dragging) onResize(percent(e.clientX), true); setDragging(false); }} onPointerCancel={() => setDragging(false)}
+        onKeyDown={(e) => { const by = { ArrowLeft: 4, ArrowRight: -4 }[e.key]; if (by) { e.preventDefault(); onResize(percent(e.currentTarget.getBoundingClientRect().x) + by, true); } }} />
+      <div className="browser-tabs" role="tablist" aria-label="Tabs">
+        {state.tabs.map((t) => (
+          <div key={t.id} className={`browser-tab${t.active ? ' on' : ''}`}>
+            <button role="tab" aria-selected={t.active} onClick={() => run(browser('select', t.id))} title={t.url}><span>{t.url === 'about:blank' ? 'New tab' : t.title}</span></button>
+            <button className="icon" onClick={() => { run(browser('close', t.id)); if (state.tabs.length === 1) onHide(); }} aria-label={`Close ${t.title}`}><X size={13} /></button>
+          </div>
+        ))}
+        <button className="icon" onClick={() => run(browser('new'))} aria-label="New tab" title="New tab"><Plus size={16} /></button>
+        <span className="push" />
+        <button className="icon" onClick={() => onWide(!wide)} aria-label={wide ? 'Make the browser smaller' : 'Make the browser larger'} title={wide ? 'Smaller' : 'Larger'}>{wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
+        <button className="icon" onClick={onHide} aria-label="Hide the browser" title="Hide. Pages stay open"><PanelRightClose size={17} /></button>
+      </div>
+      <form className="browser-bar" onSubmit={(e) => { e.preventDefault(); if (address?.trim()) run(browser('visit', address)); setAddress(undefined); (document.activeElement as HTMLElement | null)?.blur(); }}>
+        <button type="button" className="icon" disabled={!state.back} onClick={() => run(browser('go', 'back'))} aria-label="Back"><ArrowLeft size={16} /></button>
+        <button type="button" className="icon" disabled={!state.forward} onClick={() => run(browser('go', 'forward'))} aria-label="Forward"><ArrowRight size={16} /></button>
+        <button type="button" className="icon" disabled={!state.open} onClick={() => run(browser('go', 'reload'))} aria-label="Reload"><RotateCw size={15} className={state.loading ? 'spin' : ''} /></button>
+        <input value={address ?? (state.url === 'about:blank' ? '' : state.url)} onChange={(e) => setAddress(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setAddress(undefined)}
+          aria-label="Address or search" placeholder="Address or search" spellCheck={false} />
+      </form>
+      <div className="browser-area" ref={area}>
+        {!state.open && <p>Type an address above, or ask Ember to open a page.</p>}
+      </div>
+      <footer className="browser-foot" aria-live="polite">
+        {step ? <><span className={step.status === 'running' ? 'shimmer' : ''}>{step.status === 'waiting' ? `Waiting for you in the chat: ${step.title}` : step.title}</span><button onClick={onStop}><Square size={12} fill="currentColor" />Stop</button></>
+          : <span><ShieldCheck size={14} />Separate from your own browser. You can click and type here too.</span>}
+      </footer>
+    </section>
+  );
+}

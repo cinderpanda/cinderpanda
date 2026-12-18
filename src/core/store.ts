@@ -1,0 +1,236 @@
+import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
+import type { Conversation, ImageRef, Message, Settings, SetupTest, Step, Task, TaskState } from '../shared/types.ts';
+import type { ModelMessage } from './providers/types.ts';
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS conversations (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  role TEXT NOT NULL, intro TEXT, content TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages(conversation_id, created_at);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL, error TEXT,
+  started_at INTEGER NOT NULL, finished_at INTEGER);
+CREATE INDEX IF NOT EXISTS tasks_by_message ON tasks(message_id);
+CREATE TABLE IF NOT EXISTS steps (
+  id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL,
+  call_id TEXT, input TEXT, output TEXT, started_at INTEGER NOT NULL, finished_at INTEGER,
+  UNIQUE (task_id, call_id));
+-- What the model sees. Kept apart from messages so any provider can pick the conversation up.
+CREATE TABLE IF NOT EXISTS transcript (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL, entry TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS transcript_by_conversation ON transcript(conversation_id, seq);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Every decision of the guard, and what came of it. Not tied to chats, so it outlives them.
+CREATE TABLE IF NOT EXISTS audit (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, conversation_id TEXT NOT NULL, task_id TEXT NOT NULL,
+  tool TEXT NOT NULL, title TEXT NOT NULL, risk TEXT NOT NULL, mode TEXT NOT NULL, decision TEXT NOT NULL,
+  reason TEXT NOT NULL, targets TEXT NOT NULL, outcome TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS audit_by_time ON audit(at);
+`;
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', localThinking: false,
+  appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
+  typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
+  companion: { show: true, calm: false }, roblox: true, browserWidth: 45,
+};
+
+type Row = Record<string, any>;
+const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v);
+
+export class Store {
+  private db: DatabaseSync;
+
+  constructor(file: string) {
+    this.db = new DatabaseSync(file);
+    this.db.exec(SCHEMA);
+    // Columns that came later. Chats from older versions are kept as they are.
+    for (const table of ['messages', 'steps']) {
+      const has = (this.db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).some((c) => c.name === 'extra');
+      if (!has) this.db.exec(`ALTER TABLE ${table} ADD COLUMN extra TEXT`);
+    }
+  }
+  close() { this.db.close(); }
+
+  // ---- conversations ----
+  createConversation(c: Conversation) {
+    this.db.prepare('INSERT INTO conversations VALUES (?,?,?,?,?,?)')
+      .run(c.id, c.title, c.provider, c.model, c.updatedAt, c.updatedAt);
+  }
+  getConversation(id: string): Conversation | undefined {
+    const r = this.db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as Row | undefined;
+    return r && { id: r.id, title: r.title, provider: r.provider, model: r.model, updatedAt: r.updated_at };
+  }
+  listConversations(query = ''): Conversation[] {
+    const q = query.trim();
+    const like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
+    const rows = (q
+      ? this.db.prepare(`SELECT c.*, (SELECT m.content FROM messages m WHERE m.conversation_id = c.id
+            AND m.content LIKE ?1 ESCAPE '\\' ORDER BY m.created_at DESC LIMIT 1) AS hit
+          FROM conversations c WHERE c.title LIKE ?1 ESCAPE '\\' OR hit IS NOT NULL
+          ORDER BY c.updated_at DESC LIMIT 200`).all(like)
+      : this.db.prepare('SELECT * FROM conversations ORDER BY updated_at DESC LIMIT 500').all()) as Row[];
+    return rows.map((r) => ({
+      id: r.id, title: r.title, provider: r.provider, model: r.model, updatedAt: r.updated_at,
+      snippet: r.hit ? snippet(r.hit, q) : undefined,
+    }));
+  }
+  touchConversation(id: string, provider: string, model: string) {
+    this.db.prepare('UPDATE conversations SET updated_at = ?, provider = ?, model = ? WHERE id = ?')
+      .run(Date.now(), provider, model, id);
+  }
+  renameConversation(id: string, title: string) {
+    this.db.prepare('UPDATE conversations SET title = ? WHERE id = ?').run(title, id);
+  }
+  deleteConversation(id: string) {
+    this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id);
+  }
+
+  // ---- messages ----
+  addMessage(m: Message) {
+    const extra = m.images?.length || m.files?.length ? JSON.stringify({ images: m.images, files: m.files }) : null;
+    this.db.prepare('INSERT INTO messages (id, conversation_id, role, intro, content, created_at, extra) VALUES (?,?,?,?,?,?,?)')
+      .run(m.id, m.conversationId, m.role, m.intro ?? null, m.content, m.createdAt, extra);
+  }
+  updateMessage(m: Message) {
+    this.db.prepare('UPDATE messages SET intro = ?, content = ? WHERE id = ?').run(m.intro ?? null, m.content, m.id);
+  }
+  getMessages(conversationId: string): Message[] {
+    const rows = this.db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid')
+      .all(conversationId) as Row[];
+    return rows.map((r) => this.toMessage(r));
+  }
+  getMessage(id: string): Message | undefined {
+    const r = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row | undefined;
+    return r && this.toMessage(r);
+  }
+  private toMessage(r: Row): Message {
+    const task = r.role === 'assistant'
+      ? this.db.prepare('SELECT * FROM tasks WHERE message_id = ?').get(r.id) as Row | undefined : undefined;
+    return {
+      id: r.id, conversationId: r.conversation_id, role: r.role, intro: opt(r.intro), content: r.content,
+      createdAt: r.created_at, task: task && this.toTask(task), ...(r.extra ? JSON.parse(r.extra) : {}),
+    };
+  }
+
+  // ---- tasks and steps ----
+  saveTask(t: Task) {
+    this.db.prepare(`INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET state = excluded.state, error = excluded.error,
+        provider = excluded.provider, model = excluded.model, finished_at = excluded.finished_at`)
+      .run(t.id, t.conversationId, t.messageId, t.provider, t.model, t.state, t.error ?? null,
+        t.startedAt, t.finishedAt ?? null);
+  }
+  getTask(id: string): Task | undefined {
+    const r = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Row | undefined;
+    return r && this.toTask(r);
+  }
+  private toTask(r: Row): Task {
+    const steps = this.db.prepare('SELECT * FROM steps WHERE task_id = ? ORDER BY seq').all(r.id) as Row[];
+    return {
+      id: r.id, conversationId: r.conversation_id, messageId: r.message_id, provider: r.provider, model: r.model,
+      state: r.state as TaskState, error: opt(r.error), startedAt: r.started_at, finishedAt: opt(r.finished_at),
+      steps: steps.map((s) => ({
+        id: s.id, taskId: s.task_id, seq: s.seq, kind: s.kind, title: s.title, status: s.status,
+        callId: opt(s.call_id), input: opt(s.input), output: opt(s.output),
+        startedAt: s.started_at, finishedAt: opt(s.finished_at), ...(s.extra ? JSON.parse(s.extra) : {}),
+      })),
+    };
+  }
+  saveStep(s: Step) {
+    this.db.prepare(`INSERT INTO steps (id, task_id, seq, kind, title, status, call_id, input, output, started_at, finished_at, extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status,
+        input = excluded.input, output = excluded.output, finished_at = excluded.finished_at, extra = excluded.extra`)
+      .run(s.id, s.taskId, s.seq, s.kind, s.title, s.status, s.callId ?? null, s.input ?? null,
+        s.output ?? null, s.startedAt, s.finishedAt ?? null, s.images?.length ? JSON.stringify({ images: s.images }) : null);
+  }
+  // After a crash nothing is really running. Actions that had started get status "unknown":
+  // they may have finished, so they are never run again automatically.
+  markInterrupted(): number {
+    const now = Date.now();
+    const open = `(SELECT id FROM tasks WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED','INTERRUPTED'))`;
+    this.db.prepare(`UPDATE audit SET outcome = 'unknown' WHERE outcome = 'running'`).run();
+    this.db.prepare(`UPDATE steps SET status = CASE WHEN status = 'running' AND call_id IS NOT NULL
+      THEN 'unknown' ELSE 'cancelled' END, finished_at = ?
+      WHERE status IN ('running','waiting') AND task_id IN ${open}`).run(now);
+    return Number(this.db.prepare(`UPDATE tasks SET state = 'INTERRUPTED', finished_at = ? WHERE id IN ${open}`)
+      .run(now).changes);
+  }
+
+  // ---- transcript ----
+  addTranscript(conversationId: string, taskId: string, entry: ModelMessage): number {
+    return Number(this.db.prepare('INSERT INTO transcript (conversation_id, task_id, entry) VALUES (?,?,?)')
+      .run(conversationId, taskId, JSON.stringify(entry)).lastInsertRowid);
+  }
+  getTranscript(conversationId: string): { seq: number; taskId: string; entry: ModelMessage }[] {
+    const rows = this.db.prepare('SELECT * FROM transcript WHERE conversation_id = ? ORDER BY seq')
+      .all(conversationId) as Row[];
+    return rows.map((r) => ({ seq: r.seq, taskId: r.task_id, entry: JSON.parse(r.entry) }));
+  }
+
+  // ---- the guard's record ----
+  // False when this id was used before: the same request must never run twice.
+  addAudit(a: AuditEntry): boolean {
+    const added = this.db.prepare('INSERT OR IGNORE INTO audit VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(a.id, a.at, a.conversationId, a.taskId, a.tool, a.title, a.risk, a.mode, a.decision, a.reason, JSON.stringify(a.targets), a.outcome).changes === 1;
+    this.db.exec('DELETE FROM audit WHERE id IN (SELECT id FROM audit ORDER BY at DESC LIMIT -1 OFFSET 2000)');
+    return added;
+  }
+  endAudit(id: string, outcome: AuditEntry['outcome']) { this.db.prepare('UPDATE audit SET outcome = ? WHERE id = ?').run(outcome, id); }
+  audit(only?: 'blocked'): AuditEntry[] {
+    const rows = this.db.prepare(`SELECT * FROM audit ${only ? "WHERE decision IN ('blocked', 'declined')" : ''} ORDER BY at DESC, rowid DESC LIMIT 300`).all() as Row[];
+    return rows.map((r) => ({ id: r.id, at: r.at, conversationId: r.conversation_id, taskId: r.task_id, tool: r.tool, title: r.title, risk: r.risk, mode: r.mode, decision: r.decision, reason: r.reason, targets: JSON.parse(r.targets), outcome: r.outcome }));
+  }
+  clearAudit() { this.db.exec('DELETE FROM audit'); }
+
+  // Every picture a chat uses, so they can be deleted with it.
+  imagesOf(conversationId: string): ImageRef[] {
+    return this.getMessages(conversationId).flatMap((m) => [...(m.images ?? []), ...(m.task?.steps.flatMap((s) => s.images ?? []) ?? [])]);
+  }
+
+  // ---- settings ----
+  private value<T>(key: string): T | undefined {
+    const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as Row | undefined;
+    return r && JSON.parse(r.value) as T;
+  }
+  private keep(key: string, value: unknown) {
+    this.db.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
+  }
+  getPermissions(): Permissions {
+    const saved = this.value<Partial<Permissions>>('permissions');
+    return { ...DEFAULT_PERMISSIONS, ...saved, rules: { ...DEFAULT_PERMISSIONS.rules, ...saved?.rules } };
+  }
+  savePermissions(patch: Partial<Permissions>): Permissions { const next = { ...this.getPermissions(), ...patch }; this.keep('permissions', next); return next; }
+  getTests(): Record<string, SetupTest> { return this.value('tests') ?? {}; }
+  saveTest(id: string, test: SetupTest) { this.keep('tests', { ...this.getTests(), [id]: test }); }
+  getSettings(): Settings {
+    const saved = this.value<Partial<Settings>>('settings') ?? {};
+    const d = DEFAULT_SETTINGS;
+    // Groups are filled in one by one, so a setting added later gets its default.
+    return {
+      ...d, ...saved, appearance: { ...d.appearance, ...saved.appearance }, typography: { ...d.typography, ...saved.typography }, companion: { ...d.companion, ...saved.companion },
+    };
+  }
+  saveSettings(patch: Partial<Settings>): Settings {
+    const next = { ...this.getSettings(), ...patch };
+    this.keep('settings', next);
+    return next;
+  }
+}
+
+function snippet(text: string, query: string): string {
+  const flat = text.replace(/[*`#|]+/g, '').replace(/\s+/g, ' ');
+  const at = Math.max(0, flat.toLowerCase().indexOf(query.toLowerCase()) - 30);
+  return (at > 0 ? '…' : '') + flat.slice(at, at + 110);
+}
