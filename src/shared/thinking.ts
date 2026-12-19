@@ -6,11 +6,11 @@ export const DEPTHS: Depth[] = ['none', 'simple', 'medium', 'high', 'ultra', 'ma
 export const atLeast = (d: Depth, min: Depth) => DEPTHS.indexOf(d) >= DEPTHS.indexOf(min);
 
 export const DEPTH: Record<Depth, { label: string; note: string; rounds: number }> = {
-  none: { label: 'No Think', note: 'Answers right away. Fastest', rounds: 15 },
-  simple: { label: 'Simple', note: 'A little thought, for everyday questions', rounds: 20 },
-  medium: { label: 'Medium', note: 'Thinks it through and checks for obvious mistakes', rounds: 30 },
-  high: { label: 'High', note: 'Thorough. Compares solutions and verifies important facts', rounds: 45 },
-  ultra: { label: 'Ultra', note: 'Investigates with tools and the web until it is sure', rounds: 70 },
+  none: { label: 'No Think', note: 'Answers right away. Fastest', rounds: 8 },
+  simple: { label: 'Simple', note: 'A little thought, for everyday questions', rounds: 14 },
+  medium: { label: 'Medium', note: 'Thinks it through and checks for obvious mistakes', rounds: 24 },
+  high: { label: 'High', note: 'Thorough. Compares solutions and verifies important facts', rounds: 36 },
+  ultra: { label: 'Ultra', note: 'Investigates with tools and the web until it is sure', rounds: 60 },
   max: { label: 'Max', note: 'As deep as the model goes, within the limits you set', rounds: 120 },
 };
 
@@ -44,6 +44,27 @@ export function applyDepth(depth: Depth, supported: Effort[] = []): Applied {
   return { effort: lower ?? real[0], how: 'nearest' };
 }
 
+// Which of the six modes a model really has, each with the level that is sent for it. A model with
+// only "low" has Simple and nothing else. One that only knows on and off has No Think and Medium.
+// Without any thinking there is just No Think.
+const SHOWN_AS: Record<Effort, Depth> = { none: 'none', minimal: 'simple', low: 'simple', medium: 'medium', high: 'high', xhigh: 'ultra', max: 'max', on: 'medium' };
+export interface Offered { depth: Depth; effort?: Effort }
+export function offered(supported: Effort[] = []): Offered[] {
+  if (!supported.length) return [{ depth: 'none' }];
+  const real = LEVELS.filter((l) => l !== 'none' && supported.includes(l));
+  const use: Effort[] = [...(supported.includes('none') ? ['none' as const] : []), ...(real.length ? real.filter((l) => l !== 'minimal' || !real.includes('low')) : ['on' as const])];
+  return use.map((effort) => ({ depth: SHOWN_AS[effort], effort }));
+}
+// The mode to use when the chosen one doesn't exist for this model: the next lower one that thinks,
+// otherwise the lowest there is.
+export function fitDepth(depth: Depth, supported: Effort[] = []): Depth {
+  const have = offered(supported).map((o) => o.depth);
+  if (have.includes(depth)) return depth;
+  const thinking = have.filter((d) => d !== 'none');
+  if (depth === 'none' || !thinking.length) return have[0];
+  return thinking.filter((d) => !atLeast(d, depth)).at(-1) ?? thinking[0];
+}
+
 // One plain sentence about what really happens. Empty when the model does exactly what was asked.
 export function explainDepth(depth: Depth, supported: Effort[] | undefined, model: string): string {
   const a = applyDepth(depth, supported);
@@ -58,9 +79,12 @@ export function explainDepth(depth: Depth, supported: Effort[] | undefined, mode
 
 export interface ThinkingLimits {
   maxRounds: number; // model replies in one Max task
+  rounds: Partial<Record<Depth, number>>; // the same for the other modes, where the user changed it
   maxMinutes: number; // how long one Max task may run
   cloudTokens: number; // what one reply may use with a cloud provider, in thousands of tokens
 }
+export const ROUNDS_RANGE = [4, 200] as const;
+export const roundsFor = (d: Depth, l: ThinkingLimits) => (d === 'max' ? l.maxRounds : l.rounds[d] ?? DEPTH[d].rounds);
 export const LIMIT_RANGE = { maxRounds: [40, 300], maxMinutes: [5, 180], cloudTokens: [50, 5000] } as const;
-export const DEFAULT_LIMITS: ThinkingLimits = { maxRounds: 120, maxMinutes: 45, cloudTokens: 500 };
+export const DEFAULT_LIMITS: ThinkingLimits = { maxRounds: 120, rounds: {}, maxMinutes: 45, cloudTokens: 500 };
 export const isDepth = (d: unknown): d is Depth => DEPTHS.includes(d as Depth);

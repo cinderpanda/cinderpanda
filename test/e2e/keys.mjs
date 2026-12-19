@@ -87,10 +87,13 @@ try {
   console.log('ok key is stored encrypted and not in the window');
 
   const think = page.locator('.think-button');
-  for (const [name, effort] of [['No Think', undefined], ['Simple', 'low'], ['High', 'high'], ['Ultra', 'high']]) {
+  await think.click();
+  assert.deepEqual(await page.locator('.think-menu [role=radio] b').allInnerTexts(), ['Simple', 'Medium', 'High'], 'only what this model has');
+  await page.keyboard.press('Escape');
+  for (const [name, effort] of [['Simple', 'low'], ['Medium', 'medium'], ['High', 'high']]) {
     await think.click();
     await page.locator('.think-menu').getByRole('radio', { name: new RegExp(`^${name}`) }).click();
-    if (name === 'Ultra') { await page.waitForTimeout(200); await shot(page, '5-think-menu'); console.log('   Ultra here:', await page.locator('.think-note').first().innerText()); }
+    if (name === 'High') { await page.waitForTimeout(200); await shot(page, '5-think-menu'); }
     await page.keyboard.press('Escape');
     const n = asked.length;
     await page.getByLabel('Message Ember').fill(`Hello in ${name}`);
@@ -117,7 +120,7 @@ try {
 
   await app.close();
   ({ app, page } = await start());
-  await page.waitForFunction(() => /Ultra/.test(document.querySelector('.think-button')?.textContent));
+  await page.waitForFunction(() => /High/.test(document.querySelector('.think-button')?.textContent));
   console.log('ok the mode survives a restart');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'API keys' }).click();

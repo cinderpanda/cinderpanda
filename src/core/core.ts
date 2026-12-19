@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MODES, OPS, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
-import type { Api, CoreEvent, RelayRequest, Settings, SetupTest } from '../shared/types.ts';
-import { DEPTHS, isDepth, LIMIT_RANGE } from '../shared/thinking.ts';
+import type { Api, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
+import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
 import { Fonts } from './fonts.ts';
 import { Gloss } from './gloss.ts';
@@ -11,7 +11,9 @@ import { Guard } from './guard/guard.ts';
 import type { Host } from './host.ts';
 import { Images, ocrLanguages } from './images.ts';
 import { RobloxStudio } from './mcp/roblox.ts';
+import { Memories } from './memory.ts';
 import { Library } from './models/library.ts';
+import { Monitor, sumUse, type Eyes } from './models/monitor.ts';
 import { Prompts } from './prompts.ts';
 import { OllamaProvider } from './providers/ollama.ts';
 import { LOCAL_RUNTIMES, OpenAiLocalProvider } from './providers/openai-local.ts';
@@ -31,9 +33,9 @@ import { ToolError } from './tools/types.ts';
 
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<R> : never };
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit: send, ollamaUrl, roblox: given }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'ember.db'));
   store.markInterrupted();
@@ -43,6 +45,8 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
   const providers = new Map<string, Provider>([ollama, ...LOCAL_RUNTIMES.map((r) => new OpenAiLocalProvider(r)), relay].map((p) => [p.id, p]));
   const library = new Library(providers, ollama, (download, done) => { send({ type: 'download', download, done }); if (done) send({ type: 'models' }); });
   const cloud = new Connections(store, host, providers, () => send({ type: 'models' }));
+  const monitor = new Monitor((load) => send({ type: 'load', load }), () => store.getSettings().monitor, eyes);
+  const memories = new Memories(store, () => { recalled.clear(); send({ type: 'memories' }); });
   const images = new Images(join(dataDir, 'images'));
   // The guard can only read the settings. Nothing that belongs to a tool gets a way to write them.
   const guard = new Guard(() => store.getPermissions(), { dataDir, appDir });
@@ -82,21 +86,46 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     if (e.type === 'relay-closed') relays.delete(e.taskId);
     send(e);
   };
+  // What the user typed, without attached files: those may come from anyone.
+  const typed = (id: string) => store.getMessages(id).filter((m) => m.role === 'user').map((m) => m.content);
+  // What was remembered when a task began counts for all of it, so its instructions stay the same.
+  const recalled = new Map<string, string | undefined>();
+  const memoryFor = (p: Provider, task: Task) => {
+    const key = `${task.id} ${p.kind}`;
+    if (!recalled.has(key)) {
+      if (recalled.size > 50) recalled.clear();
+      recalled.set(key, memories.prompt(typed(task.conversationId).slice(-3).map((x) => x.slice(0, 4000)).join('\n'), p.kind));
+    }
+    return recalled.get(key);
+  };
   const gloss = new Gloss({
     store, providers, emit, guard,
     forget: (list) => { void images.forget(list).catch(() => {}); },
     pictures: (entries, sight) => images.forModel(entries, sight),
     trust: (script, reason) => { const { trusted } = store.getPermissions(); if (!trusted.some((t) => t.script === script)) setPermissions({ trusted: [...trusted, { script, reason, at: Date.now() }] }); },
     limits: () => store.getSettings().limits,
-    async toolset(id, messages, depth, sight) {
+    reasoning: () => store.getSettings().reasoning,
+    meter: monitor,
+    async toolset(id, messages, depth, sight, taskId) {
       const set = await toolbox.for(id, messages, depth, sight);
-      const others = (await library.statuses()).flatMap((s) => s.models.map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
+      set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'))];
+      const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
       set.notes.push(`Models the user can switch to: ${others.slice(0, 40).join(', ')}`);
       return set;
     },
     modelName: (t) => library.nameOf(t),
-    systemPrompt: (p, task, notes) => prompts.system(p, library.nameOf(task), store.getSettings().customInstructions, notes, { depth: task.depth, at: task.startedAt }),
+    systemPrompt: (p, task, notes) => prompts.system(p, library.nameOf(task), store.getSettings().customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: memoryFor(p, task) }),
   });
+
+  // Stops a message to a model the user's key can't use, before anything is sent or saved.
+  const reachable = ({ provider, model }: Target) => {
+    const p = providers.get(provider);
+    if (!p) throw new Error('The connection to this model was removed. Choose another model.');
+    const lock = p.lockOf?.(model);
+    if (lock) throw new Error(`${lock} Choose another model, or check it again in Settings, API keys.`);
+  };
+  // A task is never shown with a thinking mode its model doesn't have.
+  const realDepth = async ({ provider, model }: Target, depth: Depth) => fitDepth(depth, await providers.get(provider)?.effortsOf?.(model) ?? []);
 
   const api: Async<Api> = {
     bootstrap: () => ({
@@ -111,7 +140,8 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
       const attached = pictures.slice(0, 10).map(({ id, name, mime, width, height }) => ({ id, name, mime, width, height }));
       for (const i of attached) await images.data(i).catch(() => { throw new Error(`The picture "${i.name}" is gone. Attach it again.`); });
       const parts = files.slice(0, 10).map((f) => ({ name: String(f.name).slice(0, 120), text: String(f.text).slice(0, 400_000) }));
-      if (!providers.has(provider)) throw new Error('The connection to this model was removed. Choose another model.');
+      reachable({ provider, model });
+      const fitted = await realDepth({ provider, model }, isDepth(depth) ? depth : store.getSettings().depth);
       let id = conversationId;
       if (id && !store.getConversation(id)) throw new Error('This conversation no longer exists.');
       if (!id) {
@@ -119,12 +149,16 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
         const line = clean.split('\n')[0] || parts[0]?.name || attached[0]?.name || 'New chat';
         store.createConversation({ id, provider, model, updatedAt: Date.now(), title: line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line });
       }
-      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, depth: isDepth(depth) ? depth : store.getSettings().depth }, provider, model);
+      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, depth: fitted }, provider, model);
       return { conversationId: id };
     },
     cancel: ({ taskId }) => { if (relay.stopTest(taskId)) emit({ type: 'relay-closed', taskId }); else gloss.cancel(taskId); },
-    resume: ({ taskId, target, depth }) => { void gloss.resume(taskId, target, isDepth(depth) ? depth : undefined); },
-    switchModel: ({ taskId, target }) => gloss.switchModel(taskId, target),
+    async resume({ taskId, target, depth }) {
+      const t = target ?? store.getTask(taskId);
+      if (t) reachable(t);
+      void gloss.resume(taskId, target, isDepth(depth) ? t ? await realDepth(t, depth) : depth : undefined);
+    },
+    switchModel: ({ taskId, target }) => { reachable(target); gloss.switchModel(taskId, target); },
     suggestModel({ taskId }) { const t = store.getTask(taskId); return t ? library.suggest(t, t.steps.some((s) => s.kind === 'image' && s.title.includes('only got the text'))) : null; },
     decide: (d) => gloss.decide(d),
     relayReply: ({ taskId, text, manual }) => relay.reply(taskId, text, manual),
@@ -150,6 +184,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     },
     providers: () => library.statuses(),
     library: () => library.all(),
+    lookUpModel: ({ model }) => library.lookUp(model),
     download: ({ model }) => library.download(model),
     cancelDownload: ({ model }) => library.cancel(model),
     async deleteModel({ model }) { await ollama.remove(model); send({ type: 'models' }); },
@@ -166,14 +201,17 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
     saveSettings(patch) {
-      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'depth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'roblox', 'keepScreenshots', 'browserWidth'] as const;
+      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'depth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
       if ('depth' in next && !isDepth(next.depth)) delete next.depth;
       if ('newChatDepth' in next && next.newChatDepth !== 'last' && !DEPTHS.includes(next.newChatDepth!)) delete next.newChatDepth;
       if (next.limits) {
         const now = store.getSettings().limits;
+        const rounds = Object.fromEntries(Object.entries({ ...now.rounds, ...next.limits.rounds }).filter(([d, n]) => isDepth(d) && d !== 'max' && Number.isFinite(Number(n))).map(([d, n]) => [d, Math.min(ROUNDS_RANGE[1], Math.max(ROUNDS_RANGE[0], Math.round(Number(n))))]));
         next.limits = Object.fromEntries(Object.entries(LIMIT_RANGE).map(([k, [min, max]]) => { const v = Math.round(Number(next.limits![k as keyof typeof now])); return [k, Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : now[k as keyof typeof now]]; })) as unknown as typeof now;
+        next.limits.rounds = rounds;
       }
+      if (next.memory) { const { on, auto, cloud: away, focus, never } = { ...store.getSettings().memory, ...next.memory }; next.memory = { on: !!on, auto: !!auto, cloud: !!away, focus: String(focus).slice(0, 500), never: String(never).slice(0, 500) }; recalled.clear(); }
       return store.saveSettings(next);
     },
     addImage: ({ name, data }) => images.save(name, data),
@@ -214,6 +252,22 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     refreshCloud: ({ id }) => cloud.refresh(id),
     showCloudModels: ({ id, shown }) => cloud.show(id, shown),
     addCloudModel: ({ id, model }) => cloud.addModel(id, model),
+    checkCloudModel: ({ id, model }) => cloud.checkModel(id, model),
+    chatUse({ conversationId }) {
+      const out: ChatUse = {};
+      for (const { provider, usage, use } of store.usesOf(conversationId)) {
+        if (use) out.local = sumUse(out.local, use);
+        // A task that changed models on the way: what wasn't counted on this PC was used elsewhere.
+        const input = (usage?.input ?? 0) - (use?.input ?? 0);
+        const output = (usage?.output ?? 0) - (use?.output ?? 0);
+        if (input + output > 0 && (use || provider.startsWith('cloud-'))) out.cloud = { replies: (out.cloud?.replies ?? 0) + 1, input: (out.cloud?.input ?? 0) + input, output: (out.cloud?.output ?? 0) + output };
+      }
+      return out;
+    },
+    memories: () => memories.list(),
+    saveMemory: (p) => memories.save(p),
+    deleteMemory: ({ id }) => memories.remove(id),
+    clearMemories: () => memories.clear(),
     startRelayTest({ site }) {
       const taskId = `test:${randomUUID()}`;
       const request = relay.test(site, taskId, (reply) => {
@@ -224,5 +278,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
       return { taskId };
     },
   };
-  return { api, gloss, store, async close() { library.stopAll(); await gloss.shutdown(); await roblox.close(); store.close(); } };
+  return { api, gloss, store, async close() { library.stopAll(); await gloss.shutdown(); monitor.close(); await roblox.close(); store.close(); } };
 }

@@ -1,7 +1,7 @@
-import { Blocks, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
+import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Permissions } from '../../shared/permissions.ts';
-import type { ConnectionStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
+import type { ConnectionStatus, ProviderStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
 import { api } from '../bridge.ts';
 import { PandaOnSwing } from '../Companion.tsx';
 import { LANGUAGES, m, systemLanguage, t, tc } from '../i18n/index.ts';
@@ -9,15 +9,17 @@ import { SECTIONS, type Section } from '../Tour.tsx';
 import { Guides } from './Guides.tsx';
 import { FontPage, ThemePage } from './Looks.tsx';
 import { KeysPage } from './Keys.tsx';
+import { MemoryPage } from './Memory.tsx';
 import { Models } from './Models.tsx';
 import { PermissionsPage } from './Permissions.tsx';
+import { Switch } from './Switch.tsx';
 
-export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'theme' | 'fonts' | 'connections';
-const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['connections', m('Connections'), Blocks], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
+export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections';
+const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
 
-interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; onPage(p: Page): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onIntro(what: 'welcome' | { tour?: Section }): void }
+interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; site?: string; onPage(p: Page, site?: string): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onIntro(what: 'welcome' | { tour?: Section }): void }
 
-export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, onPage, onSave, onUse, onSwitch, onClose, onIntro }: Props) {
+export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, site, onPage, onSave, onUse, onSwitch, onClose, onIntro }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
@@ -38,8 +40,9 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'general' && <General {...props} onIntro={onIntro} />}
         {page === 'guides' && <Guides relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
         {page === 'permissions' && <PermissionsPage value={permissions} onChange={onPermissions} onError={fail} />}
-        {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onError={fail} />}
-        {page === 'keys' && <KeysPage {...props} current={current} onUse={onUse} />}
+        {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
+        {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
+        {page === 'memory' && <MemoryPage {...props} />}
         {page === 'connections' && <Connections {...props} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
@@ -49,10 +52,6 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
 }
 
 interface PageProps { settings: Settings; onSave(p: Partial<Settings>): void; onError(e: unknown): void }
-
-function Switch({ label, note, checked, onChange }: { label: string; note?: string; checked: boolean; onChange(v: boolean): void }) {
-  return <label className="field"><span>{label}{note && <small>{note}</small>}</span><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} /></label>;
-}
 
 function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro'>) {
   const [custom, setCustom] = useState(settings.customInstructions);
@@ -69,6 +68,10 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
         <textarea rows={5} value={custom} onChange={(e) => setCustom(e.target.value)} onBlur={() => { if (custom !== settings.customInstructions) onSave({ customInstructions: custom }); }} placeholder={t('For example: Keep answers short. I build games in Roblox Studio.')} />
       </label>
       <Switch label={t('Keep browser screenshots')} note={t('Off: pictures Ember takes in its browser are deleted when the task ends')} checked={settings.keepScreenshots} onChange={(keepScreenshots) => onSave({ keepScreenshots })} />
+      <h3>{t('While a model works')}</h3>
+      <Switch label={t('Show how busy this PC is')} note={t('At the top of the chat while a model on this PC answers. Processor, graphics card, memory and speed')} checked={settings.monitor} onChange={(monitor) => onSave({ monitor })} />
+      <Switch label={t('Show a model\'s reasoning')} note={t('A closed section under the status line, only when the model gives Ember something to show')} checked={settings.reasoning} onChange={(reasoning) => onSave({ reasoning })} />
+      <ReasoningModels />
       <h3>{t('Introduction')}</h3>
       <Switch label={t('Show it again at the next start')} note={t('The welcome and the tour. Your chats, keys, models and settings stay as they are')} checked={settings.tour.again} onChange={(again) => onSave({ tour: { welcomed: true, again } })} />
       <div className="row"><button onClick={() => onIntro('welcome')}>{t('Show it now')}</button><button onClick={() => onIntro({})}>{t('Only the tour')}</button></div>
@@ -83,6 +86,24 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
       </div>
       <p className="about">{t('Ember 0.4, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Ember type in the browser.')}</p>
     </>
+  );
+}
+
+// Which of the user's models have something to show, and what it costs.
+function ReasoningModels() {
+  const [list, setList] = useState<ProviderStatus[]>();
+  useEffect(() => { api('providers').then(setList).catch(() => {}); }, []);
+  if (!list) return null;
+  const having = (kind: 'summary' | 'notes') => list.flatMap((p) => p.models.filter((x) => x.reasoning === kind && !x.lock).map((x) => x.label));
+  const here = having('notes');
+  const cloud = having('summary');
+  return (
+    <div className="hint reasoning-models">
+      <p>{t('This makes no extra request and no model thinks more because of it. Cloud providers bill a model\'s thinking whether you see it or not. OpenAI may ask you to confirm your identity there first.')}</p>
+      {here.length > 0 && <p>{t('On this PC, the notes the model writes while it thinks: {0}', here.join(', '))}</p>}
+      {cloud.length > 0 && <p>{t('With your keys, a summary made by the provider: {0}', cloud.join(', '))}</p>}
+      {!here.length && !cloud.length && <p>{t('None of your models offers this right now.')}</p>}
+    </div>
   );
 }
 

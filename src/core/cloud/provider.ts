@@ -1,7 +1,7 @@
 // One saved cloud connection as a model source for Gloss 1.
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { CloudConnection, CloudModel } from '../../shared/cloud.ts';
+import { lockText, type Access, type CloudConnection, type CloudModel } from '../../shared/cloud.ts';
 import { EFFORT_LABEL, LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ProviderStatus } from '../../shared/types.ts';
 import { readChat, toChat, type ChatNative, type ChatQuirks } from '../providers/chat-format.ts';
@@ -20,6 +20,7 @@ export interface CloudDeps {
   get(): CloudConnection;
   key(): Promise<string>;
   learn(model: string, efforts: Effort[]): void; // the model turned out to accept other thinking levels
+  access?(model: string, access: Access): void; // an answer or a refusal showed whether the key may use it
   pause?: number; // shorter in tests
 }
 
@@ -34,17 +35,30 @@ export class CloudSource implements Provider {
   effortsOf(id: string): Effort[] { return this.model(id)?.efforts ?? []; }
   contextChars(overhead: number, id: string) { return Math.max(8000, Math.min((this.model(id)?.context ?? 32_000) * 0.7, MOST_TOKENS) * 3 - overhead); }
 
+  // Which providers write a summary of the reasoning for people. Others send nothing like it, or the
+  // raw thoughts, which are not meant to be shown.
+  showsReasoning(id: string) {
+    const c = this.d.get();
+    if (!this.model(id)?.efforts.some((e) => e !== 'none')) return undefined;
+    return ['openai', 'anthropic', 'gemini', 'openrouter'].includes(c.provider) ? 'summary' as const : undefined;
+  }
+  lockOf(id: string) { const a = this.model(id)?.access; return a && !a.open ? lockText(a.kind ?? 'gone', this.d.get().label) : undefined; }
+
   // From what is saved. Looking here never contacts the provider.
   async status(): Promise<ProviderStatus> {
     const c = this.d.get();
-    const models = c.shown.flatMap((id) => { const m = this.model(id); return m ? [{ id, label: m.label, caps: this.capsOf(id), efforts: m.efforts, context: m.context, free: m.free, price: m.price }] : []; });
+    const models = c.shown.flatMap((id) => { const m = this.model(id); return m ? [{ id, label: m.label, caps: this.capsOf(id), efforts: m.efforts, reasoning: this.showsReasoning(id), lock: this.lockOf(id), checking: (c.checking && !m.access) || undefined, context: m.context, free: m.free, price: m.price }] : []; });
     return { id: c.id, label: c.label, kind: 'cloud', brand: c.provider, ready: c.ok !== false && models.length > 0, installed: true, detail: c.detail ?? 'Not tested yet', models };
   }
 
   async turn(req: TurnRequest, hooks: TurnHooks): Promise<TurnResult> {
     const c = this.d.get();
+    // Nothing is sent to a model that this key is known not to reach.
+    const lock = this.lockOf(req.model);
+    if (lock) throw new CloudError(`${lock} Choose another model, or check it again in Settings, API keys.`);
     const key = await this.d.key();
     let effort = req.effort;
+    let { reasoning } = req;
     let less: Less = 0;
     let fails = 0;
     for (;;) {
@@ -52,15 +66,20 @@ export class CloudSource implements Provider {
       let timer = setTimeout(() => idle.abort(), IDLE_MS);
       const alive = () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), IDLE_MS); };
       const signal = AbortSignal.any([hooks.signal, idle.signal]);
-      const now = { ...req, effort };
+      const now = { ...req, effort, reasoning };
       try {
-        return c.protocol === 'anthropic' ? await claudeTurn(c, key, this.model(req.model), now, hooks, signal, alive, less)
+        const result = c.protocol === 'anthropic' ? await claudeTurn(c, key, this.model(req.model), now, hooks, signal, alive, less)
           : c.protocol === 'responses' ? await responsesTurn(c, key, now, hooks, signal, alive) : await this.chat(c, key, now, hooks, signal, alive);
+        if (!this.model(req.model)?.access?.open) this.d.access?.(req.model, { open: true, at: Date.now() });
+        return result;
       } catch (err) {
         hooks.signal.throwIfAborted();
         let e = idle.signal.aborted ? new CloudError(`${c.label} stopped responding.`, 503) : unreachable(c.label, err);
         const code = Number((err as { code?: unknown }).code); // an error inside a reply that had begun
         if (!(e instanceof CloudError) && code >= 400) e = explain(c.label, code, (err as Error).message, key);
+        // The summary is an extra. If it is refused, the answer still comes.
+        if (e instanceof CloudError && (e.status === 400 || e.status === 403 || e.status === 422) && reasoning && /summar|verif|include_thoughts|thinking_config|extra_body/i.test(e.raw)) { reasoning = false; hooks.onNotice?.('summary', `${c.label} gave no summary of the reasoning`, `${e.message} The answer itself is not affected.`); continue; }
+        if (e instanceof CloudError && e.lock) { this.d.access?.(req.model, { open: false, at: Date.now(), kind: e.lock, said: e.raw || undefined }); throw e; }
         if (e instanceof CloudError && (e.status === 400 || e.status === 422) && effort && less < 2 && /effort|reasoning|thinking|adaptive|budget|display|beta|block_binding/i.test(e.raw)) {
           if (c.protocol === 'anthropic' && !less && /block_binding|display|beta/i.test(e.raw)) { less = 1; continue; }
           const next = this.adapt(req.model, effort, e.raw);
@@ -103,7 +122,7 @@ export class CloudSource implements Provider {
         const n = m.native?.by === by ? m.native.data as ChatNative : undefined;
         // DeepSeek wants the field in every turn. Gemini wants a seal on tool requests; this value is its
         // own way to say that the request came from somewhere else.
-        if (c.provider === 'deepseek') return { ...n, fields: { reasoning_content: '', ...n?.fields } };
+        if (c.provider === 'deepseek' || c.provider === 'kimi') return { ...n, fields: { reasoning_content: '', ...n?.fields } };
         if (c.provider === 'gemini' && m.toolCalls && !n?.calls?.[0]) return { ...n, calls: [{ extra_content: { google: { thought_signature: 'skip_thought_signature_validator' } } }] };
         return n;
       },
@@ -113,20 +132,25 @@ export class CloudSource implements Provider {
       body: JSON.stringify({
         model: req.model, stream: true, ...(c.provider === 'mistral' || c.provider === 'custom' ? {} : { stream_options: { include_usage: true } }),
         messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toChat(m.entry, quirks))],
-        ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...chatEffort(c.provider, req.model, req.effort),
+        ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...chatEffort(c.provider, req.model, req.effort, req.reasoning),
         // Without a limit, OpenRouter reserves credit for the longest reply the model could give.
         ...(c.provider === 'openrouter' && !this.model(req.model)?.free ? { max_tokens: Math.min(32_000, Math.floor((this.model(req.model)?.context ?? 64_000) / 2)) } : {}),
       }),
     });
     if (!res.ok || !res.body) throw explain(c.label, res.status, await res.text().catch(() => ''), key, res.headers.get('retry-after'));
-    return readChat(res.body, c.label, hooks, alive);
+    return readChat(res.body, c.label, hooks, alive, !req.reasoning ? undefined : c.provider === 'gemini' ? 'inline' : c.provider === 'openrouter' ? 'details' : undefined);
   }
 }
 
 // How each provider wants to be told how much to think.
-export function chatEffort(provider: string, model: string, e: Effort | undefined): Record<string, unknown> {
+const BUDGET: Partial<Record<Effort, number>> = { none: 0, low: 1024, medium: 8192, high: 24_576 }; // Gemini 2.5 counts in tokens, as in Google's own table
+export function chatEffort(provider: string, model: string, e: Effort | undefined, reasoning = false): Record<string, unknown> {
   if (!e) return {};
   switch (provider) {
+    // Google takes either its own thinking settings, which include the summary, or the common one.
+    case 'gemini': return !reasoning || e === 'none' || e === 'on' ? { reasoning_effort: e } : { extra_body: { google: { thinking_config: { ...(/gemini-2\.5/.test(model) ? { thinking_budget: BUDGET[e] ?? -1 } : { thinking_level: e }), include_thoughts: true } } } };
+    case 'kimi': return /kimi-k3/.test(model) ? (e === 'on' || e === 'none' ? {} : { reasoning_effort: e }) : { thinking: { type: e === 'none' ? 'disabled' : 'enabled' } };
+    case 'qwen': return { enable_thinking: e !== 'none' };
     case 'deepseek': return e === 'none' ? { thinking: { type: 'disabled' } } : { thinking: { type: 'enabled' }, reasoning_effort: e };
     case 'openrouter': return { reasoning: e === 'on' ? { enabled: true } : { effort: e } };
     case 'together': return e === 'none' ? { reasoning: { enabled: false } } : e === 'on' ? { reasoning: { enabled: true } } : { reasoning_effort: e };

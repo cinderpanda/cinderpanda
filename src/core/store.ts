@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
-import type { Conversation, ImageRef, Message, Settings, SetupTest, Step, Task, TaskState } from '../shared/types.ts';
+import type { Conversation, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState } from '../shared/types.ts';
 import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
 import type { CloudConnection } from '../shared/cloud.ts';
 import type { ModelMessage } from './providers/types.ts';
@@ -8,6 +8,7 @@ import type { ModelMessage } from './providers/types.ts';
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
+PRAGMA secure_delete = ON; -- deleted text is overwritten in the file, not only left out
 CREATE TABLE IF NOT EXISTS conversations (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
@@ -39,6 +40,10 @@ CREATE TABLE IF NOT EXISTS audit (
   tool TEXT NOT NULL, title TEXT NOT NULL, risk TEXT NOT NULL, mode TEXT NOT NULL, decision TEXT NOT NULL,
   reason TEXT NOT NULL, targets TEXT NOT NULL, outcome TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS audit_by_time ON audit(at);
+-- What Ember remembers across chats. No link to the chats on purpose, so neither takes the other along.
+CREATE TABLE IF NOT EXISTS memories (
+  id TEXT PRIMARY KEY, text TEXT NOT NULL, kind TEXT NOT NULL, made_by TEXT NOT NULL, source TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 `;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
   companion: { show: true, calm: false }, roblox: true, keepScreenshots: false, browserWidth: 45,
+  reasoning: false, monitor: true, memory: { on: true, auto: true, cloud: false, focus: '', never: '' },
 };
 
 type Row = Record<string, any>;
@@ -129,12 +135,17 @@ export class Store {
 
   // ---- tasks and steps ----
   saveTask(t: Task) {
-    const extra = JSON.stringify({ depth: t.depth, plan: t.plan, usage: t.usage, waited: t.waited });
+    const extra = JSON.stringify({ depth: t.depth, plan: t.plan, notes: t.notes, unfinished: t.unfinished, usage: t.usage, use: t.use, waited: t.waited });
     this.db.prepare(`INSERT INTO tasks (id, conversation_id, message_id, provider, model, state, error, started_at, finished_at, extra) VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, error = excluded.error,
         provider = excluded.provider, model = excluded.model, finished_at = excluded.finished_at, extra = excluded.extra`)
       .run(t.id, t.conversationId, t.messageId, t.provider, t.model, t.state, t.error ?? null,
         t.startedAt, t.finishedAt ?? null, extra);
+  }
+  // What each task of a chat used, without loading its steps.
+  usesOf(conversationId: string): Pick<Task, 'provider' | 'usage' | 'use'>[] {
+    const rows = this.db.prepare('SELECT provider, extra FROM tasks WHERE conversation_id = ?').all(conversationId) as Row[];
+    return rows.map((r) => { const { usage, use }: Partial<Task> = r.extra ? JSON.parse(r.extra) : {}; return { provider: r.provider, usage, use }; });
   }
   getTask(id: string): Task | undefined {
     const r = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Row | undefined;
@@ -157,7 +168,7 @@ export class Store {
       ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status,
         input = excluded.input, output = excluded.output, finished_at = excluded.finished_at, extra = excluded.extra`)
       .run(s.id, s.taskId, s.seq, s.kind, s.title, s.status, s.callId ?? null, s.input ?? null,
-        s.output ?? null, s.startedAt, s.finishedAt ?? null, s.images?.length || s.note ? JSON.stringify({ images: s.images, note: s.note }) : null);
+        s.output ?? null, s.startedAt, s.finishedAt ?? null, s.images?.length || s.note || s.reasoning ? JSON.stringify({ images: s.images, note: s.note, reasoning: s.reasoning }) : null);
   }
   // After a crash nothing is really running. Actions that had started get status "unknown":
   // they may have finished, so they are never run again automatically.
@@ -203,6 +214,18 @@ export class Store {
     return this.getMessages(conversationId).flatMap((m) => [...(m.images ?? []), ...(m.task?.steps.flatMap((s) => s.images ?? []) ?? [])]);
   }
 
+  // ---- memory ----
+  getMemories(): Memory[] {
+    return (this.db.prepare('SELECT * FROM memories ORDER BY updated_at DESC, rowid DESC').all() as Row[])
+      .map((r) => ({ id: r.id, text: r.text, kind: r.kind, by: r.made_by, from: opt(r.source), createdAt: r.created_at, updatedAt: r.updated_at }));
+  }
+  saveMemory(m: Memory) {
+    this.db.prepare('INSERT INTO memories VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET text = excluded.text, kind = excluded.kind, made_by = excluded.made_by, updated_at = excluded.updated_at')
+      .run(m.id, m.text, m.kind, m.by, m.from ?? null, m.createdAt, m.updatedAt);
+  }
+  deleteMemory(id: string) { this.db.prepare('DELETE FROM memories WHERE id = ?').run(id); }
+  clearMemories() { this.db.exec('DELETE FROM memories'); }
+
   // ---- settings ----
   private value<T>(key: string): T | undefined {
     const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as Row | undefined;
@@ -230,7 +253,7 @@ export class Store {
     // Groups are filled in one by one, so a setting added later gets its default.
     return {
       ...d, ...saved, appearance: { ...d.appearance, ...saved.appearance }, typography: { ...d.typography, ...saved.typography }, companion: { ...d.companion, ...saved.companion },
-      limits: { ...d.limits, ...saved.limits }, tour: { ...d.tour, ...saved.tour },
+      limits: { ...d.limits, ...saved.limits }, memory: { ...d.memory, ...saved.memory }, tour: { ...d.tour, ...saved.tour },
     };
   }
   saveSettings(patch: Partial<Settings>): Settings {

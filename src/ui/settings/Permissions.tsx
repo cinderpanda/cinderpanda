@@ -1,6 +1,6 @@
 // What Ember may do by itself. Everything here is enforced by the guard in the core; this page can
 // only change the user's own settings, and no tool can reach it.
-import { m, t, tc } from '../i18n/index.ts';
+import { language, m, t, tc } from '../i18n/index.ts';
 import { FolderPlus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { MODES, OPS, RISK_LABEL, type AuditEntry, type Mode, type Op, type Permissions, type Rule } from '../../shared/permissions.ts';
@@ -93,7 +93,7 @@ export function PermissionsPage({ value: p, onChange, onError }: { value: Permis
         {log?.slice(0, 200).map((a) => (
           <li key={a.id}>
             <details>
-              <summary><time>{new Date(a.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</time><span>{/powershell|script/.test(a.tool) ? t(a.title) : tc(a.title)}</span><em className={`risk ${a.risk}`}>{t(RISK_LABEL[a.risk])}</em></summary>
+              <summary><time>{new Date(a.at).toLocaleString(language(), { dateStyle: 'short', timeStyle: 'short' })}</time><span>{/powershell|script/.test(a.tool) ? t(a.title) : tc(a.title)}</span><em className={`risk ${a.risk}`}>{t(RISK_LABEL[a.risk])}</em></summary>
               <p>{t(DECISION[a.decision])}{OUTCOME[a.outcome] && `, ${t(OUTCOME[a.outcome])}`}. {tc(a.reason)}</p>
               {a.targets.map((x) => <code key={x}>{x}</code>)}
               <p className="hint">{t('{0}, mode "{1}"', a.tool, t(MODES[a.mode].label))}</p>

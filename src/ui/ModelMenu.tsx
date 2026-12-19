@@ -1,8 +1,11 @@
-// The quick menu next to the message box: models that can be used right now.
-import { ArrowRight, Check, ChevronDown, KeyRound } from 'lucide-react';
+// The quick menu next to the message box: models that can be used right now. What can't be used yet
+// stays in the list, and a click on it says what is missing.
+import { ArrowRight, Check, ChevronDown, KeyRound, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { cloudForSite } from '../shared/cloud.ts';
 import type { ModelInfo, ProviderStatus, Target, Task } from '../shared/types.ts';
 import { t } from './i18n/index.ts';
+import { Locked } from './Locked.tsx';
 import { brandOf, Logo } from './Logo.tsx';
 import { usePopover } from './popover.ts';
 
@@ -13,20 +16,28 @@ export const labelOf = (providers: ProviderStatus[], x: Target) => findModel(pro
 export const brandFor = (p: ProviderStatus | undefined, model: string) => (p?.kind === 'relay' ? { kimi: 'kimi', chatgpt: 'openai' }[model] ?? model : brandOf(model));
 export const priceText = (x: Pick<ModelInfo, 'free' | 'price'>) => (x.free ? t('Free') : x.price ? `$${+x.price[0].toFixed(2)} / $${+x.price[1].toFixed(2)}` : '');
 
-interface Props { providers: ProviderStatus[]; value: Target; running?: Task; onNext(x: Target): void; onSwitch(x: Target): void; onOpen(): void; onBrowse(): void; onKeys(): void }
+interface Props { providers: ProviderStatus[]; value: Target; running?: Task; onNext(x: Target): void; onSwitch(x: Target): void; onOpen(): void; onBrowse(): void; onKeys(site?: string): void }
+
+// The same company's model through the user's own key, if there is one that works.
+export const viaKey = (providers: ProviderStatus[], site: string): [ProviderStatus, ModelInfo] | undefined => {
+  const brand = cloudForSite(site)?.id;
+  for (const p of providers) if (brand && p.kind === 'cloud' && p.brand === brand) { const x = p.models.find((y) => !y.lock); if (x) return [p, x]; }
+  return undefined;
+};
 
 const ORDER = { local: 0, cloud: 1, relay: 2 };
 
 export function ModelMenu({ providers, value, running, onNext, onSwitch, onOpen, onBrowse, onKeys }: Props) {
   const { open, setOpen, ref, show } = usePopover();
   const [now, setNow] = useState(false); // change the running task instead of the next message
+  const [why, setWhy] = useState(''); // the locked model that is being explained
   const forTask = !!running && now;
   const marked = forTask ? running : value;
   const [provider, model] = findModel(providers, value);
   const groups = providers.filter((p) => p.models.length).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
   return (
     <div className="picker" ref={ref} data-tour="model">
-      <button type="button" className="picker-button" onClick={() => { if (!open) { onOpen(); setNow(!!running); } setOpen(!open); }} aria-expanded={open} aria-haspopup="menu" title={provider?.kind === 'cloud' ? t('What you write is sent to {0}', provider.label) : undefined}>
+      <button type="button" className="picker-button" onClick={() => { if (!open) { onOpen(); setNow(!!running); setWhy(''); } setOpen(!open); }} aria-expanded={open} aria-haspopup="menu" title={provider?.kind === 'cloud' ? t('What you write is sent to {0}', provider.label) : undefined}>
         <Logo brand={brandFor(provider, value.model)} kind={provider?.kind ?? 'model'} size={15} /><span>{model?.label ?? value.model}</span><ChevronDown size={14} />
       </button>
       {open && (
@@ -44,12 +55,28 @@ export function ModelMenu({ providers, value, running, onNext, onSwitch, onOpen,
             {groups.map((p) => (
               <div key={p.id} className="menu-group">
                 <h4>{p.kind === 'relay' ? t('Websites') : p.kind === 'cloud' ? <span className="with-logo"><Logo brand={p.brand} kind="cloud" size={14} />{p.label}</span> : p.id === 'ollama' ? t('On this PC') : t('On this PC, {0}', p.label)}
-                  <small>{p.kind === 'relay' ? t('you paste and copy') : p.kind === 'cloud' ? (p.ready ? t('your own key') : t('not working')) : ''}</small></h4>
+                  <small>{p.kind === 'relay' ? t('with an API key, or by hand') : p.kind === 'cloud' ? (!p.ready ? t('not working') : p.models.some((x) => x.checking) ? t('checking your key') : t('your own key')) : t('your chats stay here')}</small></h4>
                 {p.models.map((x) => {
                   const target = { provider: p.id, model: x.id };
                   const on = same(target, marked);
+                  const id = `${p.id}/${x.id}`;
+                  const take = (y: Target) => { if (forTask) onSwitch(y); else onNext(y); setOpen(false); };
+                  if (x.lock) return (
+                    <div key={x.id}>
+                      <button type="button" className="is-locked" aria-expanded={why === id} onClick={() => setWhy(why === id ? '' : id)}>
+                        <Logo brand={brandFor(p, x.id)} kind="model" size={17} /><span>{x.label}<small>{t('locked')}</small></span><Lock size={14} />
+                      </button>
+                      {why === id && <Locked target={target} lock={x.lock} onKeys={() => { setOpen(false); onKeys(); }} />}
+                    </div>
+                  );
+                  const key = p.kind === 'relay' ? viaKey(providers, x.id) : undefined;
+                  if (p.kind === 'relay') return (
+                    <button type="button" key={x.id} role="menuitemradio" aria-checked={on} onClick={() => { if (on) setOpen(false); else if (key) take({ provider: key[0].id, model: key[1].id }); else { setOpen(false); onKeys(x.id); } }}>
+                      <Logo brand={brandFor(p, x.id)} kind="model" size={17} /><span>{x.label}<small>{on ? t('by hand') : key ? t('with your key') : t('needs an API key')}</small></span>{on ? <Check size={15} /> : !key && <KeyRound size={14} />}
+                    </button>
+                  );
                   return (
-                    <button type="button" key={x.id} role="menuitemradio" aria-checked={on} onClick={() => { if (forTask) onSwitch(target); else onNext(target); setOpen(false); }}>
+                    <button type="button" key={x.id} role="menuitemradio" aria-checked={on} onClick={() => take(target)}>
                       <Logo brand={brandFor(p, x.id)} kind="model" size={17} /><span>{x.label}{!x.caps.tools && <small>{t('no tools')}</small>}{priceText(x) && <small title={x.free ? undefined : t('Dollars per million tokens, in and out')}>{priceText(x)}</small>}</span>{on && <Check size={15} />}
                     </button>
                   );

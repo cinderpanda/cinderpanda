@@ -57,10 +57,12 @@ export function tc(text: string | undefined, careful = false): string {
   }
   return out;
 }
+// A blank at the end of a sentence must not take the next sentence with it, if that one is known.
+const tooMuch = (part: string) => part.split(/(?<=[.!?])\s+/).slice(1).some((s) => words[s] ?? words[`${s}.`]);
 function known(text: string, least = 0): string | undefined {
   if (words[text]) return words[text];
   if (text.length > 600) return undefined;
-  for (const [re, to, letters] of patterns) { if (letters < least) continue; const got = re.exec(text); if (got) return fill(to, got.slice(1).map((x) => words[x] ?? x)); }
+  for (const [re, to, letters] of patterns) { if (letters < least) continue; const got = re.exec(text); if (got && !got.slice(1).some(tooMuch)) return fill(to, got.slice(1).map((x) => words[x] ?? x)); }
   return undefined;
 }
 // Sentence by sentence, the longest known group first. What a provider answered, for example, stays

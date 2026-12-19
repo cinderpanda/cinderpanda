@@ -7,13 +7,14 @@ import { randomUUID } from 'node:crypto';
 import { isFinal } from '../shared/types.ts';
 import type { AuditEntry } from '../shared/permissions.ts';
 import type { Approval, CoreEvent, Decision, ImageRef, Message, Step, StepKind, StepStatus, Target, Task, TaskState, TextPart } from '../shared/types.ts';
-import { applyDepth, atLeast, DEPTH, EFFORT_LABEL, explainDepth, type Depth, type ThinkingLimits } from '../shared/thinking.ts';
-import { clip, fitContext, withoutTools, type Entry } from './context.ts';
+import { applyDepth, atLeast, DEPTH, EFFORT_LABEL, explainDepth, roundsFor, type Depth, type ThinkingLimits } from '../shared/thinking.ts';
+import { clip, fitContext, withoutTools, type Cut, type Entry } from './context.ts';
 import { refusal, type Guard, type Memory, type Verdict } from './guard/guard.ts';
 import type { Shown, Sight } from './images.ts';
+import { newNotes, noteFound, noteStep, pace, reserve, stateText } from './progress.ts';
 import { redact } from './redact.ts';
 import type { Store } from './store.ts';
-import type { ModelMessage, Provider, ToolCall, TurnResult } from './providers/types.ts';
+import type { ModelMessage, Provider, ToolCall, TurnResult, Usage } from './providers/types.ts';
 import type { Toolset } from './toolbox.ts';
 import { ToolError, type Args, type Plan, type Tool, type ToolOutput } from './tools/types.ts';
 import { PLAN_TOOL, planTool, recallTool } from './tools/mind.ts';
@@ -24,6 +25,8 @@ export const LIMITS = {
   malformed: 3, // unreadable tool requests in a row
   continuations: 3, // replies cut off by a length limit, in a row
   repeats: 3, // identical tool requests in a row
+  same: 2, // times the same request may give the same result while nothing else changes
+  failing: 3, // failures of one tool in a row before the model is told to step back
   resultChars: 12_000, // tool output given to the model
   storedChars: 20_000, // tool output kept for the activity panel
 };
@@ -35,9 +38,11 @@ interface Deps {
   pictures(entries: Entry[], sight: Sight): Promise<Shown>;
   forget(images: ImageRef[]): void; // deletes temporary pictures
   providers: Map<string, Provider>;
-  toolset(conversationId: string, messages: ModelMessage[], depth: Depth, sight: 'here' | 'cloud' | 'text'): Promise<Toolset>;
+  toolset(conversationId: string, messages: ModelMessage[], depth: Depth, sight: 'here' | 'cloud' | 'text', taskId: string): Promise<Toolset>;
   systemPrompt(provider: Provider, task: Task, notes: string[]): string;
   limits(): ThinkingLimits;
+  reasoning?(): boolean; // the user wants to see what providers offer about a model's reasoning
+  meter?: { start(task: Task, engine: string): { tokens(n: number): void; stop(usage?: Usage): void } }; // watches the PC while a local model works
   modelName(target: Target): string;
   emit(event: CoreEvent): void;
 }
@@ -52,6 +57,12 @@ interface Run {
   waitedBefore: number; // the time limit doesn't count the user's own time
   tokens: number; // used with cloud providers in this run
   used: number; // tools that really ran
+  work: Depth; // how thoroughly to work. Differs from the thinking mode only for models that can't think
+  cut: Cut; // what is left out of this model's copy of the chat
+  seen: Map<string, { result: string; same: number; changes: number }>; // requests made in this task
+  changes: number; // actions so far that could have changed something
+  failing: { tool: string; n: number };
+  limit?: string; // set once the task had to stop early
 }
 
 export interface UserInput { text: string; images?: ImageRef[]; files?: TextPart[]; depth?: Depth }
@@ -82,6 +93,7 @@ export class Gloss {
     const task: Task = {
       id: randomUUID(), conversationId, messageId: message.id, provider: providerId, model, depth: depth ?? 'medium',
       state: 'THINKING', startedAt: now, steps: [],
+      notes: newNotes(text || (files ?? []).map((f) => f.name).join(', ') || 'Look at the attached pictures.'),
     };
     this.closeDanglingCalls(conversationId);
     store.addMessage(user);
@@ -99,13 +111,18 @@ export class Gloss {
   // Continues a stopped task inside the same assistant message.
   resume(taskId: string, target?: Target, depth?: Depth): Promise<void> {
     const task = this.deps.store.getTask(taskId);
-    if (!task || !isFinal(task.state) || task.state === 'COMPLETED') throw new Error('This task cannot be resumed.');
+    if (!task || !isFinal(task.state) || (task.state === 'COMPLETED' && !task.unfinished)) throw new Error('This task cannot be resumed.');
     this.requireIdle(task.conversationId);
     const message = this.deps.store.getMessage(task.messageId)!;
     const last = this.deps.store.getMessages(task.conversationId).at(-1);
     if (last?.id !== message.id) throw new Error('Only the latest task can be resumed.');
     this.closeDanglingCalls(task.conversationId);
     task.error = undefined;
+    task.unfinished = undefined;
+    const asked = this.deps.store.getMessages(task.conversationId).filter((m) => m.role === 'user').at(-1);
+    task.notes ??= newNotes(asked?.content ?? '');
+    for (const s of task.steps) if (s.callId && (s.status === 'unknown' || (s.status === 'cancelled' && s.output !== undefined))) noteFound(task.notes, [], [`${s.title}: was interrupted and may have partly finished. Check before doing it again`]);
+    if (task.steps.some((s) => s.callId)) this.deps.store.addTranscript(task.conversationId, task.id, { role: 'user', content: note(`This task stopped and the user chose to continue it. Go on from here. Don't start over.\n\n${stateText({ ...task, notes: { ...task.notes, of: 0 } })}`) });
     // The clock goes on from the time already worked, without the pause in between.
     task.startedAt = Date.now() - Math.max(0, (task.finishedAt ?? task.startedAt) - task.startedAt);
     task.finishedAt = undefined;
@@ -148,12 +165,14 @@ export class Gloss {
   // ---- the loop ----
 
   private async run(task: Task, message: Message, next?: Target): Promise<void> {
-    const run: Run = { task, message, abort: new AbortController(), next, tools: [], told: new Set(), startedAt: Date.now(), waitedBefore: task.waited ?? 0, tokens: 0, used: 0 };
+    const run: Run = { task, message, abort: new AbortController(), next, tools: [], told: new Set(), startedAt: Date.now(), waitedBefore: task.waited ?? 0, tokens: 0, used: 0, work: depthOf(task), cut: {}, seen: new Map(), changes: 0, failing: { tool: '', n: 0 } };
+    this.recallRequests(run);
     this.runs.set(task.id, run);
     try {
       const answer = await this.loop(run);
       this.verifyComplete(run, answer);
       message.content = answer;
+      task.unfinished = run.limit; // an answer at a limit is not the same as being done
       this.finish(run, 'COMPLETED');
     } catch (err) {
       if (run.abort.signal.aborted) this.finish(run, this.closing ? 'INTERRUPTED' : 'CANCELLED');
@@ -179,11 +198,14 @@ export class Gloss {
 
     for (let round = 1; ; round++) {
       this.applySwitch(run);
+      const { work } = await this.fit(run);
+      const budget = roundsFor(work, this.deps.limits());
+      Object.assign(task.notes!, { rounds: Math.min(round - 1, budget), of: budget });
       const reached = limit ?? this.reachedLimit(run, round);
       if (reached && !limit) {
-        limit = reached;
-        this.step(run, 'note', 'Reached the limit for this task', 'ok', { output: `${reached} Ember asked for the best answer with what is known. Choose Continue, or write again, to go on.` });
-        this.systemNote(run, `You have reached the limit for this task: ${reached} Don't use any more tools. Give the user the best final answer you can from what you know, and say plainly what is unfinished or was not checked.`);
+        limit = run.limit = reached;
+        this.step(run, 'note', 'Reached the limit for this task', 'ok', { output: `${reached} Ember asked for the best answer with what is known. What was done is saved, so Continue goes on from here.` });
+        this.systemNote(run, `You have reached the limit for this task: ${reached} Don't use any more tools. Give the user the best final answer you can from what you know, and say plainly what is done, what is unfinished and what was not checked. Never call it finished if it isn't.\n\n${stateText(task)}`);
       }
       if (limit && ++ending > LIMITS.ending) throw new Error(`Stopped without a final answer. ${limit} Choose Continue to give it more.`);
       const turn = await this.askModel(run, round, partial, draft);
@@ -228,13 +250,14 @@ export class Gloss {
         const calls = turn.toolCalls.map((c) => ({ ...c, id: randomUUID() }));
         this.remember(run, turn, turn.text, calls);
         for (const call of calls) {
-          const signature = call.name + JSON.stringify(call.args);
-          repeats = signature === lastCall ? repeats + 1 : 1;
-          lastCall = signature;
+          const same = signature(call);
+          repeats = same === lastCall ? repeats + 1 : 1;
+          lastCall = same;
           if (repeats > LIMITS.repeats + 1) throw new Error('The model kept repeating the same action, so Ember stopped it.');
           const { text: content, images } = await this.runCall(run, call, repeats > LIMITS.repeats);
           store.addTranscript(task.conversationId, task.id, { role: 'tool', callId: call.id, name: call.name, content, images });
         }
+        this.lookBack(run, round, budget);
         continue;
       }
 
@@ -274,14 +297,59 @@ export class Gloss {
   // Every task ends at some point, also in Max. Returns the reason in plain words.
   private reachedLimit(run: Run, round: number): string | undefined {
     const { task } = run;
-    const { maxRounds, maxMinutes, cloudTokens } = this.deps.limits();
-    const depth = depthOf(task);
-    const rounds = depth === 'max' ? maxRounds : DEPTH[depth].rounds;
-    if (round > rounds) return `It used all ${rounds} rounds of the mode ${DEPTH[depth].label}.`;
+    const { maxMinutes, cloudTokens } = this.deps.limits();
+    const depth = run.work;
+    const rounds = roundsFor(depth, this.deps.limits());
+    if (round > rounds) return `It used all ${rounds} rounds of the mode ${DEPTH[depthOf(task)].label}.`;
     const minutes = (Date.now() - run.startedAt - ((task.waited ?? 0) - run.waitedBefore)) / 60_000;
     if (depth === 'max' && minutes > maxMinutes) return `It worked for ${maxMinutes} minutes, the time set for Max.`;
     if (run.tokens > cloudTokens * 1000) return `It used more than ${cloudTokens},000 tokens with a cloud provider.`;
     return undefined;
+  }
+
+  // A model that can't think has only No Think, which says nothing about how thorough the user
+  // wants Ember to be. It works with the usual care and the usual number of steps.
+  private async fit(run: Run) {
+    const { task } = run;
+    const provider = this.requireProvider(task.provider);
+    const efforts = await provider.effortsOf?.(task.model) ?? [];
+    const depth = depthOf(task);
+    run.work = depth === 'none' && !efforts.length ? 'medium' : depth;
+    return { work: run.work, efforts };
+  }
+
+  // Now and then, Ember reminds the model of the goal, of what is done and of what is left to spend.
+  // The reminder is written from what really happened, so it costs no extra request.
+  private lookBack(run: Run, round: number, budget: number) {
+    const { task, failing } = run;
+    const left = budget - round;
+    Object.assign(task.notes!, { rounds: round, of: budget });
+    const little = reserve(budget);
+    if (left === little) {
+      this.step(run, 'note', `Almost at the limit: ${round} of ${budget} replies used`, 'ok');
+      this.systemNote(run, `Only ${left} replies are left for this task. Look at what you have, then take the simplest way that still leads to the goal. Don't start over and don't open new questions. Keep the last reply for your answer.\n\n${stateText(task)}`);
+    } else if (round % pace(budget) === 0 && left > little + 1) {
+      this.step(run, 'note', `Looked at the progress: ${round} of ${budget} replies used`, 'ok');
+      this.systemNote(run, `Progress check. Keep to the request below. If you already know enough, answer now: more replies are allowed, not wanted. Otherwise take the shortest way to what is missing, and name the facts you will need later with ${PLAN_TOOL}.\n\n${stateText(task)}`);
+    } else if (failing.n === LIMITS.failing) {
+      this.systemNote(run, `${failing.tool} failed ${failing.n} times in a row. Stop trying variations. Say to yourself why it fails, then choose a different and simpler way, or tell the user what is in the way.`);
+    }
+    this.deps.store.saveTask(task);
+  }
+
+  // After a pause, what was already asked in this task still counts as asked.
+  private recallRequests(run: Run) {
+    const asked = new Map<string, string>();
+    for (const { taskId, entry: e } of this.deps.store.getTranscript(run.task.conversationId)) {
+      if (taskId !== run.task.id) continue;
+      if (e.role === 'assistant') for (const c of e.toolCalls ?? []) asked.set(c.id, signature(c));
+      const of = e.role === 'tool' && asked.get(e.callId);
+      if (of) this.keepResult(run, of, (e as { content: string }).content);
+    }
+  }
+  private keepResult(run: Run, of: string, result: string) {
+    const before = run.seen.get(of);
+    run.seen.set(of, { result, changes: run.changes, same: before && before.result === result && before.changes === run.changes ? before.same + 1 : 1 });
   }
 
   private progress(run: Run, text: string) { this.step(run, 'note', firstLine(text), 'ok', text.includes('\n') || text.length > 140 ? { output: text } : {}); }
@@ -298,6 +366,7 @@ export class Gloss {
     store.saveTask(task);
     store.touchConversation(task.conversationId, next.provider, next.model);
     run.told.clear();
+    run.cut = {}; // the next model may have more room
     this.step(run, 'model', `${modelName(next)} took over from ${before}`, 'ok', {
       output: `Handed over: the whole conversation${results ? `, including ${results} tool ${results === 1 ? 'result' : 'results'}` : ''}. Finished steps are not repeated.${cloud ? ' From here on, this chat is sent to that provider.' : ''}`,
     });
@@ -337,6 +406,7 @@ export class Gloss {
     const signal = AbortSignal.any([run.abort.signal, turnAbort.signal]);
     this.setState(run, 'THINKING');
     let step: Step | undefined;
+    let meter: ReturnType<NonNullable<Deps['meter']>['start']> | undefined;
     // A local model has to be loaded into memory first, which can take minutes after a restart.
     const loading = setTimeout(() => {
       if (step?.kind === 'thinking' && !step.output) { step.title = 'Loading the local model'; this.emitTask(run); }
@@ -351,41 +421,46 @@ export class Gloss {
       const caps = await provider.capsOf(task.model);
       let entries: Entry[] = await this.showPictures(run, stored, caps.vision ? 'see' : provider.picturesByHand ? 'hand' : 'text', name);
       signal.throwIfAborted();
-      const efforts = await provider.effortsOf?.(task.model) ?? [];
+      const { efforts, work } = await this.fit(run);
       const applied = applyDepth(depth, efforts);
       const why = explainDepth(depth, efforts, name);
       const last = stored.at(-1)?.entry;
       // Says only what is really going on: what the model is being asked to do in this round.
-      const title = draft !== undefined ? 'Checking the answer' : last?.role === 'tool' ? 'Going through the results' : applied.effort === 'none' ? 'Answering' : 'Thinking';
+      const title = draft !== undefined ? 'Checking the answer' : last?.role === 'tool' ? 'Going through the results' : applied.effort === 'none' || !(applied.effort || caps.thinking) ? 'Answering' : 'Thinking';
+      const reasoning = !!this.deps.reasoning?.() && !!await provider.showsReasoning?.(task.model) && applied.effort !== 'none';
       if (provider.kind !== 'relay') step = this.step(run, 'thinking', title, 'running', { note: [`Mode: ${DEPTH[depth].label}.`, applied.effort && `Sent to the model: thinking ${EFFORT_LABEL[applied.effort]}.`, why].filter(Boolean).join(' ') });
       if (applied.how === 'nearest' || applied.how === 'always') this.tell(run, `depth:${depth}`, `${name} has no level for ${DEPTH[depth].label}`, why);
-      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), depth, !caps.vision ? 'text' : provider.kind === 'cloud' ? 'cloud' : 'here');
+      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), work, !caps.vision ? 'text' : provider.kind === 'cloud' ? 'cloud' : 'here', task.id);
       signal.throwIfAborted();
-      // Small models choose worse from longer lists, so these come only where they help.
-      run.tools = atLeast(depth, 'high') || (depth === 'medium' && provider.kind === 'cloud') ? [...set.tools, planTool((items) => { task.plan = items; this.emitTask(run); })] : [...set.tools];
+      // Small models choose worse from longer lists, so this comes only where it helps.
+      run.tools = atLeast(work, 'medium') || run.used >= 3 ? [...set.tools, planTool((items, found, failed) => { task.plan = items; noteFound(task.notes!, found, failed); this.deps.store.saveTask(task); this.emitTask(run); })] : [...set.tools];
       if (!caps.tools && run.tools.length) {
         run.tools = [];
         entries = withoutTools(entries);
         set.notes.push('You have no tools with the current model. If the request needs the PC, files, programs or Roblox Studio, say so and tell the user to switch to a model that can use tools.');
         this.tell(run, 'no-tools', `${name} can't use tools`, 'It can answer from the conversation, but it can\'t look at this PC, change files or use Roblox Studio. Switch this task to another model for that.');
       }
-      const system = this.deps.systemPrompt(provider, task, set.notes);
+      const system = this.deps.systemPrompt(provider, { ...task, depth: work }, set.notes);
       const skills = set.skills.map(({ name, text }) => ({ name, text }));
       const overhead = () => system.length + JSON.stringify(skills).length + JSON.stringify(run.tools).length;
       if (draft !== undefined) entries = [...entries, { seq: 1e9, entry: { role: 'assistant', content: draft } }, { seq: 1e9 + 1, entry: { role: 'user', content: `[Automatic note from Ember, not the user] ${CHECK}` } }];
-      let messages = fitContext(entries, provider.contextChars(overhead(), task.model));
+      const fitted = () => fitContext(entries, provider.contextChars(overhead(), task.model), run.cut, () => stateText({ ...task, notes: { ...task.notes!, of: 0 } }));
+      let messages = fitted();
       if (messages !== entries && run.tools.length) {
         run.tools.push(recallTool(stored.slice(0, -1))); // what was cut can still be looked up
-        messages = fitContext(entries, provider.contextChars(overhead(), task.model));
+        messages = fitted();
       }
       if (messages !== entries) this.tell(run, 'trimmed', `Shortened older parts to fit ${name}`, 'This chat is longer than the model can take in at once. Older tool results or messages were shortened in the copy it gets. Nothing was deleted from the chat, and the model can search all of it.');
+      if (provider.kind === 'local') meter = this.deps.meter?.start(task, (await provider.status()).label);
       const turn = await provider.turn({
         taskId: task.id, conversationId: task.conversationId, model: task.model, round, system, skills, messages,
-        tools: run.tools, effort: applied.effort,
+        tools: run.tools, effort: applied.effort, reasoning,
       }, {
         signal,
         onText: (text) => { if (signal.aborted) return; clearTimeout(loading); onText.call(text); },
         onThinking: () => { clearTimeout(loading); },
+        onTokens: (n) => { clearTimeout(loading); meter?.tokens(n); },
+        onReasoning: (text) => { if (step && reasoning) { step.reasoning = clip(redact(text), LIMITS.storedChars); this.emitTask(run); } },
         onProgress: (text) => this.progress(run, text),
         onNotice: (key, title, detail) => this.tell(run, key, title, detail),
         onRelay: (relay) => {
@@ -398,6 +473,7 @@ export class Gloss {
       if (turn.usage) {
         const { input, output } = turn.usage;
         task.usage = { input: (task.usage?.input ?? 0) + input, output: (task.usage?.output ?? 0) + output };
+        meter?.stop(turn.usage);
         if (provider.kind === 'cloud') run.tokens += input + output;
       }
       if (step) this.endStep(run, step, 'ok', step.kind === 'relay' ? { title: 'Got a reply through relay' } : {});
@@ -409,6 +485,7 @@ export class Gloss {
     } finally {
       run.turn = undefined;
       clearTimeout(loading);
+      meter?.stop();
       onText.cancel();
       emit({ type: 'draft', taskId: task.id, text: draft ?? partial });
       if (step?.kind === 'relay') task.waited = (task.waited ?? 0) + Date.now() - step.startedAt;
@@ -430,12 +507,15 @@ export class Gloss {
       if (!tool) throw new ToolError(`There is no tool called "${call.name}". Available: ${run.tools.map((t) => t.name).join(', ')}.`);
       args = validateArgs(tool, call.args);
       if (repeated) throw new ToolError('You already ran this exact request several times. Use the earlier result or try something else.');
+      const before = tool.name === PLAN_TOOL ? undefined : run.seen.get(signature(call));
+      if (before && before.same >= LIMITS.same && before.changes === run.changes) throw new ToolError(`You already did exactly this ${before.same} times in this task, nothing changed in between, and the result stayed the same. Use it, or take a different way. It was:\n${clip(before.result, 1500)}`);
       plan = await tool.plan(args, signal);
       signal.throwIfAborted();
     } catch (err) {
       signal.throwIfAborted();
       const why = errorText(err);
-      this.step(run, tool?.kind ?? 'system', `Rejected a request: ${call.name}`, 'failed', { callId: call.id, input: JSON.stringify(call.args, null, 2), output: why });
+      noteStep(run.task.notes!, this.step(run, tool?.kind ?? 'system', `Rejected a request: ${call.name}`, 'failed', { callId: call.id, input: JSON.stringify(call.args, null, 2), output: why }));
+      this.failed(run, call.name);
       return { text: `Error: ${why}` };
     }
 
@@ -452,13 +532,14 @@ export class Gloss {
     const refuse = (v: Verdict): ToolOutput => {
       record('blocked', 'not-run');
       this.endStep(run, step, 'blocked', { output: ['Ember did not run this.', ...v.reasons, v.eligible ? 'You can allow it in Settings, Permissions.' : 'This can\'t be approved.', v.instead && `Instead: ${v.instead}`].filter(Boolean).join('\n') });
+      noteStep(run.task.notes!, step);
       return { text: refusal(call.id, 'blocked', v) };
     };
     if (verdict?.decision === 'block') return refuse(verdict);
     if (verdict?.decision === 'ask') {
       const choice = await this.askUser(run, step, tool, plan, args, verdict);
       if (choice === 'abort') { record('declined', 'cancelled', 'You stopped the task.'); this.endStep(run, step, 'cancelled'); signal.throwIfAborted(); }
-      if (choice === 'deny') { record('declined', 'not-run'); this.endStep(run, step, 'denied'); return { text: refusal(call.id, 'declined', verdict) }; }
+      if (choice === 'deny') { record('declined', 'not-run'); this.endStep(run, step, 'denied'); noteStep(run.task.notes!, step); return { text: refusal(call.id, 'declined', verdict) }; }
       // Settings may have changed while the card was open.
       const now = guard.check(plan.ops, memory);
       if (now.decision === 'block') { verdict = now; return refuse(now); }
@@ -478,18 +559,29 @@ export class Gloss {
       const { text, images, show }: ToolOutput = typeof raw === 'string' ? { text: raw } : raw;
       const result = redact(text);
       if (!tool.internal) run.used++;
+      if (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read'))) run.changes++;
+      run.failing = { tool: '', n: 0 };
       store.endAudit(call.id, 'ok');
       this.endStep(run, step, 'ok', { output: clip(result, LIMITS.storedChars), images: images ?? show });
-      return { text: clip(result, LIMITS.resultChars) || '(finished with no output)', images };
+      noteStep(run.task.notes!, step);
+      const told = clip(result, LIMITS.resultChars) || '(finished with no output)';
+      this.keepResult(run, signature(call), told);
+      return { text: told, images };
     } catch (err) {
       // An output, even an empty one, marks that the action had started.
       if (signal.aborted) { store.endAudit(call.id, 'cancelled'); this.endStep(run, step, 'cancelled', { output: step.output ?? '' }); throw err; }
       const why = redact(errorText(err));
       store.endAudit(call.id, 'failed');
       this.endStep(run, step, 'failed', { output: clip(why, LIMITS.storedChars) });
-      return { text: clip(`Error: ${why}`, LIMITS.resultChars) };
+      noteStep(run.task.notes!, step);
+      this.failed(run, tool.name);
+      const told = clip(`Error: ${why}`, LIMITS.resultChars);
+      this.keepResult(run, signature(call), told);
+      return { text: told };
     }
   }
+
+  private failed(run: Run, tool: string) { run.failing = { tool, n: run.failing.tool === tool ? run.failing.n + 1 : 1 }; }
 
   private async askUser(run: Run, step: Step, tool: Tool, plan: Plan, args: Args, v: Verdict): Promise<Decision['choice'] | 'abort'> {
     const { conversationId, id: taskId } = run.task;
@@ -561,7 +653,7 @@ export class Gloss {
   }
 
   private systemNote(run: Run, text: string) {
-    this.deps.store.addTranscript(run.task.conversationId, run.task.id, { role: 'user', content: `[Automatic note from Ember, not the user] ${text}` });
+    this.deps.store.addTranscript(run.task.conversationId, run.task.id, { role: 'user', content: note(text) });
   }
 
   private step(run: Run, kind: StepKind, title: string, status: StepStatus, extra: Partial<Step> = {}): Step {
@@ -603,6 +695,8 @@ export class Gloss {
   }
 }
 
+const note = (text: string) => `[Automatic note from Ember, not the user] ${text}`;
+const signature = (c: Pick<ToolCall, 'name' | 'args'>) => c.name + JSON.stringify(Object.entries(c.args).sort(([a], [b]) => (a < b ? -1 : 1)));
 const firstLine = (t: string) => { const l = t.split('\n')[0]; return l.length > 140 ? l.slice(0, 139) + '…' : l; };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

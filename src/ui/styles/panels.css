@@ -167,3 +167,31 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
   .audit summary { grid-template-columns: minmax(0, 1fr) auto; } .audit time { grid-column: 1 / 3; }
   .facts { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .facts dd { margin-bottom: .5rem; }
 }
+
+/* ---- locked models, plans, memory, use of this PC ---- */
+.is-locked > .logo, .is-locked > span, .is-locked > label { opacity: .62; }
+.locked { display: grid; gap: .5rem; margin: .1rem .4rem .5rem; padding: .7rem .8rem; background: var(--sunken); border-radius: var(--r); font-size: .92rem; white-space: normal; }
+.menu-group .locked button { width: auto; padding: 0 .7rem; border: 1px solid var(--line); background: var(--raised); } .menu-group .locked button.quiet { border-color: transparent; background: none; }
+.model-details .locked { margin: .5rem 0; }
+.cloud-models li.is-locked { flex-wrap: wrap; } .cloud-models li .locked { flex: 1 1 100%; margin: 0 0 .6rem; }
+.site-note { padding: 1rem 1.1rem; } .site-note > p:not(.with-logo) { color: var(--soft); }
+.tier { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; color: var(--soft); font-size: .92rem; }
+.tier em { font-style: normal; font-weight: 600; color: var(--text); } .tier em.empty { color: var(--bad); } .tier em.paid, .tier em.pro { color: var(--good); }
+.memories { display: grid; gap: .35rem; } .memories h4 { margin-top: .5rem; }
+.memories li { display: flex; align-items: center; gap: .3rem; min-height: 2.7rem; padding: .35rem 0; border-top: 1px solid var(--line); } .memories li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .memories small { display: block; color: var(--faint); }
+.memory-edit { flex: 1; } .memory-edit input { flex: 1 1 16rem; min-width: 0; }
+.reasoning-models { display: grid; gap: .4rem; }
+.reasoning-text { display: grid; gap: .7rem; margin: .3rem 0 .2rem .2rem; padding-left: 1rem; border-left: 2px solid var(--line); color: var(--soft); max-height: 24rem; overflow-y: auto; } .reasoning-text p { white-space: pre-wrap; overflow-wrap: anywhere; } .reasoning-text small { color: var(--faint); }
+.meter { flex: none; }
+.meter-button { anchor-name: --meter-button; } .meter-button.live { gap: .85rem; min-height: 1.9rem; padding: 0 .75rem; background: none; color: var(--text); font-size: .88rem; font-weight: var(--w); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter-button small { margin-right: .3rem; color: var(--faint); font-size: .95em; } .meter-button i { font-style: normal; color: var(--faint); }
+.menu.meter-menu { position-anchor: --meter-button; position-area: bottom span-left; width: min(25rem, calc(100vw - 2rem)); max-height: min(38rem, calc(100vh - 5rem)); overflow-y: auto; }
+.meter-menu section { display: grid; gap: .5rem; padding: .9rem 1rem; } .meter-menu section + section { border-top: 1px solid var(--line); }
+.meter-menu h4 { display: flex; justify-content: space-between; color: var(--text); font-weight: 600; } .meter-menu h4 small { color: var(--faint); font-weight: var(--w); } .meter-menu p { color: var(--faint); font-size: .88rem; }
+.meter-menu dl { display: grid; gap: .3rem; } .meter-menu dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .8rem; } .meter-menu dt { color: var(--soft); } .meter-menu dd { font-variant-numeric: tabular-nums; } .meter-menu dd small { display: block; color: var(--faint); } .meter-menu dd.missing { color: var(--faint); }
+.think-limits p { margin: .1rem 0 .5rem; color: var(--faint); font-size: .84rem; }
+@container main (max-width: 46rem) { .meter-button .late { display: none; } }
+@container main (max-width: 30rem) { .meter-button.live span:not(:last-child) { display: none; } }
+/* The panda hangs behind the buttons of the header. They stay readable in front of it. */
+.has-perch .top .icon, .has-perch .meter-button.live { background: var(--chat); } .has-perch .top button:hover { background: var(--hover); }
+.menu-group [role=menuitemradio] > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .45rem; } .menu-group [role=menuitemradio] > span small { margin: 0; white-space: nowrap; }

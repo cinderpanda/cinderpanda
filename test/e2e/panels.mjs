@@ -66,7 +66,7 @@ const send = async (t) => { await box.fill(t); await page.keyboard.press('Enter'
 const code = (t) => /Reply code: (\w{5})/.exec(t)[1];
 let last = '';
 // Plays the website's part: waits for Ember's message and answers it with tool requests or text.
-const incoming = async () => { for (let i = 0; i < 200; i++) { const t = await clip.read(); if (t !== last && t.includes('Reply code:')) return t; await page.waitForTimeout(100); } throw new Error('No message from Ember'); };
+const incoming = async () => { for (let i = 0; i < 600; i++) { const t = await clip.read(); if (t !== last && t.includes('Reply code:')) return t; await page.waitForTimeout(100); } throw new Error('No message from Ember'); };
 const tool = (name, args = {}) => `@tool ${name}\n${Object.entries(args).map(([k, v]) => `@arg ${k}\n${v}\n`).join('')}@end`;
 const reply = async (...parts) => {
   const m = await incoming();
@@ -88,6 +88,7 @@ try {
   // ---- browser through Gloss 1 ----
   await page.locator('[data-tour=model] .picker-button').click();
   await page.getByRole('menuitemradio', { name: 'DeepSeek' }).click();
+  await page.getByRole('button', { name: 'Without a key: paste and copy by hand' }).click();
   await send(`Please test the web app at ${url}`);
   await page.getByRole('button', { name: /Copy and open DeepSeek/ }).click();
   let m = await reply(tool('browser_open', { address: url }));

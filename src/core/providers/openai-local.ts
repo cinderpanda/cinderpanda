@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import { toFunction } from './ollama.ts';
 import { readChat, toChat } from './chat-format.ts';
@@ -34,6 +35,7 @@ export class OpenAiLocalProvider implements Provider {
   private rt: Runtime;
   private caps = new Map<string, Caps>();
   private windows = new Map<string, number>();
+  private efforts = new Map<string, Effort[]>();
 
   constructor(rt: Runtime, base = rt.base) { this.rt = { ...rt, base }; this.id = rt.id; }
 
@@ -42,6 +44,9 @@ export class OpenAiLocalProvider implements Provider {
     if (!this.caps.has(model)) await this.status();
     return this.caps.get(model) ?? UNKNOWN;
   }
+
+  async effortsOf(model: string): Promise<Effort[]> { if (!this.caps.has(model)) await this.status(); return this.efforts.get(model) ?? []; }
+  async showsReasoning(model: string) { return (await this.capsOf(model)).thinking ? 'notes' as const : undefined; }
 
   async status(): Promise<ProviderStatus> {
     const { id, label, help, off } = this.rt;
@@ -57,23 +62,31 @@ export class OpenAiLocalProvider implements Provider {
   // LM Studio's own list knows what each model can do.
   private async lmStudioModels(): Promise<ModelInfo[]> {
     const { data } = await this.get('/api/v0/models') as { data: any[] };
+    // Its newer list also says which models think. The chat format Ember uses with LM Studio has no
+    // documented way to set it, so such a model thinks the way it was set up there.
+    const more = await this.get('/api/v1/models').catch(() => undefined) as { models?: any[]; data?: any[] } | undefined;
+    const thinks = new Set((more?.models ?? more?.data ?? []).filter((m) => m.capabilities?.reasoning?.allowed_options?.some((o: string) => o !== 'off')).map((m) => m.key ?? m.id));
     return data.filter((m) => m.type !== 'embeddings').map((m) => {
-      const caps = { tools: (m.capabilities ?? []).includes('tool_use'), thinking: false, vision: m.type === 'vlm' };
+      const caps = { tools: (m.capabilities ?? []).includes('tool_use'), thinking: thinks.has(m.id), vision: m.type === 'vlm' };
       this.caps.set(m.id, caps);
       this.windows.set(m.id, m.loaded_context_length ?? 4096);
-      return { id: m.id, label: m.id.split('/').pop(), caps, quant: m.quantization, context: m.max_context_length };
+      const efforts: Effort[] = caps.thinking ? ['on'] : [];
+      this.efforts.set(m.id, efforts);
+      return { id: m.id, label: m.id.split('/').pop(), caps, efforts, reasoning: caps.thinking ? 'notes' as const : undefined, quant: m.quantization, context: m.max_context_length };
     });
   }
   private async plainModels(): Promise<ModelInfo[]> {
     const { data } = await this.get('/v1/models') as { data: any[] };
     // llama.cpp says here whether its model can take pictures.
-    const props = await this.get('/props').catch(() => undefined) as { modalities?: { vision?: boolean } } | undefined;
+    const props = await this.get('/props').catch(() => undefined) as { modalities?: { vision?: boolean }; chat_template?: string; chat_template_caps?: { reasoning_effort_levels?: string[]; reasoning_effort_rejected?: string[] } } | undefined;
+    const efforts = templateEfforts(props);
     return data.map((m) => {
-      const caps = { ...UNKNOWN, vision: !!props?.modalities?.vision };
+      const caps = { ...UNKNOWN, thinking: efforts.length > 0, vision: !!props?.modalities?.vision };
       this.caps.set(m.id, caps);
+      this.efforts.set(m.id, efforts);
       const context = m.meta?.n_ctx ?? m.meta?.n_ctx_train;
       if (context) this.windows.set(m.id, context);
-      return { id: m.id, label: String(m.id).split(/[\\/]/).pop()!.replace(/\.gguf$/i, ''), caps, context };
+      return { id: m.id, label: String(m.id).split(/[\\/]/).pop()!.replace(/\.gguf$/i, ''), caps, efforts, reasoning: efforts.length ? 'notes' as const : undefined, context };
     });
   }
   private async get(path: string) {
@@ -91,11 +104,11 @@ export class OpenAiLocalProvider implements Provider {
         method: 'POST', signal: AbortSignal.any([hooks.signal, idle.signal]), headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model: req.model, stream: true, messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toChat(m.entry))],
-          ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}),
+          ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...(this.id === 'llamacpp' ? templateSetting(req.effort) : {}),
         }),
       });
       if (!res.ok || !res.body) throw new Error(`${label} said: ${(await res.text().catch(() => '')).slice(0, 300) || res.statusText}`);
-      return await readChat(res.body, label, hooks, () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS); });
+      return await readChat(res.body, label, hooks, () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS); }, req.reasoning ? 'all' : undefined);
     } catch (err) {
       if (idle.signal.aborted) throw new Error(`${label} stopped responding.`);
       if (!hooks.signal.aborted && err instanceof TypeError) throw new Error(`Ember could not reach ${label}. Start its server, then choose Continue.`);
@@ -103,3 +116,13 @@ export class OpenAiLocalProvider implements Provider {
     } finally { clearTimeout(timer); }
   }
 }
+
+// llama.cpp hands the setting to the model's own chat template, and says which levels that knows.
+export function templateEfforts(props?: { chat_template?: string; chat_template_caps?: { reasoning_effort_levels?: string[]; reasoning_effort_rejected?: string[] } }): Effort[] {
+  const { reasoning_effort_levels: known = [], reasoning_effort_rejected: no = [] } = props?.chat_template_caps ?? {};
+  const levels = LEVELS.filter((l) => l !== 'none' && known.includes(l) && !no.includes(l));
+  const t = props?.chat_template ?? '';
+  if (levels.length) return [...(no.includes('none') ? [] : ['none' as const]), ...levels];
+  return /enable_thinking/.test(t) ? ['none', 'on'] : /<think>/.test(t) ? ['on'] : [];
+}
+const templateSetting = (e?: Effort) => (!e ? {} : e === 'none' ? { reasoning_effort: 'none', chat_template_kwargs: { enable_thinking: false } } : e === 'on' ? { chat_template_kwargs: { enable_thinking: true } } : { reasoning_effort: e });

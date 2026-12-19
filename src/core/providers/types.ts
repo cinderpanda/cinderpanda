@@ -1,5 +1,5 @@
 import type { Effort } from '../../shared/thinking.ts';
-import type { Caps, ImageRef, ProviderStatus, RelayRequest } from '../../shared/types.ts';
+import type { Caps, ImageRef, ProviderStatus, ReasoningKind, RelayRequest } from '../../shared/types.ts';
 import type { ToolSpec } from '../tools/types.ts';
 
 export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
@@ -23,6 +23,7 @@ export interface TurnRequest {
   messages: { seq: number; entry: ModelMessage }[];
   tools: ToolSpec[];
   effort?: Effort; // how much to think, already fitted to this model. Missing: it has no such setting
+  reasoning?: boolean; // the user wants to see what the provider offers about the model's reasoning
 }
 
 export const skillText = (s: { name: string; text: string }) => `# Skill: ${s.name}\n\n${s.text}`;
@@ -38,12 +39,16 @@ export interface TurnResult {
   usage?: Usage;
   native?: unknown; // see ModelMessage
 }
-export interface Usage { input: number; output: number; thinking?: number } // in tokens
+export interface Usage { input: number; output: number; thinking?: number; readMs?: number; writeMs?: number } // in tokens, and the program's own times
 
 export interface TurnHooks {
   signal: AbortSignal;
   onText(full: string): void;
   onThinking(chars: number): void; // how much it thought so far. What it thought stays private
+  // Only what the provider makes for people to read, such as its own summary, or what a model on this
+  // PC wrote down. Full text each time, and only when the request asked for it.
+  onReasoning?(full: string): void;
+  onTokens?(pieces: number): void; // pieces of text so far. Local programs send about one token in each
   onProgress?(note: string): void; // a short update the model wrote for the user
   onNotice?(key: string, title: string, detail: string): void; // something the user should know
   onRelay(r: Omit<RelayRequest, 'stepId'>): void;
@@ -57,6 +62,8 @@ export interface Provider {
   status(): Promise<ProviderStatus>;
   capsOf(model: string): Caps | Promise<Caps>;
   effortsOf?(model: string): Effort[] | Promise<Effort[]>; // which thinking levels the model accepts
+  showsReasoning?(model: string): ReasoningKind | undefined | Promise<ReasoningKind | undefined>;
+  lockOf?(model: string): string | undefined; // why the user's key can't use this model
   // How much conversation fits, in characters, next to `overhead` characters of instructions and tools.
   contextChars(overhead: number, model: string): number;
   turn(req: TurnRequest, hooks: TurnHooks): Promise<TurnResult>;

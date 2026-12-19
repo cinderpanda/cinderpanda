@@ -35,7 +35,7 @@ const BUDGET: Partial<Record<Effort, number>> = { low: 2048, medium: 8192, high:
 // The thinking settings for one request. `less` leaves settings out that a model refused:
 // 1 the ones still in testing at Anthropic, 2 all of them.
 export type Less = 0 | 1 | 2;
-export function claudeThinking(model: string, effort: Effort | undefined, less: Less = 0) {
+export function claudeThinking(model: string, effort: Effort | undefined, less: Less = 0, readable = false) {
   if (!effort || less === 2) return { betas: [] as string[] };
   const old = /haiku-4|sonnet-4-5|opus-4-[015]/.test(model); // fixed budgets, before adaptive thinking
   if (old) return { betas: [], ...(effort === 'none' ? {} : { thinking: { type: 'enabled' as const, budget_tokens: BUDGET[effort] ?? 8192 } }) };
@@ -43,16 +43,16 @@ export function claudeThinking(model: string, effort: Effort | undefined, less: 
   if (less) return { betas: [], thinking: { type: 'adaptive' as const }, output_config: { effort: effort as 'high' } };
   const updates = UPDATES.test(model);
   return {
-    betas: ['thinking-binding-controls-2026-08-01', ...(updates ? ['thinking-display-updates-2026-08-18'] : [])],
+    betas: ['thinking-binding-controls-2026-08-01', ...(updates && !readable ? ['thinking-display-updates-2026-08-18'] : [])],
     // Ember shortens long chats, so reasoning that no longer fits its place is left out instead of failing the request.
-    thinking: { type: 'adaptive' as const, display: updates ? 'updates' as const : 'omitted' as const, block_binding: { prefix_mismatch_behavior: 'drop_block' as const } },
+    thinking: { type: 'adaptive' as const, display: readable ? 'summarized' as const : updates ? 'updates' as const : 'omitted' as const, block_binding: { prefix_mismatch_behavior: 'drop_block' as const } },
     output_config: { effort: effort as 'low' | 'medium' | 'high' | 'xhigh' | 'max' },
   };
 }
 
 export async function claudeTurn(c: CloudConnection, key: string, model: CloudModel | undefined, req: TurnRequest, hooks: TurnHooks, signal: AbortSignal, alive: () => void, less: Less = 0): Promise<TurnResult> {
   const client = new Anthropic({ apiKey: key, authToken: null, baseURL: c.base, fetch: pinnedFetch(c) as never, maxRetries: 0, logLevel: 'off', timeout: 60 * 60_000 });
-  const { betas, ...thinking } = claudeThinking(req.model, req.effort, less);
+  const { betas, ...thinking } = claudeThinking(req.model, req.effort, less, req.reasoning);
   const most = Math.min(model?.out ?? 16_000, 64_000);
   if (thinking.thinking?.type === 'enabled') thinking.thinking.budget_tokens = Math.min(thinking.thinking.budget_tokens, most - 2000);
   try {
@@ -63,12 +63,14 @@ export async function claudeTurn(c: CloudConnection, key: string, model: CloudMo
     let text = '';
     let thought = 0;
     let note = '';
+    let shown = '';
+    const readable = !!req.reasoning && less < 2; // then these blocks are Anthropic's own summary
     for await (const e of stream) {
       alive();
-      if (e.type === 'content_block_start' && e.content_block.type === 'thinking') { note = ''; hooks.onThinking(thought); }
+      if (e.type === 'content_block_start' && e.content_block.type === 'thinking') { note = ''; hooks.onThinking(thought); if (shown) shown += '\n\n'; }
       if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') hooks.onText(text += e.delta.text);
-      if (e.type === 'content_block_delta' && e.delta.type === 'thinking_delta') { note += e.delta.thinking; hooks.onThinking(thought += e.delta.thinking.length); }
-      if (e.type === 'content_block_stop' && note.trim()) { if (UPDATES.test(req.model)) hooks.onProgress?.(note.trim()); note = ''; }
+      if (e.type === 'content_block_delta' && e.delta.type === 'thinking_delta') { note += e.delta.thinking; hooks.onThinking(thought += e.delta.thinking.length); if (readable) hooks.onReasoning?.(shown += e.delta.thinking); }
+      if (e.type === 'content_block_stop' && note.trim()) { if (UPDATES.test(req.model) && !readable) hooks.onProgress?.(note.trim()); note = ''; }
     }
     const m = await stream.finalMessage();
     if (m.stop_reason === 'refusal') throw new Error(`${c.label} declined to answer this${m.stop_details?.explanation ? `: ${m.stop_details.explanation}` : '.'} You can rephrase it or switch to another model.`);

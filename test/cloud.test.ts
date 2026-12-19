@@ -50,7 +50,7 @@ test('a key is matched to its provider by its form, and never guessed', () => {
   assert.equal(detectKey('AIzaSyabcdefghijklmnopqrstuv').provider, 'gemini');
   const unclear = detectKey(`sk-${'0a'.repeat(16)}`);
   assert.equal(unclear.provider, undefined);
-  assert.deepEqual(unclear.candidates, ['openai', 'deepseek']);
+  assert.deepEqual(unclear.candidates, ['openai', 'deepseek', 'qwen']);
   assert.deepEqual(detectKey('something-else-entirely-here'), { candidates: [] });
   assert.match(detectKey('sk-ant-admin01-abcdefghijklmn').problem!, /admin key/);
   assert.match(detectKey('two words here and more').problem!, /no spaces/);
@@ -264,12 +264,12 @@ test('the modes reach the model, and the highest ones check their answer once', 
 
 test('limits end a task with an answer instead of going on forever', async () => {
   const store = new Store(':memory:');
-  store.saveSettings({ limits: { maxRounds: 5, maxMinutes: 45, cloudTokens: 50 } });
+  store.saveSettings({ limits: { maxRounds: 5, maxMinutes: 45, cloudTokens: 50, rounds: {} } });
   const t = setup([...Array.from({ length: 5 }, (_, n) => ({ toolCalls: [{ id: '', name: 'look', args: { n } }] })), { text: 'This far I got.' }], [tool('look', () => 'x')], undefined, store);
   await t.ask('q', 'max');
   assert.equal(t.last().content, 'This far I got.');
   assert.ok(t.last().task!.steps.some((s) => s.title.startsWith('Reached the limit')));
-  store.saveSettings({ limits: { maxRounds: 100, maxMinutes: 45, cloudTokens: 50 } });
+  store.saveSettings({ limits: { maxRounds: 100, maxMinutes: 45, cloudTokens: 50, rounds: {} } });
   const spend = setup([{ toolCalls: [{ id: '', name: 'look', args: { n: 1 } }], usage: { input: 60_000, output: 10 } }, { text: 'Enough.' }], [tool('look', () => 'x')], undefined, store, [], {}, { kind: 'cloud' });
   await spend.ask('q', 'medium');
   assert.equal(spend.last().content, 'Enough.');

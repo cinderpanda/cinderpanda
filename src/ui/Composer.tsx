@@ -2,7 +2,7 @@ import { ArrowUp, FileText, Paperclip, Square, X } from 'lucide-react';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { KEY_IN_TEXT } from '../shared/cloud.ts';
 import type { ImageRef, ProviderStatus, Target, Task, TextPart } from '../shared/types.ts';
-import { t, tc } from './i18n/index.ts';
+import { language, t, tc } from './i18n/index.ts';
 import { labelOf } from './ModelMenu.tsx';
 import { attach, LONG_PASTE, Picture, type Attachment } from './pictures.tsx';
 
@@ -58,7 +58,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
   const pictures = items.some((i) => 'image' in i);
   const provider = providers.find((p) => p.id === target.provider);
   const model = provider?.models.find((m) => m.id === target.model);
-  const seer = [...providers].sort((a, b) => Number(b.kind === 'local') - Number(a.kind === 'local')).flatMap((p) => (p.ready && p.kind !== 'relay' ? p.models.filter((m) => m.caps.vision).map((m) => ({ provider: p.id, model: m.id })) : []))[0];
+  const seer = [...providers].sort((a, b) => Number(b.kind === 'local') - Number(a.kind === 'local')).flatMap((p) => (p.ready && p.kind !== 'relay' ? p.models.filter((m) => m.caps.vision && !m.lock).map((m) => ({ provider: p.id, model: m.id })) : []))[0];
   const sight = !pictures || !model ? '' : provider?.kind === 'relay' ? t('Ember can\'t hand pictures to {0} for you. The next card lets you copy them over. Their text is included in the message.', model.label)
     : model.caps.vision ? '' : t('{0} can\'t see pictures. It only gets the text in them.', model.label);
 
@@ -68,7 +68,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
         <ul className="attached" aria-label={t('Attached')}>
           {items.map((i) => (
             <li key={i.key}>
-              {'image' in i ? <Picture image={i.image} /> : <span className="file-chip"><FileText size={15} /><span>{tc(i.file.name)}<small>{t('{0} lines', i.file.text.split('\n').length.toLocaleString())}</small></span></span>}
+              {'image' in i ? <Picture image={i.image} /> : <span className="file-chip"><FileText size={15} /><span>{tc(i.file.name)}<small>{t('{0} lines', i.file.text.split('\n').length.toLocaleString(language()))}</small></span></span>}
               {'file' in i && i.file.name === 'Pasted text' && i.file.text.length < 20_000 && <button type="button" className="link" onClick={() => { setText((t) => `${t}${i.file.text}`); setItems((l) => l.filter((x) => x !== i)); }}>{t('Put in message')}</button>}
               <button type="button" className="icon remove" onClick={() => setItems((l) => l.filter((x) => x !== i))} aria-label={t('Remove {0}', 'image' in i ? i.image.name : i.file.name)}><X size={13} /></button>
             </li>

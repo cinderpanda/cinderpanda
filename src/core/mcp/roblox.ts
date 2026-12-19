@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { Op } from '../../shared/permissions.ts';
 import type { ConnectionStatus, Doing, ImageRef } from '../../shared/types.ts';
 import type { Operation } from '../guard/guard.ts';
+import { CMD, TASKLIST } from '../windows.ts';
 import { ToolError, type Args, type Plan, type Tool, type ToolParam } from '../tools/types.ts';
 import { McpConnection, type RemoteTool } from './connection.ts';
 
@@ -46,7 +47,7 @@ const LOCAL = process.env.LOCALAPPDATA ?? '';
 const batch = () => join(LOCAL, 'Roblox', 'mcp.bat');
 
 const studioRunning = () => new Promise<boolean>((resolve) => {
-  execFile('tasklist.exe', ['/FI', 'IMAGENAME eq RobloxStudioBeta.exe', '/NH'], { windowsHide: true, timeout: 5000 }, (_e, out) => resolve(/RobloxStudioBeta/i.test(String(out))));
+  execFile(TASKLIST, ['/FI', 'IMAGENAME eq RobloxStudioBeta.exe', '/NH'], { windowsHide: true, timeout: 5000 }, (_e, out) => resolve(/RobloxStudioBeta/i.test(String(out))));
 });
 
 interface Options { enabled(): boolean; keep?(name: string, data: Uint8Array): Promise<ImageRef>; connection?: McpConnection; installed?(): boolean; running?(): Promise<boolean>; joinMs?: number }
@@ -65,7 +66,7 @@ export class RobloxStudio {
 
   constructor(o: Options) {
     this.enabled = o.enabled;
-    this.link = o.connection ?? new McpConnection('cmd.exe', ['/c', batch()]);
+    this.link = o.connection ?? new McpConnection(CMD, ['/c', batch()]);
     this.installed = o.installed ?? (() => existsSync(batch()));
     this.running = o.running ?? studioRunning;
     this.joinMs = o.joinMs ?? 7000;

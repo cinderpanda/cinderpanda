@@ -185,7 +185,7 @@ main { container: main / inline-size; position: relative; display: flex; flex-di
 .picker > .picker-button { anchor-name: --model-button; } .picker-button > span { overflow: hidden; text-overflow: ellipsis; }
 .think > .picker-button { anchor-name: --think-button; } .think .menu { position-anchor: --think-button; }
 /* Opens to the side of the button with more room, and is never taller than that room. */
-.menu { position: fixed; inset: auto; position-anchor: --model-button; position-area: top span-right; position-try: most-height flip-block; margin: .5rem 0; padding: 0; color: var(--text); width: min(20.5rem, calc(100cqi - 5rem)); max-height: min(30rem, calc(100% - 1rem)); display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line); border-radius: calc(var(--r) * 1.3); box-shadow: var(--shadow); overflow: hidden; }
+.menu { position: fixed; inset: auto; position-anchor: --model-button; position-area: top span-right; position-try: most-height flip-block; margin: .5rem 0; padding: 0; color: var(--text); width: min(22.5rem, calc(100cqi - 5rem)); max-height: min(30rem, calc(100% - 1rem)); display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line); border-radius: calc(var(--r) * 1.3); box-shadow: var(--shadow); overflow: hidden; }
 .menu-scope { padding: .6rem; border-bottom: 1px solid var(--line); } .menu-scope p { margin: .5rem .2rem 0; color: var(--soft); font-size: .88rem; }
 .menu-list { overflow-y: auto; padding: .4rem; }
 .menu-group h4 { display: flex; justify-content: space-between; padding: .5rem .55rem .25rem; } .menu-group h4 small { font-weight: var(--w); color: var(--faint); }
@@ -193,7 +193,7 @@ main { container: main / inline-size; position: relative; display: flex; flex-di
 .menu-group button small { margin-left: .5rem; color: var(--faint); } .menu-group button > span:not(.logo) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .menu-group button > svg:last-child { color: var(--ember-text); }
 .menu-group button[aria-checked=true] { background: var(--ember-wash); color: var(--on-wash); }
 .menu-none { padding: .8rem; color: var(--soft); }
-.menu-foot { display: flex; border-top: 1px solid var(--line); } .menu-foot button { flex: 1; border: 0; border-radius: 0; min-height: 2.6rem; background: none; white-space: nowrap; }
+.menu-foot { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); } .menu-foot button { flex: 1; border: 0; border-radius: 0; min-height: 2.6rem; background: none; white-space: nowrap; }
 .logo { flex: none; object-fit: contain; } .logo.mono { display: inline-block; background: currentColor; mask-size: contain; mask-repeat: no-repeat; mask-position: center; } .logo.generic { color: var(--soft); }
 .with-logo { display: inline-flex; align-items: center; gap: .45rem; }
 /* ---- thinking mode ---- */

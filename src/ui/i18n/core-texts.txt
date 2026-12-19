@@ -314,3 +314,82 @@ You paste and copy each round yourself, and what you paste goes to that website.
 Open websites, search the web, read pages, click and type, take screenshots, and test web apps in Ember's own browser
 Work in Roblox Studio. Inspect a place, read and edit Luau scripts, playtest, read errors and fix connection problems.
 It looks something up that is only decided while it runs.
+# Locks, plans and checks of API keys
+Locked: {0} does not offer this model on the plan of your key.
+It needs a paid plan.
+Locked: your {0} account has no credit for this model.
+It needs credit or a payment method there.
+Locked: your {0} key or account is not allowed to use this model.
+Locked: {0} does not offer this model in your country or region.
+Locked: your free allowance for this model at {0} is used up.
+Locked: {0} does not give your key this model.
+It may need a higher plan, or it is no longer offered.
+Choose another model, or check it again in Settings, API keys.
+Asked again just now.
+The answer is still the same.
+{0} reports this about your key.
+{0} refused a model and named the free plan as the reason.
+{0} answered, which {1} only offers on a paid plan.
+{0} refused every model Ember tried, because the account has no credit.
+{0} does not tell apps which plan a key has.
+Ember checks each model in the menu instead.
+Credit left: {0} {1}.
+Left on this key: {0}.
+Free models today: {0} of {1} requests left.
+# Long tasks
+Looked at the progress: {0} of {1} replies used
+Almost at the limit: {0} of {1} replies used
+What was done is saved, so Continue goes on from here.
+What was done so far is saved.
+# Memory
+Remembered: {0}
+Updated a memory: {0}
+Before: {0}
+There is nothing to remember.
+That is too long to remember.
+Keep it under {0} characters.
+Keys and passwords are never remembered.
+This memory no longer exists.
+The memory is full.
+Delete something you no longer need first.
+# Whether a model is safe to pick
+How long {0} keeps it, and whether it trains on it, is written in its privacy terms.
+Only Ember and that provider are involved.
+Nothing goes to anyone else.
+What you paste goes to that website, under your account there.
+Some websites train on chats unless you switch that off in their settings.
+Ember itself sends nothing.
+Only what you paste gets there.
+It is a data file, not a program.
+It can't go online or send anything by itself.
+Tools such as the browser do go online.
+Your permissions decide about those.
+Safe with your chats does not mean always right.
+Check important answers yourself.
+It runs on this PC, in {0}.
+Ember sends your chats to no other address.
+LM Studio says that chats stay on your PC.
+Ember has not measured that itself.
+You chose this model file yourself, so Ember has not checked it.
+Ollama itself goes online for downloads and updates.
+It says it never sees what you write to a local model.
+It runs on this PC.
+What you write is not sent to {0} or anyone else.
+Checked on {0}: it comes from Ollama's own library and is not a cloud model.
+Measured on {0}: while it answered, Ollama made no connection out of this PC.
+Not measured with this model itself.
+Ollama runs all local models the same way.
+It was uploaded by {0}, not by Ollama.
+Anyone can upload there, and Ember has not checked it.
+It can't send your chats anywhere, but a stranger's model can be made to give bad answers on purpose.
+It is in Ollama's own library, but Ember has not checked it.
+It runs on this PC, and Ember sends your chats to no other address.
+Your Ollama is version {0}, which has known security holes.
+Get the newest one from ollama.com.
+Your Ollama also answers other devices in your network.
+Switch that off in Ollama's settings.
+That is not a model name.
+It should look like qwen3.5:9b.
+Ember downloads models only from Ollama's library and from Hugging Face.
+{0} gave no summary of the reasoning
+The answer itself is not affected.

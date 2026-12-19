@@ -117,7 +117,8 @@ test('after a crash, an action that had started is never run again by itself', a
   assert.equal(t.last().task!.steps.find((s) => s.callId)!.status, 'unknown');
   await t.gloss.resume(t.last().task!.id);
   assert.equal(runs, 0);
-  assert.match(t.requests[0].messages.at(-1)!.entry.content, /may have partly or fully finished/);
+  assert.match(t.requests[0].messages.at(-2)!.entry.content, /may have partly or fully finished/);
+  assert.match(t.requests[0].messages.at(-1)!.entry.content, /Don't start over[^]*was interrupted and may have partly finished/);
   assert.equal(t.last().task!.state, 'COMPLETED');
   store.close();
 });
@@ -132,7 +133,7 @@ test('a model stuck in a loop is stopped', async () => {
   await u.ask();
   assert.equal(u.requests.length, DEPTH.medium.rounds + LIMITS.ending); // it may still write an answer
   assert.equal(u.last().task!.state, 'FAILED');
-  assert.match(u.last().task!.error!, /all 30 rounds/);
+  assert.match(u.last().task!.error!, /all 24 rounds/);
 });
 
 test('empty, cut-off and unreadable replies do not count as finished', async () => {
@@ -167,6 +168,6 @@ test('closing Ember stops a task cleanly and it can be continued later', async (
   await t.gloss.shutdown();
   assert.equal(t.last().task!.state, 'INTERRUPTED');
   await t.gloss.resume(t.last().task!.id);
-  assert.match(t.requests[1].messages.at(-1)!.entry.content, /Interrupted while running/);
+  assert.ok(t.requests[1].messages.some((m) => /Interrupted while running/.test(m.entry.content)));
   assert.equal(t.last().content, 'Back again.');
 });

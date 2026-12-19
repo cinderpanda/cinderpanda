@@ -11,7 +11,8 @@ export function poseFor(task: Task | undefined, draft = ''): Pose {
     case 'EXECUTING_TOOL': return task.steps.findLast((s: Step) => s.status === 'running')?.doing ?? 'executing';
     case 'FINALIZING': return 'writing';
     default:
-      if (!draft.trim()) return 'thinking';
+      // With thinking switched off, the model is only getting ready to write.
+      if (!draft.trim()) return task.depth === 'none' ? 'reading' : 'thinking';
       return (draft.match(/^\s*```/gm)?.length ?? 0) % 2 ? 'coding' : 'writing'; // inside an unfinished code block
   }
 }

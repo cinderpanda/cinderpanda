@@ -37,7 +37,10 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | First start and tour | `src/ui/Welcome.tsx`, `src/ui/Tour.tsx` |
 | Languages | `src/ui/i18n/<language>.json` |
 | Covering private details in screenshots | `src/main/survey.ts`; who may see pictures in `src/core/sight.ts` |
-| Model list, hardware check, downloads | `src/core/models/` (`catalog.ts` is the list) |
+| Model list, hardware check, downloads | `src/core/models/` (`catalog.ts` is the list, `safety.ts` the safety facts, `monitor.ts` the live measurements) |
+| What a key may use | `src/core/cloud/access.ts`, `src/ui/Locked.tsx` |
+| Task notes and progress checks | `src/core/progress.ts`, `src/core/context.ts` |
+| Memory across chats | `src/core/memory.ts`, `src/ui/settings/Memory.tsx` |
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
@@ -59,24 +62,40 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 
 | | |
 |---|---|
-| Built in | OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, Mistral, Groq, Together AI, xAI, NVIDIA, Hugging Face |
+| Built in | OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, Mistral, Groq, Together AI, xAI, NVIDIA, Hugging Face, Kimi, Qwen |
 | Anything else | "Another service", with its address. It has to speak the format of OpenAI or Anthropic |
 | Where keys are | Encrypted with Windows (DPAPI) in `%APPDATA%\Ember\keys.json`. The window only ever gets the last characters. Known keys are cut out of logs, errors, tool results and chats |
 | What that can't do | A program running under your Windows account could ask Windows to decrypt them too |
 | Costs | Are between you and the provider. OpenRouter's free models are marked. One task stops at 500,000 tokens unless you change it |
 
-**Thinking modes.** The bars next to the model. Each mode sets the model's own thinking level where it has one, how Ember tells it to work, and how many rounds a task may take.
+**Locked models.** Being on a provider's list does not mean that a key may use the model. So Ember checks. OpenRouter, DeepSeek, Kimi and Hugging Face have a page about the account, which costs nothing to read. For the others, Ember sends one tiny message to each model in the menu when a key is added or tested, at most 12, which costs a few tokens. The add-key page says so. A refusal locks the model, with the reason the provider gave: plan, credit, permission, region, used-up allowance, or not offered. A locked model can't be chosen, and the core stops a message to it before anything is sent. *Check it again* asks once more.
 
-| Mode | Asks the model for | Rounds at most |
+The plan (free, paid, Pro, no credit) is shown when the provider reports it or a refusal names it. Google, OpenAI, Anthropic and others don't tell apps which plan a key has. Then it says "Plan not reported" and the locks for each model are what counts.
+
+**Websites and keys.** The websites stay in the model menu. A click uses your key for that company if you have one, and otherwise opens the key page with an explanation. *Without a key: paste and copy by hand* is there too.
+
+**Is a model safe to pick?** Every model shows what Ember knows: whether chats stay on this PC, who made it, and what was checked and when. All 25 models in the list were looked up in Ollama's library (18 December 2026): real model files, no hidden cloud model. For Qwen 3.5 4B and 9B every connection of Ollama was watched while they answered, and none left this PC. The other 23 were not measured one by one. Ember also warns about an Ollama version with known security holes, and when Ollama answers other devices in your network.
+
+**Thinking modes.** The bars next to the model. Each mode sets the model's own thinking level, how Ember tells it to work, and how many steps a task may take. Only modes the model really has are shown, with the name its provider uses.
+
+| Mode | Asks the model for | Steps at most |
 |---|---|---|
-| No Think | thinking off, or its lowest level | 15 |
-| Simple | low | 20 |
-| Medium | medium | 30 |
-| High | high | 45 |
-| Ultra | extra high, then checks the finished answer once if tools were used at least twice | 70 |
-| Max | the highest, with the same check | 120, and 45 minutes. Both can be changed in the menu |
+| No Think | thinking off | 8 |
+| Simple | low | 14 |
+| Medium | medium | 24 |
+| High | high | 36 |
+| Ultra | extra high, then checks the finished answer once if tools were used at least twice | 60 |
+| Max | the highest, with the same check | 120, and 45 minutes |
 
-A model without that level gets the nearest one, and the menu says so. Qwen 3.5 in Ollama only knows on and off, so there the modes from Simple up differ in Ember's instructions and limits. Websites in relay mode decide for themselves. What a model thinks is never shown or saved, only how long it took and what it did.
+A step is one answer of the model, often with a tool. The number for each mode can be changed in its menu. Qwen 3.5 in Ollama only knows on and off, so it offers No Think and Medium. Websites and models without a setting decide for themselves, and the menu says that. With No Think, and with models that don't think, the status never says "Thinking".
+
+**Long tasks.** Ember keeps notes about the task itself: the request, the plan, facts found, and ways that failed. They are not lost when older parts are shortened to fit the model. Every few steps, and after three failures in a row, the model has to look at them and take the simplest way that is left. The same request with the same result is refused after two times. At the limit, the model gives the best answer it has and says what is missing, and *Continue* goes on from there.
+
+**Reasoning.** Off at first, in Settings, General. When it is on, a closed section shows what a model offers about its reasoning: the notes of models on this PC, or the summary made by OpenAI, Anthropic, Google or OpenRouter. It never makes an extra request. Passwords and keys are cut out. While it is off, nothing of it is shown or saved.
+
+**What this PC is doing.** While a model on this PC answers, the top of the chat shows processor, graphics card, memory, graphics memory and tokens per second. A click shows more, and the sums for the chat. NVIDIA cards are read through NVIDIA's own tool, others through Windows. What can't be measured says "Not available". The graphics card is measured as a whole, so other programs count too. The measuring stops 15 seconds after the last answer.
+
+**Memory.** Short facts that last from one chat to the next, in Settings, Memory. They are stored on this PC, apart from the chats. A model can suggest one, but the rules are in the core: the words must come from what you typed in that chat, never from a page or a file. Keys and passwords are refused, and so is everything on your "never" list. The chat shows each new memory. Only memories that fit your message are used, and only with models on this PC, unless you allow cloud models too. You can read, change and delete them, or switch it off.
 
 **Languages.** English, Polish, German, French, Spanish, Portuguese, Italian, Dutch, Japanese, Chinese (Simplified), Korean. Ember starts in the language of Windows. The English text is the key, so a missing translation shows in English. `node scripts/texts.mjs` lists what is missing or no longer used. The translations were made by an AI and not checked by native speakers.
 
@@ -123,13 +142,17 @@ node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-
 node test/e2e/keys.mjs <folder>    API keys and thinking modes, against a stand-in server
 node test/e2e/menu.mjs <folder>    the model menu in different window sizes
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details
-node test/e2e/modes.mjs [model ...]    all six modes with real models in Ollama
+node test/e2e/control.mjs <folder> [model]    locks, levels, websites, memory, live measurements
+node test/e2e/route.mjs <model> <folder> "<question>" "<right answer>" [modes]    steps and time a search task takes
+node test/e2e/modes.mjs [model ...]    the modes real models in Ollama offer
 node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 ```
 
 ## Not tested, or not there yet
 
 - No cloud provider was tested with a real key, only with stand-in servers that speak their formats. What a model can do is partly estimated from its name and corrected when the provider refuses a setting.
+- For the same reason, locks, plans and levels of cloud models were tested only with stand-ins that answer the way the providers document it.
+- The live measurements were tested on one PC with an NVIDIA card. The way for AMD and Intel cards was not tested on such a card.
 - LM Studio, llama.cpp and the websites in relay mode were tested with stand-ins.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.
 - Error texts from providers and the words of tool requests stay in English.
@@ -142,4 +165,4 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 3. **Done:** Roblox Studio through MCP, skills, model browser, switching models in a task, themes, fonts, companion. Still open: your own MCP servers
 4. **Done:** Ember's browser. Still open: the Firefox extension for sending pages to Ember
 5. **Done:** optional API keys, thinking modes, first start and tour, 11 languages, private screenshots. Still open: summarizing long chats, branching, workflows
-6. Documents: PDF, Word, Excel, PowerPoint, conversion, text recognition in scans
+6. **Started, not usable yet:** documents: PDF, Word, Excel, PowerPoint, conversion, text recognition in scans. The first parts are in `src/core/docs/`, but Ember has no tools for them yet

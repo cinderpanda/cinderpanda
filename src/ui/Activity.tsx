@@ -1,12 +1,13 @@
-import { ArrowLeftRight, Blocks, BookOpen, Check, ChevronRight, ClipboardCopy, ClipboardList, FileText, Globe, Image, ListChecks, ListTodo, MessageSquareText, MonitorCog, ShieldX, Sparkle, Terminal, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, Blocks, BookHeart, BookOpen, Check, ChevronRight, ClipboardCopy, ClipboardList, FileText, Globe, Image, ListChecks, ListTodo, MessageSquareText, MonitorCog, ShieldX, Sparkle, Terminal, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Reasoning } from './Reasoning.tsx';
 import { isFinal, type PlanItem, type Step, type Task } from '../shared/types.ts';
 import { DEPTH } from '../shared/thinking.ts';
 import { CopyButton } from './CopyButton.tsx';
-import { m, t, tc } from './i18n/index.ts';
+import { language, m, t, tc } from './i18n/index.ts';
 import { Picture } from './pictures.tsx';
 
-const ICONS = { thinking: Sparkle, note: MessageSquareText, relay: ClipboardCopy, system: MonitorCog, files: FileText, powershell: Terminal, roblox: Blocks, skill: BookOpen, model: ArrowLeftRight, browser: Globe, clipboard: ClipboardList, plan: ListTodo, image: Image };
+const ICONS = { thinking: Sparkle, note: MessageSquareText, relay: ClipboardCopy, system: MonitorCog, files: FileText, powershell: Terminal, roblox: Blocks, skill: BookOpen, model: ArrowLeftRight, browser: Globe, clipboard: ClipboardList, plan: ListTodo, image: Image, memory: BookHeart };
 // What a model wrote itself stays in its language; only Ember's own titles are translated.
 const titleOf = (s: Step) => (s.kind === 'powershell' ? t(s.title) : tc(s.title, s.kind === 'note'));
 const STATUS: Record<Step['status'], string> = {
@@ -34,7 +35,7 @@ function useNow(active: boolean) {
 const worthShowing = (s: Step) => s.kind !== 'thinking' || !!s.note || s.status === 'running';
 
 // The status line while Ember works, and the way into what it did.
-export function Activity({ task, writing }: { task: Task; writing: boolean }) {
+export function Activity({ task, writing, reasoning }: { task: Task; writing: boolean; reasoning?: boolean }) {
   const [open, setOpen] = useState(false);
   const live = !isFinal(task.state);
   const now = useNow(live);
@@ -47,12 +48,13 @@ export function Activity({ task, writing }: { task: Task; writing: boolean }) {
   const blocked = actions.filter((s) => s.status === 'blocked').length;
   const time = clock((task.finishedAt ?? now) - task.startedAt);
   const label = live
-    ? (writing && (!current || current.kind === 'thinking') ? t('Writing') : current && current.title !== 'Thinking' ? titleOf(current) : t('Thinking...'))
+    ? (writing && (!current || current.kind === 'thinking') ? t('Writing') : !current ? t('Working') : current.title === 'Thinking' ? t('Thinking...') : titleOf(current))
     : task.state === 'COMPLETED' ? t('Completed in {0}', time) : t('Stopped after {0}', time);
   const count = [actions.length && t('Steps: {0}', actions.length), failed && t('failed: {0}', failed), blocked && t('blocked: {0}', blocked)].filter(Boolean).join(', ');
   const tokens = task.usage && task.usage.input + task.usage.output;
 
   return (
+    <>
     <section className={`activity${open ? ' open' : ''}${live ? ' live' : ''}`}>
       <button className="activity-bar" onClick={() => setOpen(!open)} aria-expanded={open}>
         {live ? <Pulse waiting={waiting} /> : failed ? <TriangleAlert size={15} /> : blocked ? <ShieldX size={15} /> : <ListChecks size={15} />}
@@ -63,9 +65,11 @@ export function Activity({ task, writing }: { task: Task; writing: boolean }) {
       </button>
       {live && !!task.plan?.length && <Plan items={task.plan} />}
       {open && !live && !!task.plan?.length && <Plan items={task.plan} />}
-      {open && (task.depth || tokens) && <p className="activity-facts">{[task.depth && `${t('Thinking')}: ${t(DEPTH[task.depth].label)}`, tokens && t('{0} tokens, counted by the provider', tokens.toLocaleString())].filter(Boolean).join('. ')}</p>}
+      {open && ((task.depth && task.depth !== 'none') || tokens) && <p className="activity-facts">{[task.depth && task.depth !== 'none' && `${t('Thinking')}: ${t(DEPTH[task.depth].label)}`, tokens && t('{0} tokens, counted by the provider', tokens.toLocaleString(language()))].filter(Boolean).join('. ')}</p>}
       {open && <ol className="timeline">{steps.map((s) => <StepRow key={s.id} step={s} live={live} />)}</ol>}
     </section>
+    {reasoning && <Reasoning steps={task.steps} />}
+    </>
   );
 }
 
@@ -80,7 +84,7 @@ function Pulse({ waiting }: { waiting: boolean }) {
 
 function StepRow({ step, live }: { step: Step; live: boolean }) {
   const [open, setOpen] = useState(false);
-  const Icon = step.status === 'blocked' ? ShieldX : ICONS[step.kind];
+  const Icon = step.status === 'blocked' ? ShieldX : step.kind === 'thinking' && step.title !== 'Thinking' ? MessageSquareText : ICONS[step.kind];
   // What a model thought is never shown, also not from chats made before that was so.
   const output = step.kind === 'thinking' ? '' : step.output;
   const more = !!(step.input || output || step.note || step.images?.length);

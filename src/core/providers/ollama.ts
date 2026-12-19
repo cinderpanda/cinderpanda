@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import type { ToolSpec } from '../tools/types.ts';
+import { isCloud, NO_CLOUD, parseModel } from '../models/registry.ts';
+import { ollamaCare } from '../models/safety.ts';
+import { Thoughts } from './thoughts.ts';
 import { withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
 
 const CONTEXT_TOKENS = 16_384;
@@ -10,14 +13,14 @@ const CONTEXT_TOKENS = 16_384;
 const FIRST_CHUNK_MS = 240_000;
 const NEXT_CHUNK_MS = 90_000;
 
-interface Tag { name: string; digest: string; size: number; remote_host?: string; details?: { parameter_size?: string; quantization_level?: string } }
+interface Tag { name: string; digest: string; size: number; remote_host?: string; remote_model?: string; details?: { parameter_size?: string; quantization_level?: string } }
 
 export class OllamaProvider implements Provider {
   id = 'ollama';
   kind = 'local' as const;
   private base: string;
   private known = new Map<string, { caps: Caps; context?: number; chat: boolean; efforts: Effort[]}>(); // by digest
-
+  private cares?: { at: number; list: Promise<string[]> };
 
   constructor(base = 'http://127.0.0.1:11434') { this.base = base; }
 
@@ -34,10 +37,19 @@ export class OllamaProvider implements Provider {
     return found ? (await this.details(found)).efforts : [];
   }
 
-  private async tags(): Promise<Tag[]> {
+  async showsReasoning(model: string) { return (await this.capsOf(model)).thinking ? 'notes' as const : undefined; }
+
+  private async listed(): Promise<Tag[]> {
     const res = await fetch(`${this.base}/api/tags`, { signal: AbortSignal.timeout(3000) });
-    // Ollama can also list models that run on its paid cloud. Ember never uses those.
-    return ((await res.json()) as { models: Tag[] }).models.filter((m) => !m.remote_host && !isCloud(m.name));
+    return ((await res.json()) as { models: Tag[] }).models;
+  }
+  // Ollama can also list models that run on its paid cloud. Ember never uses those.
+  private async tags(): Promise<Tag[]> { return (await this.listed()).filter((m) => !remote(m)); }
+
+  // What the user should put right about Ollama itself. Looked at again after a minute.
+  care(): Promise<string[]> {
+    if (!this.cares || Date.now() - this.cares.at > 60_000) this.cares = { at: Date.now(), list: ollamaCare(this.base).catch(() => []) };
+    return this.cares.list;
   }
   private async details(m: Tag) {
     const cached = this.known.get(m.digest);
@@ -53,8 +65,7 @@ export class OllamaProvider implements Provider {
 
   // Downloads a model from Ollama's library. Stopping keeps what was loaded, so it can continue later.
   async pull(model: string, signal: AbortSignal, onProgress: (status: string, percent?: number) => void) {
-    if (!/^[a-z0-9][\w.\-/]*(:[\w.\-]+)?$/i.test(model)) throw new Error('That is not a model name. It should look like qwen3.5:9b.');
-    if (isCloud(model)) throw new Error('That model runs on Ollama\'s paid cloud, so Ember will not use it.');
+    parseModel(model); // refuses cloud models and servers Ember doesn't know
     const res = await fetch(`${this.base}/api/pull`, { method: 'POST', signal, body: JSON.stringify({ model, stream: true }) })
       .catch((e) => { throw signal.aborted ? e : new Error('Ember could not reach Ollama. Open it from the Start menu.'); });
     if (!res.ok || !res.body) throw new Error(safeError(await res.text()) || res.statusText);
@@ -70,6 +81,9 @@ export class OllamaProvider implements Provider {
       done = c.status === 'success';
     }
     if (!done) throw new Error('The download stopped before it was finished. Start it again to continue.');
+    // Looked at once more after it arrived, whatever its description said before.
+    const got = (await this.listed()).find((m) => m.name === model || m.name === `${model}:latest`);
+    if (got && remote(got)) { await this.remove(got.name).catch(() => {}); throw new Error(NO_CLOUD); }
   }
 
   async remove(model: string) {
@@ -85,7 +99,7 @@ export class OllamaProvider implements Provider {
       for (const m of await this.tags()) {
         const d = await this.details(m);
         if (!d.chat) continue; // models for search or classification cannot hold a conversation
-        models.push({ id: m.name, label: prettyName(m.name), caps: d.caps, efforts: d.efforts, context: d.context, sizeGb: m.size / 1e9, params: m.details?.parameter_size, quant: m.details?.quantization_level });
+        models.push({ id: m.name, label: prettyName(m.name), caps: d.caps, efforts: d.efforts, reasoning: d.caps.thinking ? 'notes' : undefined, context: d.context, sizeGb: m.size / 1e9, params: m.details?.parameter_size, quant: m.details?.quantization_level });
       }
       return { ...s, ready: models.length > 0, installed: true, models, detail: models.length ? 'Running on this PC' : 'Running, but it has no chat model yet' };
     } catch {
@@ -121,8 +135,12 @@ export class OllamaProvider implements Provider {
         const body = await res.text().catch(() => '');
         throw new Error(`Ollama said: ${safeError(body) || res.statusText}`);
       }
-      let text = '';
+      const reply = new Thoughts();
+      let sent = '';
       let thought = 0;
+      let shown = '';
+      let pieces = 0;
+      const thinks = (t: string) => { if (!t) return; hooks.onThinking(thought += t.length); if (req.reasoning) hooks.onReasoning?.(shown += t); };
       let usage: Usage | undefined;
       let finish: TurnResult['finish'] | undefined;
       const toolCalls: ToolCall[] = [];
@@ -131,13 +149,17 @@ export class OllamaProvider implements Provider {
         timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS);
         const chunk = JSON.parse(line);
         if (chunk.error) throw new Error(`Ollama said: ${chunk.error}`);
-        if (chunk.message?.thinking) hooks.onThinking(thought += chunk.message.thinking.length);
-        if (chunk.message?.content) hooks.onText(text += chunk.message.content);
+        if (chunk.message?.thinking || chunk.message?.content) hooks.onTokens?.(++pieces);
+        if (chunk.message?.thinking) thinks(chunk.message.thinking);
+        if (chunk.message?.content) { const before = reply.thought.length; reply.push(chunk.message.content); thinks(reply.thought.slice(before)); if (reply.text !== sent) hooks.onText(sent = reply.text); }
         for (const c of chunk.message?.tool_calls ?? []) {
           toolCalls.push({ id: '', name: String(c.function?.name ?? ''), args: c.function?.arguments ?? {} });
         }
-        if (chunk.done) { finish = chunk.done_reason === 'length' ? 'length' : 'stop'; usage = { input: chunk.prompt_eval_count ?? 0, output: chunk.eval_count ?? 0 }; }
+        if (chunk.done) { finish = chunk.done_reason === 'length' ? 'length' : 'stop'; usage = { input: chunk.prompt_eval_count ?? 0, output: chunk.eval_count ?? 0, readMs: ms(chunk.prompt_eval_duration), writeMs: ms(chunk.eval_duration) }; }
       }
+      reply.end();
+      const { text } = reply;
+      if (text !== sent) hooks.onText(text);
       if (!finish) throw new Error('The local model stopped in the middle of its reply.');
       return { text, toolCalls, finish, usage };
     } catch (err) {
@@ -196,7 +218,8 @@ function thinkValues(values: unknown[] | undefined, name: string): Effort[] {
   return [...(values.includes(false) ? ['none' as const] : []), ...(levels.length ? levels : values.includes(true) ? ['on' as const] : [])];
 }
 
-const isCloud = (name: string) => /[:-]cloud$/i.test(name);
+const ms = (nanoseconds: unknown) => (typeof nanoseconds === 'number' ? nanoseconds / 1e6 : undefined);
+const remote = (m: Tag) => !!m.remote_host || !!m.remote_model || isCloud(m.name);
 
 export function prettyName(id: string): string {
   const [name, tag] = id.split(':');

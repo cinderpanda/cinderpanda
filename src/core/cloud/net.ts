@@ -4,6 +4,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isLocalHost } from '../../shared/browser.ts';
+import { lockText, type LockKind } from '../../shared/cloud.ts';
 import { isPrivateIp } from '../../shared/network.ts';
 import { hideSecret, redact } from '../redact.ts';
 
@@ -44,8 +45,10 @@ export function pinnedFetch({ base, local }: Way): typeof fetch {
 // An error from a provider, put so the user knows what to do. It never contains the key.
 export class CloudError extends Error {
   status: number; retryAfter?: number; raw: string;
+  lock?: LockKind; // set when the provider made clear that this key can't use this model, now or later
+  freePlan?: boolean; // the refusal named a limit of the free plan
   constructor(message: string, status = 0, raw = '', retryAfter?: number) { super(message); this.status = status; this.raw = raw; this.retryAfter = retryAfter; }
-  get temporary() { return this.status === 429 || this.status === 408 || this.status === 529 || (this.status >= 500 && this.status !== 501); }
+  get temporary() { return !this.lock && (this.status === 429 || this.status === 408 || this.status === 529 || (this.status >= 500 && this.status !== 501)); }
 }
 
 const messageIn = (body: string): string => {
@@ -57,21 +60,49 @@ const messageIn = (body: string): string => {
     return `${typeof m === 'string' ? m : JSON.stringify(m ?? j)}${typeof inner === 'string' ? ` ${inner}` : ''}`;
   } catch { return /<html|<!doctype/i.test(body) ? '' : body; }
 };
+// The short codes next to the message, such as "insufficient_quota". Only Ember reads them.
+const codesIn = (body: string): string => {
+  try {
+    let j = JSON.parse(body);
+    if (Array.isArray(j)) j = j[0];
+    const e = j.error ?? j;
+    return [e.type, e.code, e.status, j.type, j.code, e.metadata?.limit_source, ...(Array.isArray(e.details) ? e.details.flatMap((d: any) => [d.reason, ...(d.violations ?? []).flatMap((v: any) => [v.quotaId, v.quotaMetric])]) : [])].filter((x) => typeof x === 'string' || typeof x === 'number').join(' ');
+  } catch { return ''; }
+};
+
+// Works out whether a refusal means "not with this key" rather than "not right now" or "not like
+// this". Anything unclear is no lock, so a model is never locked on a guess.
+export function lockOf(status: number, said: string, codes: string): LockKind | undefined {
+  const all = `${codes} ${said}`;
+  if (![400, 402, 403, 404, 429].includes(status) || !all.trim()) return undefined; // an empty answer or a web page comes from something in between
+  if (/(country|region|territory|location)\b[^.]{0,60}(not |un)supported|not (available|supported) in your (country|region|location)/i.test(all)) return 'region';
+  if (/FreeTierOnly|free (tier|quota|allocated quota)[^.]{0,40}(exhausted|used up)/i.test(all)) return 'quota';
+  if (status === 429 && /\blimit: 0\b/.test(said)) return 'plan'; // Google's way to say that a plan doesn't include a model
+  if (status === 402) return /\b2314\b/.test(codes) ? 'plan' : 'credit';
+  if (/insufficient_(quota|balance|user_quota)|credit_balance|credit balance is too low|exceeded_current_quota|(spend|usage)_limit_exceeded|Arrearage|Unpurchased/i.test(all)) return 'credit';
+  if (status === 429) return undefined;
+  if (status === 403) return /moderat|flagged|violat|usage (guideline|polic)/i.test(all) ? undefined : 'permission'; // about the message, not the model
+  if (status === 404) return /model|no endpoints|data policy|not_found/i.test(all) ? 'gone' : undefined;
+  return /model_not_found|model\b.{0,100}(does not exist|doesn't exist|not exist\b|not found|no access|do not have access)/i.test(all) ? 'gone' : undefined;
+}
+
 export const tidy = (text: string, key: string) => redact(hideSecret(text, key)).replace(/\s+/g, ' ').trim().slice(0, 300);
 
 export function explain(label: string, status: number, body: string, key: string, retryAfter?: string | null): CloudError {
   const raw = tidy(messageIn(body), key);
+  const codes = codesIn(body);
+  const lock = lockOf(status, raw, codes);
   const said = raw ? ` ${label} said: ${raw}` : '';
   const seconds = Number(retryAfter) || undefined;
-  const text = status === 401 ? `${label} did not accept the key. Check it in Settings, API keys.${said}`
+  const text = lock ? `${lockText(lock, label)}${said}`
+    : status === 401 ? `${label} did not accept the key. Check it in Settings, API keys.${said}`
     : status === 403 ? `${label} does not allow this with your key or account.${said}`
-    : status === 402 ? `Your ${label} account has no credit for this.${said}`
     : status === 404 ? `${label} does not have this model, or your account can't use it.${said}`
     : status === 429 ? `You reached a limit at ${label}. Wait a little, or switch to another model.${said}`
     : status === 413 || (status === 400 && /context|too long|maximum.*tokens/i.test(raw)) ? `This chat is too long for the model.${said}`
     : status >= 500 ? `${label} has a problem right now (${status}). Try again later, or switch to another model.${said}`
     : `${label} did not accept the request (${status}).${said}`;
-  return new CloudError(text, status, raw, seconds);
+  return Object.assign(new CloudError(text, status, raw, seconds), { lock, freePlan: /FreeTier/i.test(`${codes} ${raw}`) || undefined });
 }
 export function unreachable(label: string, err: unknown): Error {
   const e = err as Error & { cause?: { code?: string; message?: string } };

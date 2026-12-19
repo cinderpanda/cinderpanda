@@ -1,5 +1,5 @@
 // Step-by-step setup, and tests that really use the connection.
-import { m, t, tc } from '../i18n/index.ts';
+import { language, m, t, tc } from '../i18n/index.ts';
 import { Check, ExternalLink, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ProviderStatus, RelayRequest, SetupTest, Target } from '../../shared/types.ts';
@@ -221,7 +221,7 @@ function Tester({ test, busy, disabled, what, wait, onRun }: { test?: SetupTest;
       <div className="row">
         <button className="primary" disabled={disabled} onClick={onRun}>{busy ? t('Testing') : test ? t('Test again') : t('Test connection')}</button>
         {busy ? <span className="hint">{wait ?? t('This takes a few seconds.')}</span>
-          : test && <span className={`verdict ${test.ok ? 'ok' : 'bad'}`} role="status">{test.ok ? t('Works') : t('Doesn\'t work yet')}<small>{new Date(test.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</small></span>}
+          : test && <span className={`verdict ${test.ok ? 'ok' : 'bad'}`} role="status">{test.ok ? t('Works') : t('Doesn\'t work yet')}<small>{new Date(test.at).toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' })}</small></span>}
       </div>
       {test && !busy && <ol className="checks">{test.checks.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'bad'}><i>{k.ok ? <Check size={13} /> : <X size={13} />}</i><span>{k.ok ? tc(k.label) : t('Not yet: {0}', tc(k.label))}{k.help && <small>{tc(k.help)}</small>}</span></li>)}</ol>}
     </div>

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { POWERSHELL, TASKKILL } from '../windows.ts';
 import { ToolError } from './types.ts';
 
 const MAX_CAPTURE = 2_000_000;
@@ -26,7 +27,7 @@ if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }
 `, 'utf8');
   try {
     return await new Promise<string>((resolve, reject) => {
-      const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file],
+      const child = spawn(POWERSHELL, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file],
         { windowsHide: true, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       let stopped: Error | undefined;
@@ -40,7 +41,7 @@ if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }
       const stop = (why: Error) => {
         if (stopped) return;
         stopped = why;
-        if (child.pid) spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
+        if (child.pid) spawn(TASKKILL, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
         // Never wait forever for a process that refuses to close.
         setTimeout(() => finish(null), 5000).unref();
       };

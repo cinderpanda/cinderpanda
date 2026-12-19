@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { createServer, type ViteDevServer } from 'vite';
+import { safetyOf } from '../src/core/models/safety.ts';
+import { lockText, type LockKind } from '../src/shared/cloud.ts';
 
 const DIR = 'src/ui/i18n';
 const read = (f: string) => JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Record<string, string>;
@@ -69,5 +71,14 @@ test('core texts are translated; other people\'s words are not', async () => {
   assert.ok(!mixed.includes('did not accept the key'));
   assert.equal(i18n.tc('Remember the milk and the eggs.', true), 'Remember the milk and the eggs.');
   assert.equal(i18n.tc('Reading books is fun', true), 'Reading books is fun', 'a careful text may be someone else\'s');
+  // Every sentence the core puts together from parts has to be known.
+  const parts = [
+    ...(['plan', 'credit', 'permission', 'region', 'quota', 'gone'] as LockKind[]).map((k) => lockText(k, 'Groq')),
+    ...[['local', 'ollama', 'Ollama', 'qwen3.5:9b'], ['local', 'ollama', 'Ollama', 'someone/thing:7b'], ['local', 'lmstudio', 'LM Studio', 'x'], ['local', 'llamacpp', 'llama.cpp', 'x'], ['cloud', 'a', 'Groq', 'x'], ['relay', 'relay', 'Kimi', 'kimi']].flatMap((a) => safetyOf(...(a as [any, string, string, string])).points.map((p) => p.text)),
+    'Free models today: 42 of 50 requests left. Left on this key: $3.20.', 'Credit left: 4.20 USD.', 'Groq reports this about your key.', 'Looked at the progress: 6 of 24 replies used', 'Almost at the limit: 6 of 8 replies used',
+    'It used all 8 rounds of the mode No Think. What was done so far is saved.', 'Keys and passwords are never remembered.', 'The memory is full. Delete something you no longer need first.',
+  ];
+  for (const text of parts) for (const s of text.split(/(?<=[.]) (?=[A-Z])/)) assert.ok(!i18n.tc(text).includes(s), `${s}\n  in: ${i18n.tc(text)}`);
+  assert.match(i18n.tc('Remembered: Likes short answers'), /^(?!Remembered).*: Likes short answers$/);
   await i18n.setLanguage('en');
 });

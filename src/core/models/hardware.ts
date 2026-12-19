@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { statfs } from 'node:fs/promises';
 import { homedir, totalmem } from 'node:os';
 import type { Fit, Hardware } from '../../shared/types.ts';
+import { NVIDIA_SMI, POWERSHELL } from '../windows.ts';
 
 const run = (file: string, args: string[]) => new Promise<string>((resolve) => {
   execFile(file, args, { windowsHide: true, timeout: 8000 }, (err, out) => resolve(err ? '' : String(out)));
@@ -18,11 +19,11 @@ export async function hardware(): Promise<Hardware> {
 
 async function detect(): Promise<Hardware> {
   const ramGb = totalmem() / GB;
-  const nvidia = (await run('nvidia-smi.exe', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'])).trim().split(/\r?\n/)
+  const nvidia = (await run(NVIDIA_SMI, ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'])).trim().split(/\r?\n/)
     .map((l) => l.split(',')).filter((p) => Number(p[1])).map(([name, mib]) => ({ gpu: name.trim(), vramGb: (Number(mib) * 1048576) / GB }));
   if (nvidia.length) return { ...nvidia.sort((a, b) => b.vramGb - a.vramGb)[0], ramGb };
   // Other makers: Windows stores the size in the registry. Small values are shared memory, not a real card.
-  const other = (await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+  const other = (await run(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command',
     'Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*" -ErrorAction SilentlyContinue | Where-Object "HardwareInformation.qwMemorySize" | ForEach-Object { "$($_.DriverDesc)|$($_."HardwareInformation.qwMemorySize")" }']))
     .trim().split(/\r?\n/).map((l) => l.split('|')).filter((p) => Number(p[1]) > 2 * GB).map(([gpu, bytes]) => ({ gpu, vramGb: Number(bytes) / GB }));
   const best = other.sort((a, b) => b.vramGb - a.vramGb)[0];

@@ -1,4 +1,4 @@
-// All six thinking modes with real local models in Ollama: what is really sent, how long it takes and
+// Every thinking mode a real local model in Ollama offers: what is really sent, how long it takes and
 // whether the answer is right. Usage: node test/e2e/modes.mjs [model ...], for example qwen3.5:4b
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore } from '../../src/core/core.ts';
-import { DEPTHS, explainDepth } from '../../src/shared/thinking.ts';
+import { DEPTHS, fitDepth } from '../../src/shared/thinking.ts';
 import { fakeHost, tempDir } from '../helpers.ts';
 
 const toolsOnly = process.env.EMBER_TOOLS_ONLY; // only the last part
@@ -40,7 +40,7 @@ try {
   for (const model of models) {
     const info = (await api.providers()).flatMap((p) => p.models).find((m) => m.id === model);
     console.log(`\n${model}: Ollama accepts ${JSON.stringify(info?.efforts)}`);
-    for (const depth of toolsOnly ? [] : DEPTHS) {
+    for (const depth of toolsOnly ? [] : DEPTHS.filter((d) => fitDepth(d, info.efforts) === d)) {
       seen.length = 0;
       const started = Date.now();
       const done = new Promise((r) => { over = r; });
@@ -48,24 +48,25 @@ try {
       await Promise.race([done, new Promise((_, no) => setTimeout(no, 280_000, new Error(`${depth} took too long`)))]);
       const [, reply] = (await new Promise((r) => setTimeout(r, 100)), await api.messages({ conversationId }));
       const text = `${reply.intro ?? ''} ${reply.content}`.replace(/\s+/g, ' ').trim();
-      console.log(`  ${depth.padEnd(7)} ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s, ${seen.length} request(s), think: ${seen.map((s) => s.think).join(', ')}, thought: ${seen.map((s) => s.thought).join(' + ')} characters | ${explainDepth(depth, info.efforts, info.label)}\n          ${reply.task.state}: ${text.slice(0, 160)}`);
+      console.log(`  ${depth.padEnd(7)} ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s, ${seen.length} request(s), think: ${seen.map((s) => s.think).join(', ')}, thought: ${seen.map((s) => s.thought).join(' + ')} characters\n          ${reply.task.state}: ${text.slice(0, 160)}`);
       assert.equal(reply.task.state, 'COMPLETED');
       assert.equal(seen[0].think, depth !== 'none');
       if (depth === 'none') assert.equal(seen[0].thought, 0, 'no thinking at all');
       if (!/12/.test(text)) console.log('          (the answer is wrong, which is up to the model)');
       assert.doesNotMatch(text, /—/);
     }
-    // Work with tools in Ultra: the finished answer is checked once against the results.
+    // Work with tools in the highest mode.
     seen.length = 0;
+    const top = fitDepth('ultra', info.efforts);
     const done = new Promise((r) => { over = r; });
-    const { conversationId } = await api.send({ text: 'Run a PowerShell script that counts the running processes. When you have that number, run a second script that shows the time zone of this PC. Then tell me both in one sentence.', provider: 'ollama', model, depth: 'ultra' });
+    const { conversationId } = await api.send({ text: 'Run a PowerShell script that counts the running processes. When you have that number, run a second script that shows the time zone of this PC. Then tell me both in one sentence.', provider: 'ollama', model, depth: top });
     await Promise.race([done, new Promise((_, no) => setTimeout(no, 280_000, new Error('the tool task took too long')))]);
     await new Promise((r) => setTimeout(r, 100));
     const reply = (await api.messages({ conversationId }))[1];
     const steps = reply.task.steps.map((x) => x.title);
     for (const x of reply.task.steps.filter((x) => x.callId)) console.log(`          ${x.status}: ${x.input?.replace(/\s+/g, ' ').slice(0, 150)} => ${x.output?.replace(/\s+/g, ' ').slice(0, 150)}`);
-    console.log(`  ultra with tools: ${seen.length} requests, steps: ${steps.join(' > ')}\n          ${reply.task.state}: ${reply.content.replace(/\s+/g, ' ').slice(0, 200)}`);
+    console.log(`  ${top} with tools: ${seen.length} requests, steps: ${steps.join(' > ')}\n          ${reply.task.state}: ${reply.task.error ?? ''} ${reply.content.replace(/\s+/g, ' ').slice(0, 200)}`);
     assert.equal(reply.task.state, 'COMPLETED');
-    if (reply.task.steps.filter((x) => x.callId).length >= 2) assert.equal(steps.filter((x) => x === 'Checking the answer').length, 1);
+    if (top === 'ultra' && reply.task.steps.filter((x) => x.callId).length >= 2) assert.equal(steps.filter((x) => x === 'Checking the answer').length, 1);
   }
 } catch (e) { console.error('FAILED', e); process.exitCode = 1; } finally { proxy.close(); proxy.closeAllConnections(); setTimeout(() => process.exit(), 300); }

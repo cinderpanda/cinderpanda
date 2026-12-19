@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import { folderGrant, isInside, isSensitive, resolvePath } from '../src/core/too
 import { Guard } from '../src/core/guard/guard.ts';
 import { DEFAULT_PERMISSIONS } from '../src/shared/permissions.ts';
 import { runPowerShell } from '../src/core/tools/shell.ts';
+import { CMD, POWERSHELL, TASKKILL, TASKLIST } from '../src/core/windows.ts';
 import { systemTools } from '../src/core/tools/system.ts';
 import { tempDir, textOf } from './helpers.ts';
 
@@ -77,8 +78,31 @@ test('search skips protected files and finds text', async () => {
   writeFileSync(join(dir, '.env'), 'needle');
   writeFileSync(join(dir, 'hay.txt'), 'x\nneedle');
   const out = await go('search_files', { folder: dir, text: 'needle' });
-  assert.match(out, /hay\.txt:2/);
+  assert.match(out, /hay\.txt\n\s+2: .*needle/);
   assert.doesNotMatch(out, /\.env/);
+});
+
+test('a search with several words finds the best file, also when they stand nowhere together', async () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'Settings.tsx'), 'const a = 1;\nfunction General() {\n  <Switch label="Show the tour again" />\n}');
+  for (let i = 0; i < 5; i++) writeFileSync(join(dir, `other${i}.ts`), 'switch (x) { case 1: enable(); }');
+  writeFileSync(join(dir, '.env'), 'tour settings switch');
+  const out = await go('search_files', { folder: dir, text: 'enable tour switch settings' });
+  assert.match(out, /^No file contains exactly this text[^\n]*\n[^\n]*Settings\.tsx\n\s+3: <Switch label="Show the tour again"/);
+  assert.doesNotMatch(out, /\.env/);
+  assert.match(await go('search_files', { folder: dir, name: '*.tsx,*.jsx' }), /Settings\.tsx$/);
+  assert.equal(await go('search_files', { folder: dir, text: 'zebra giraffe' }), 'No matches.');
+});
+
+test('a program planted in the folder of a command is not started in place of Windows\' own', async () => {
+  const trap = tempDir();
+  copyFileSync(join(process.env.SystemRoot!, 'System32', 'whoami.exe'), join(trap, 'powershell.exe'));
+  const before = process.env.NoDefaultCurrentDirectoryInExePath;
+  delete process.env.NoDefaultCurrentDirectoryInExePath; // some shells set it, which would hide the problem
+  try { assert.equal(await runPowerShell('"the real one"', { timeoutMs: 60_000, signal, cwd: trap }), 'the real one'); } finally { if (before !== undefined) process.env.NoDefaultCurrentDirectoryInExePath = before; }
+  for (const p of [CMD, POWERSHELL, TASKKILL, TASKLIST]) assert.ok(existsSync(p), p);
+  const starts = readdirSync('src/core', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).filter((f) => /\b(spawn|execFile|McpConnection)\(\s*['"`]/.test(readFileSync(join('src/core', f), 'utf8')));
+  assert.deepEqual(starts, [], 'start programs by their full path');
 });
 
 test('PowerShell: output, Polish letters, errors, exit codes', async () => {

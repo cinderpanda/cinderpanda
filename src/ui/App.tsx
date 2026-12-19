@@ -2,7 +2,7 @@ import { BookOpen, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BrowserState } from '../shared/browser.ts';
 import { MODES, type Permissions } from '../shared/permissions.ts';
-import { isFinal, type Approval, type Conversation, type Message, type ProviderStatus, type RelayRequest, type Settings, type Target } from '../shared/types.ts';
+import { isFinal, type Approval, type Conversation, type Load, type Message, type ProviderStatus, type RelayRequest, type Settings, type Target } from '../shared/types.ts';
 import { api, browser, browserState, exportChat, notify, onEvent, setWords } from './bridge.ts';
 import { BrowserPanel } from './BrowserPanel.tsx';
 import { ApprovalCard, RelayCard } from './Cards.tsx';
@@ -10,6 +10,7 @@ import { Companion } from './Companion.tsx';
 import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
 import { applyLook } from './look.ts';
 import { BUNDLED, loadCustomFonts } from './fonts.ts';
+import { Meter } from './Meter.tsx';
 import { ModelMenu, findModel, labelOf } from './ModelMenu.tsx';
 import { Panda } from './Panda.tsx';
 import { m, resolveLanguage, setLanguage, t, tc, useLanguage } from './i18n/index.ts';
@@ -37,6 +38,8 @@ export function App() {
   const [choice, setChoice] = useState<Target>({ provider: 'ollama', model: '' });
   const [sidebar, setSidebar] = useState(() => !isSmall());
   const [page, setPage] = useState<Page>(); // the open settings page
+  const [site, setSite] = useState<string>(); // the website whose key is being asked for
+  const [load, setLoad] = useState<Load | null>(null); // of this PC, while a local model works
   const [systemDark, setSystemDark] = useState(() => DARK.matches);
   const [deleting, setDeleting] = useState<Conversation>();
   const [error, setError] = useState('');
@@ -97,6 +100,7 @@ export function App() {
           return setMessages((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
         }
         case 'task': return setMessages((l) => l.map((m) => (m.id === e.task.messageId ? { ...m, task: e.task } : m)));
+        case 'load': return setLoad(e.load);
         case 'draft': return setDrafts((d) => ({ ...d, [e.taskId]: e.text }));
         case 'approval': notify(t('Ember needs your approval'), tc(e.approval.title)); return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
         case 'approval-closed': return setApprovals((l) => l.filter((a) => a.id !== e.id));
@@ -111,6 +115,7 @@ export function App() {
           return;
         case 'core-restarted':
           bootstrap().catch(fail);
+          setLoad(null);
           if (currentRef.current) loadMessages(currentRef.current);
           return setError(t('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
       }
@@ -187,11 +192,12 @@ export function App() {
   // Moving a running task also moves the chat, so the next message doesn't jump back.
   const switchTask = (t: Target) => { if (running) api('switchModel', { taskId: running.id, target: t }).then(() => use(t)).catch(fail); };
   const companion = settings?.companion;
+  const openKeys = (to?: string) => { setSite(to); setPage('keys'); };
   const task = messages.findLast((m) => m.task)?.task;
   const errorBar = error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>;
   const composer = (
-    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use} onKeys={() => setPage('keys')}>
-      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={() => setPage('keys')} />
+    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use} onKeys={() => openKeys()}>
+      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={openKeys} />
       {permissions && <button type="button" data-tour="permissions" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={t('{0}. Click to change permissions', t(MODES[permissions.mode].label))} aria-label={t('Permissions: {0}', t(MODES[permissions.mode].label))}><ShieldCheck size={14} /><span>{t(MODES[permissions.mode].short)}</span></button>}
       {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(depth) => { void save({ depth }); }} onSave={save} />}
     </Composer>
@@ -230,6 +236,7 @@ export function App() {
         <header className="top">
           {!sidebar && <button className="icon" onClick={() => setSidebar(true)} aria-label={t('Show sidebar')}><PanelLeft size={18} /></button>}
           <h1>{active?.title}</h1>
+          {current && <Meter key={current} chat={current} newest={running ? undefined : messages.at(-1)?.id} load={load?.conversationId === current ? load : undefined} />}
           {active && messages.length > 0 && (
             <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label={t('Save chat as a file')} title={t('Save chat as a file')}><Download size={17} /></button>
           )}
@@ -237,7 +244,7 @@ export function App() {
         </header>
         {current ? (
           <>
-            <Thread messages={messages} drafts={drafts} id={current} nameOf={(t) => labelOf(providers, t)}>
+            <Thread messages={messages} drafts={drafts} id={current} reasoning={settings?.reasoning} nameOf={(t) => labelOf(providers, t)}>
               {(task, last) => (
                 <>
                   {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
@@ -263,7 +270,7 @@ export function App() {
         <BrowserPanel state={web} task={running} wide={wide} onWide={setWide} onHide={hidePanel} onStop={stop} onError={fail}
           onResize={(percent, done) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) save({ browserWidth: w }); }} />
       )}
-      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} onPage={setPage} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
+      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} site={site} onPage={(p, to) => { setSite(to); setPage(p); }} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
       {intro === 'welcome' && settings && (
         <Welcome settings={settings} current={choice} onSave={save} onUse={use}
           onClose={(tour) => { void save({ tour: { welcomed: true, again: false } }); setIntro(tour ? {} : undefined); }} />

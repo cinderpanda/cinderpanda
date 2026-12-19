@@ -26,13 +26,14 @@ export function toInput(req: TurnRequest, by: string): Item[] {
 export async function responsesTurn(c: CloudConnection, key: string, req: TurnRequest, hooks: TurnHooks, signal: AbortSignal, alive: () => void): Promise<TurnResult> {
   const body = {
     model: req.model, stream: true, store: false, instructions: withSkills(req), input: toInput(req, `${c.id}/${req.model}`),
-    ...(req.effort ? { reasoning: { effort: req.effort }, include: ['reasoning.encrypted_content'] } : {}),
+    ...(req.effort ? { reasoning: { effort: req.effort, ...(req.reasoning && req.effort !== 'none' ? { summary: 'auto' } : {}) }, include: ['reasoning.encrypted_content'] } : {}),
     ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', ...toFunction(t).function, strict: false })) } : {}),
   };
   const res = await pinnedFetch(c)(`${c.base}/responses`, { method: 'POST', signal, headers: { ...authHeaders(c, key), 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw explain(c.label, res.status, await res.text().catch(() => ''), key, res.headers.get('retry-after'));
   let text = '';
   let thought = 0;
+  let summary = '';
   let usage: Usage | undefined;
   let finish: TurnResult['finish'] | undefined;
   const items: Item[] = [];
@@ -42,7 +43,9 @@ export async function responsesTurn(c: CloudConnection, key: string, req: TurnRe
     const e = JSON.parse(data) as Item;
     switch (e.type) {
       case 'response.output_text.delta': case 'response.refusal.delta': hooks.onText(text += e.delta ?? ''); break;
-      case 'response.reasoning_summary_text.delta': case 'response.reasoning_text.delta': hooks.onThinking(thought += (e.delta ?? '').length); break;
+      case 'response.reasoning_summary_part.added': if (summary) summary += '\n\n'; break;
+      case 'response.reasoning_summary_text.delta': hooks.onThinking(thought += (e.delta ?? '').length); if (req.reasoning) hooks.onReasoning?.(summary += e.delta ?? ''); break;
+      case 'response.reasoning_text.delta': hooks.onThinking(thought += (e.delta ?? '').length); break;
       case 'response.output_item.added': if (e.item?.type === 'reasoning') hooks.onThinking(thought); break;
       case 'response.output_item.done': if (['reasoning', 'message', 'function_call'].includes(e.item?.type)) items.push(e.item); break;
       case 'response.completed': case 'response.incomplete': {

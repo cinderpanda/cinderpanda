@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { CATALOG, SITE_NOTES } from '../src/core/models/catalog.ts';
 import { fitOf } from '../src/core/models/hardware.ts';
 import { Library } from '../src/core/models/library.ts';
+import { lookUp, parseModel } from '../src/core/models/registry.ts';
+import { isOld, ollamaCare, safetyOf } from '../src/core/models/safety.ts';
 import { OllamaProvider } from '../src/core/providers/ollama.ts';
 import { LOCAL_RUNTIMES, OpenAiLocalProvider } from '../src/core/providers/openai-local.ts';
 import { RELAY_SITES } from '../src/core/providers/relay.ts';
@@ -108,7 +110,7 @@ test('Ollama: paid cloud models are never listed, used or downloaded; downloads 
   assert.equal(chats.length, 1);
   assert.equal(chats[0].think, undefined, 'thinking is only asked of models that have it');
   assert.match(chats[0].messages[0].content, /skill text/);
-  const done = new Promise<any[]>((resolve) => { const all: any[] = []; new Library(new Map(), o, (d, end) => { all.push(d); if (end) resolve(all); }).download('a:1b'); });
+  const done = new Promise<any[]>((resolve) => { const all: any[] = []; new Library(new Map(), o, (d, end) => { all.push(d); if (end) resolve(all); }, async (model) => ({ model, sizeGb: 2, safety: safetyOf('local', 'ollama', 'Ollama', model) })).download('a:1b'); });
   const last = (await done).at(-1);
   assert.deepEqual([Math.round(last.percent), last.error], [100, undefined]);
   s.close();
@@ -140,4 +142,33 @@ test('fit on an 8 GB card with 16 GB memory', () => {
   assert.deepEqual(['qwen3.5:4b', 'qwen3.5:9b', 'gpt-oss:20b', 'qwen3.8:27b'].map(level), ['good', 'tight', 'slow', 'no']);
   assert.equal(new Set(CATALOG.map((c) => c.model)).size, CATALOG.length);
   assert.ok(RELAY_SITES.every((s) => SITE_NOTES[s.id]));
+});
+
+test('a model is looked up before it is downloaded, and cloud models or strange servers are refused', async () => {
+  const digest = `sha256:${'a'.repeat(64)}`;
+  const asked: string[] = [];
+  const reply = (config: object, layers: object[]) => (async (url: string) => { asked.push(url); return new Response(JSON.stringify(url.includes('/blobs/') ? config : { config: { digest }, layers })); }) as unknown as typeof fetch;
+  const weights = [{ mediaType: 'application/vnd.ollama.image.model', size: 3e9 }];
+  const ok = await lookUp('qwen3.5:4b', reply({ model_format: 'gguf' }, weights));
+  assert.deepEqual([ok.sizeGb, ok.safety.stays], [3, 'here']);
+  assert.equal(asked[0], 'https://registry.ollama.ai/v2/library/qwen3.5/manifests/4b');
+  assert.equal((await lookUp('someone/fun', reply({}, weights))).safety.stays, 'unknown');
+  await assert.rejects(lookUp('sneaky', reply({ remote_host: 'https://ollama.com' }, weights)), /paid cloud/);
+  await assert.rejects(lookUp('empty', reply({}, [])), /paid cloud/);
+  for (const bad of ['evil.example/a/b', '192.168.1.5/a/b', 'http://x', '../x', 'a b', 'a/b/c/d']) assert.throws(() => parseModel(bad), Error, bad);
+  assert.equal(parseModel('hf.co/unsloth/x-GGUF:Q4_K_M').base, 'https://huggingface.co/v2');
+});
+
+test('safety facts claim only what was checked', async () => {
+  const texts = (m: string) => safetyOf('local', 'ollama', 'Ollama', m).points.map((p) => p.text).join(' ');
+  assert.match(texts('qwen3.5:4b'), /Measured on/);
+  for (const c of CATALOG.filter((x) => !['qwen3.5:4b', 'qwen3.5:9b'].includes(x.model))) assert.match(texts(c.model), /Not measured/, c.model);
+  assert.match(texts('someone/x'), /Ember has not checked it/);
+  assert.equal(safetyOf('cloud', 'cloud-1', 'OpenAI', 'gpt').stays, 'leaves');
+  assert.equal(safetyOf('relay', 'relay', 'Relay', 'qwen').stays, 'leaves');
+  assert.deepEqual(['0.17.5', '0.12.0', '0.17.6', '0.40.23', '1.0.0', '0.0.0', ''].map(isOld), [true, true, false, false, false, false, false]);
+  const old = await serve((_q, r) => r.end('{"version":"0.15.1"}'));
+  assert.match((await ollamaCare(old.url, ['127.0.0.1'])).join(), /known security holes.*other devices/);
+  assert.deepEqual(await ollamaCare('http://127.0.0.1:1', []), []);
+  old.close();
 });

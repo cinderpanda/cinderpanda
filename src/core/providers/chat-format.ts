@@ -1,4 +1,5 @@
 // The OpenAI chat format, shared by the local programs and the cloud providers that speak it.
+import { Thoughts } from './thoughts.ts';
 import type { ModelMessage, ToolCall, TurnHooks, TurnResult, Usage } from './types.ts';
 
 // What a model wants to get back word for word in the next round: its sealed reasoning and the
@@ -47,9 +48,18 @@ export function parseCalls(calls: { name: string; args: string }[]): { toolCalls
   return { toolCalls };
 }
 
+// What may be shown of a model's reasoning, if the user asked for it. inline: thoughts between marks
+// in the reply, which is how Google sends its summaries. details: OpenRouter's entries marked as a
+// summary. all: everything, for models on this PC. Without it, only the amount is counted.
+export type Showable = 'inline' | 'details' | 'all';
+
 // Reads one streamed reply. `alive` is called for every piece, so silence can be noticed.
-export async function readChat(body: ReadableStream<Uint8Array>, label: string, hooks: TurnHooks, alive: () => void): Promise<TurnResult> {
-  let text = '';
+export async function readChat(body: ReadableStream<Uint8Array>, label: string, hooks: TurnHooks, alive: () => void, show?: Showable): Promise<TurnResult> {
+  const reply = new Thoughts();
+  let sent = '';
+  let shown = '';
+  let pieces = 0;
+  const reveal = (t: string) => { if (t) hooks.onReasoning?.(shown += t); };
   let thought = 0;
   let finish: string | undefined;
   let usage: Usage | undefined;
@@ -61,6 +71,14 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
     if (typeof t !== 'string' || !t) return;
     if (field) fields[field] = `${fields[field] ?? ''}${t}`;
     hooks.onThinking(thought += t.length);
+    if (show === 'all') reveal(t);
+  };
+  const write = (t: string) => {
+    const before = reply.thought.length;
+    reply.push(t);
+    const more = reply.thought.slice(before);
+    if (more) { hooks.onThinking(thought += more.length); if (show === 'all' || show === 'inline') reveal(more); }
+    if (reply.text !== sent) hooks.onText(sent = reply.text);
   };
   for await (const data of sse(body)) {
     alive();
@@ -71,19 +89,22 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
     if (chunk.error) throw Object.assign(new Error(`${label} said: ${chunk.error.message ?? chunk.error}`), { code: chunk.error.code });
     const u = chunk.usage ?? chunk.x_groq?.usage;
     if (u) usage = { input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0, thinking: u.completion_tokens_details?.reasoning_tokens };
+    if (chunk.timings && usage) Object.assign(usage, { readMs: chunk.timings.prompt_ms, writeMs: chunk.timings.predicted_ms }); // llama.cpp
     const choice = chunk.choices?.[0];
     if (!choice) continue;
     const d = choice.delta ?? {};
+    if (d.content || d.reasoning_content || d.reasoning) hooks.onTokens?.(++pieces);
     if (d.reasoning_content) think(d.reasoning_content, 'reasoning_content');
     else if (d.reasoning) think(d.reasoning, 'reasoning');
-    if (Array.isArray(d.reasoning_details)) details.push(...d.reasoning_details);
+    if (Array.isArray(d.reasoning_details)) { details.push(...d.reasoning_details); if (show === 'details') for (const r of d.reasoning_details) if (r?.type === 'reasoning.summary' && typeof r.summary === 'string') reveal(r.summary); }
     if (typeof d.content === 'string') {
       if (chunks.length) addText(chunks, d.content);
-      if (d.content) hooks.onText(text += d.content);
+      // Google can also mark a whole piece as a thought instead of putting marks around it.
+      if (d.extra_content?.google?.thought === true) { const t = d.content.replace(/<\/?thought>/g, ''); if (t) { hooks.onThinking(thought += t.length); if (show === 'inline') reveal(t); } } else if (d.content) write(d.content);
     } else if (Array.isArray(d.content)) {
       for (const p of d.content) {
         if (p.type === 'thinking') { const t = (p.thinking ?? []).map((x: any) => x.text ?? '').join(''); think(t); const last = chunks.at(-1); if (last?.type === 'thinking') last.thinking[0].text += t; else chunks.push({ type: 'thinking', thinking: [{ type: 'text', text: t }] }); }
-        if (p.type === 'text' && p.text) { addText(chunks, p.text); hooks.onText(text += p.text); }
+        if (p.type === 'text' && p.text) { addText(chunks, p.text); write(p.text); }
       }
     }
     for (const c of d.tool_calls ?? []) {
@@ -94,6 +115,9 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
     }
     finish = choice.finish_reason ?? finish;
   }
+  reply.end();
+  const { text } = reply;
+  if (text !== sent) hooks.onText(text);
   if (!finish) throw new Error(`${label} stopped in the middle of its reply.`);
   if (finish === 'content_filter' && !text) throw new Error(`${label} declined to answer this.`);
   const real = calls.filter(Boolean);

@@ -10,6 +10,7 @@ import type { Pose } from './companion-state.ts';
 import { LANGUAGES, t, tc } from './i18n/index.ts';
 import { brandOf, Logo } from './Logo.tsx';
 import { same } from './ModelMenu.tsx';
+import { SafetyBox } from './Safety.tsx';
 import { AddKey } from './settings/Keys.tsx';
 import { Segments } from './settings/Looks.tsx';
 import { Bar, gb, marketed } from './settings/Models.tsx';
@@ -130,13 +131,14 @@ function Local({ current, onUse, onError }: { current: Target; onUse(x: Target):
       <dl className="needs">
         <div><dt>{t('Graphics card')}</dt><dd>{gpu ?? t('None found')}</dd></div>
         {vramGb > 0 && <div><dt>{t('Graphics memory')}</dt><dd>{marketed(vramGb)}</dd></div>}
-        <div><dt>{t('Memory')}</dt><dd>{marketed(ramGb)}</dd></div>
+        <div><dt>{t('Memory (RAM)')}</dt><dd>{marketed(ramGb)}</dd></div>
         {diskGb !== undefined && <div><dt>{t('Free space')}</dt><dd>{gb(diskGb)}</dd></div>}
       </dl>
       {!ollama?.ready && (
         <div className="notice"><p>{ollama?.installed ? t('Ollama is installed, but not running. Open it from the Start menu.') : t('First install Ollama, the free program that runs models. Then come back here.')}</p>
           <div className="row">{!ollama?.installed && <a className="button" href="https://ollama.com/download" target="_blank" rel="noreferrer">{t('Open {0}', 'ollama.com')}<ExternalLink size={14} /></a>}<button onClick={load}>{t('Check again')}</button></div></div>
       )}
+      {picks[0] && <SafetyBox safety={picks[0].safety} folded />}
       <h4>{t('These fit your PC')}</h4>
       <ul className="picks">
         {picks.map((c) => {

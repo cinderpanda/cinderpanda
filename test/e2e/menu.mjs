@@ -42,6 +42,7 @@ try {
   await page.getByRole('button', { name: 'Hide the browser' }).click();
   await button.click();
   await page.getByRole('menuitemradio', { name: 'DeepSeek' }).click();
+  await page.getByRole('button', { name: 'Without a key: paste and copy by hand' }).click();
   assert.match(await button.innerText(), /DeepSeek/);
   await page.getByLabel('Message Ember').fill('Hello');
   await page.keyboard.press('Enter');

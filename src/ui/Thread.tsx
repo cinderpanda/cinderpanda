@@ -16,9 +16,9 @@ import { Picture } from './pictures.tsx';
 // Luau, the language of Roblox Studio, is close enough to Lua to share its colours.
 const LANGUAGES = { ...common, powershell, lua, luau: lua };
 
-interface ThreadProps { messages: Message[]; nameOf(t: Target): string; drafts: Record<string, string>; id: string; children(task: Task, last: boolean): ReactNode }
+interface ThreadProps { messages: Message[]; nameOf(t: Target): string; drafts: Record<string, string>; id: string; reasoning?: boolean; children(task: Task, last: boolean): ReactNode }
 
-export function Thread({ messages, drafts, id, nameOf, children }: ThreadProps) {
+export function Thread({ messages, drafts, id, nameOf, reasoning, children }: ThreadProps) {
   const ref = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -42,7 +42,7 @@ export function Thread({ messages, drafts, id, nameOf, children }: ThreadProps) 
       <div className="column" ref={inner}>
         {messages.map((m) => (m.role === 'user'
           ? <UserMessage key={m.id} message={m} />
-          : <Reply key={m.id} message={m} by={m.task && nameOf(m.task)} draft={m.task && drafts[m.task.id]}>{m.task && children(m.task, m === messages.at(-1))}</Reply>))}
+          : <Reply key={m.id} message={m} reasoning={reasoning} by={m.task && nameOf(m.task)} draft={m.task && drafts[m.task.id]}>{m.task && children(m.task, m === messages.at(-1))}</Reply>))}
       </div>
     </div>
   );
@@ -60,14 +60,14 @@ function UserMessage({ message: m }: { message: Message }) {
 }
 
 // One task is always one reply, however many rounds and tools it took.
-function Reply({ message: m, by, draft, children }: { message: Message; by?: string; draft?: string; children: ReactNode }) {
+function Reply({ message: m, by, draft, reasoning, children }: { message: Message; reasoning?: boolean; by?: string; draft?: string; children: ReactNode }) {
   const live = !!m.task && !isFinal(m.task.state);
   const text = live ? draft : m.content;
   const body = useRef<HTMLDivElement>(null);
   return (
     <article className={`reply${live ? ' live' : ''}`}>
       {m.intro && <Prose text={m.intro} />}
-      {m.task && <Activity task={m.task} writing={!!text?.trim()} />}
+      {m.task && <Activity task={m.task} writing={!!text?.trim()} reasoning={reasoning} />}
       {text && <div ref={body}><Prose text={text} /></div>}
       {children}
       {!live && m.content && <footer className="reply-foot"><CopyButton label={t('Copy message')} text={() => ({ text: m.content, html: body.current ? cleanHtml(body.current) : undefined })} />{by && <span>{by}</span>}</footer>}
@@ -89,9 +89,10 @@ export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
     if (ask) api('suggestModel', { taskId: task.id }).then((b) => { if (!gone) setBetter(b); }, () => {}); // only a hint
     return () => { gone = true; };
   }, [ask, task.id]);
-  if (!final || (task.state === 'COMPLETED' && !(noTools && better))) return null;
-  const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Ember closed before this was finished.'), COMPLETED: m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
-  const done = task.state === 'COMPLETED';
+  const limit = task.state === 'COMPLETED' && last ? task.unfinished : undefined; // answered, but not done
+  if (!final || (task.state === 'COMPLETED' && !limit && !(noTools && better))) return null;
+  const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Ember closed before this was finished.'), COMPLETED: limit ? `${limit} What was done so far is saved.` : m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
+  const done = task.state === 'COMPLETED' && !limit;
   return (
     <div className={`outcome${task.state === 'FAILED' ? ' bad' : ''}`}>
       <span>{tc(text)}</span>

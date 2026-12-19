@@ -1,10 +1,13 @@
 import { m, t, tc } from '../i18n/index.ts';
-import { Brain, Check, Download, ExternalLink, Eye, Search, Trash2, Wrench, X } from 'lucide-react';
+import { Brain, Check, Download, ExternalLink, Eye, KeyRound, Lock, Search, Trash2, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Category, Download as Progress, ModelCard, ModelLibrary, Target } from '../../shared/types.ts';
+import type { Category, Download as Progress, ModelCard, ModelFound, ModelLibrary, Target } from '../../shared/types.ts';
+import { cloudForSite } from '../../shared/cloud.ts';
 import { api, onEvent } from '../bridge.ts';
+import { Locked } from '../Locked.tsx';
 import { brandOf, Logo } from '../Logo.tsx';
 import { priceText, same } from '../ModelMenu.tsx';
+import { SafetyBox } from '../Safety.tsx';
 
 const FILTERS: [Category | 'all', string][] = [
   ['all', m('All')], ['local', m('Local')], ['cloud', m('Cloud')], ['coding', m('Coding')], ['reasoning', m('Reasoning')], ['general', m('General')], ['fast', m('Fast')], ['lightweight', m('Lightweight')], ['experimental', m('Experimental')],
@@ -15,9 +18,9 @@ export const marketed = (n: number) => `${Math.round((n * 1e9) / 2 ** 30)} GB`; 
 const logoOf = (c: ModelCard) => (c.provider === 'relay' ? { chatgpt: 'openai' }[c.model] ?? c.model : brandOf(c.model));
 const idOf = (c: ModelCard) => `${c.provider}/${c.model}`;
 
-interface Props { current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onError(e: unknown): void }
+interface Props { current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onKeys(site?: string): void; onError(e: unknown): void }
 
-export function Models({ current, running, onUse, onSwitch, onError }: Props) {
+export function Models({ current, running, onUse, onSwitch, onKeys, onError }: Props) {
   const [lib, setLib] = useState<ModelLibrary>();
   const [downloads, setDownloads] = useState<Record<string, Progress>>({});
   const [query, setQuery] = useState('');
@@ -41,7 +44,7 @@ export function Models({ current, running, onUse, onSwitch, onError }: Props) {
 
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return (lib?.cards ?? []).filter((c) => (filter === 'all' || c.categories.includes(filter)) && (big || c.ready || c.fit?.level !== 'no')
+    return (lib?.cards ?? []).filter((c) => (filter === 'all' || c.categories.includes(filter)) && (big || c.ready || c.lock || c.fit?.level !== 'no')
       && words.every((w) => `${c.label} ${c.model} ${c.maker} ${c.runtime} ${c.categories.join(' ')}`.toLowerCase().includes(w)));
   }, [lib, query, filter, big]);
   if (!lib) return <p className="loading">{t('Looking for models')}</p>;
@@ -50,7 +53,7 @@ export function Models({ current, running, onUse, onSwitch, onError }: Props) {
     [m('Ready on this PC'), shown.filter((c) => c.ready && c.categories.includes('local'))],
     [m('With your API keys'), shown.filter((c) => c.categories.includes('cloud') && c.provider !== 'relay')],
     [m('Through websites'), shown.filter((c) => c.provider === 'relay')],
-    [m('Download to this PC'), shown.filter((c) => !c.ready)],
+    [m('Download to this PC'), shown.filter((c) => !c.ready && !c.lock)],
   ] as const).filter(([, l]) => l.length);
   const card = shown.find((c) => idOf(c) === picked) ?? groups[0]?.[1][0];
   const hidden = lib.cards.filter((c) => !c.ready && c.fit?.level === 'no').length;
@@ -73,7 +76,7 @@ export function Models({ current, running, onUse, onSwitch, onError }: Props) {
                   <button key={idOf(c)} className={`model-row${c === card ? ' on' : ''}`} aria-current={c === card || undefined} onClick={() => setPicked(idOf(c))}>
                     <span className="model-name"><Logo brand={logoOf(c)} size={16} />{c.label}{same(c, current) && <Check size={14} aria-label={t('In use')} />}</span>
                     <small>{c.maker || c.runtime}</small>
-                    <span className="model-side">{d && !d.error ? `${Math.floor(d.percent ?? 0)}%` : c.fit && !c.ready ? <em className={`fit ${c.fit.level}`}>{t(FIT[c.fit.level])}</em> : c.price || c.free ? priceText(c) : gb(c.sizeGb)}</span>
+                    <span className="model-side">{c.lock ? <Lock size={14} aria-label={t('locked')} /> : d && !d.error ? `${Math.floor(d.percent ?? 0)}%` : c.fit && !c.ready ? <em className={`fit ${c.fit.level}`}>{t(FIT[c.fit.level])}</em> : c.price || c.free ? priceText(c) : gb(c.sizeGb)}</span>
                   </button>
                 );
               })}
@@ -83,7 +86,7 @@ export function Models({ current, running, onUse, onSwitch, onError }: Props) {
           {hidden > 0 && <label className="tick"><input type="checkbox" checked={big} onChange={(e) => setBig(e.target.checked)} />{t('Show {0} models too big for this PC', hidden)}</label>}
           <AddByName onAdd={(model) => { api('download', { model }).catch(onError); }} downloads={downloads} known={lib.cards} />
         </div>
-        {card && <Details key={idOf(card)} card={card} progress={downloads[card.model]} inUse={same(card, current)} running={running} onUse={() => onUse({ provider: card.provider, model: card.model })} onSwitch={() => onSwitch({ provider: card.provider, model: card.model })} onError={onError}
+        {card && <Details key={idOf(card)} card={card} progress={downloads[card.model]} inUse={same(card, current)} running={running} onUse={() => onUse({ provider: card.provider, model: card.model })} onSwitch={() => onSwitch({ provider: card.provider, model: card.model })} onKeys={onKeys} onError={onError}
           clear={() => setDownloads(({ [card.model]: _, ...rest }) => rest)} />}
       </div>
       <footer className="runtimes">
@@ -96,9 +99,9 @@ export function Models({ current, running, onUse, onSwitch, onError }: Props) {
   );
 }
 
-interface DetailsProps { card: ModelCard; progress?: Progress; inUse: boolean; running: boolean; onUse(): void; onSwitch(): void; onError(e: unknown): void; clear(): void }
+interface DetailsProps { card: ModelCard; progress?: Progress; inUse: boolean; running: boolean; onUse(): void; onSwitch(): void; onKeys(site?: string): void; onError(e: unknown): void; clear(): void }
 
-function Details({ card: c, progress, inUse, running, onUse, onSwitch, onError, clear }: DetailsProps) {
+function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, onError, clear }: DetailsProps) {
   const [sure, setSure] = useState(false);
   const facts = [[m('Parameters'), c.params], [m('Compression'), c.quant], [m('Download'), gb(c.sizeGb)], [m('Memory in use'), c.fit && t('about {0}', gb(c.fit.needsGb))], [m('Takes in at once'), c.context && t('{0}K tokens', Math.round(c.context / 1000))], [m('Runs with'), c.runtime], [m('Price per million tokens'), priceText(c)]].filter(([, v]) => v);
   const start = () => { clear(); api('download', { model: c.model }).catch(onError); };
@@ -112,16 +115,19 @@ function Details({ card: c, progress, inUse, running, onUse, onSwitch, onError, 
         {c.caps.thinking && <li><Brain size={14} />{t('Can think first')}</li>}
         {c.caps.vision && <li title={t('Pictures you attach and browser screenshots go to this model')}><Eye size={14} />{t('Sees pictures')}</li>}
       </ul>
+      {c.lock && <Locked target={{ provider: c.provider, model: c.model }} lock={c.lock} onKeys={() => onKeys()} />}
       {c.fit && <p className={`fit-line ${c.fit.level}`}>{tc(c.fit.text)}.</p>}
+      <SafetyBox safety={c.safety} />
       <h4>{t('Good at')}</h4><p>{tc(c.strengths)}</p>
       <h4>{t('Keep in mind')}</h4><p>{tc(c.limits)}</p>
       {c.provider === 'ollama' && <p className="tested">{c.tested ? tc(c.tested) : t('Not tested with Ember yet.')}</p>}
       {facts.length > 1 && <dl>{facts.map(([k, v]) => <div key={k as string}><dt>{t(k as string)}</dt><dd>{v}</dd></div>)}</dl>}
       <div className="model-actions">
-        {c.ready && <button className="primary" disabled={inUse} onClick={onUse}>{inUse ? t('In use') : running ? t('Use for the next message') : t('Use this model')}</button>}
+        {c.provider === 'relay' && cloudForSite(c.model) && <button className="primary" onClick={() => onKeys(c.model)}><KeyRound size={15} />{t('Set up with an API key')}</button>}
+        {c.ready && <button className={c.provider === 'relay' ? '' : 'primary'} disabled={inUse} onClick={onUse}>{inUse ? t('In use') : c.provider === 'relay' ? t('Use by hand: paste and copy') : running ? t('Use for the next message') : t('Use this model')}</button>}
         {c.ready && running && !inUse && <button onClick={onSwitch} title={t('The new model takes over where the current one is')}>{t('Switch the running task')}</button>}
         {c.downloadable && !busy && <button className={c.fit?.level === 'no' ? '' : 'primary'} onClick={start}><Download size={15} />{t('Download {0}', gb(c.sizeGb))}</button>}
-        {!c.ready && !c.downloadable && <p>{t('Install Ollama first. It\'s the program that runs this model.')}</p>}
+        {!c.ready && !c.lock && !c.downloadable && <p>{t('Install Ollama first. It\'s the program that runs this model.')}</p>}
         {busy && <><Bar progress={progress} /><button className="icon" onClick={() => { api('cancelDownload', { model: c.model }).catch(onError); }} aria-label={t('Stop the download')} title={t('Stop. You can continue later')}><X size={16} /></button></>}
         {c.ready && c.provider === 'ollama' && (sure
           ? <><button className="danger" onClick={() => { api('deleteModel', { model: c.model }).catch(onError); }}>{t('Delete {0}', gb(c.sizeGb))}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>
@@ -136,14 +142,26 @@ export function Bar({ progress: p }: { progress: Progress }) {
   return <div className="bar" role="progressbar" aria-valuenow={Math.round(p.percent ?? 0)} aria-valuemin={0} aria-valuemax={100} aria-label={t('Download')}><span><i style={{ width: `${p.percent ?? 2}%` }} /></span><small>{tc(p.status)}{p.percent !== undefined && ` ${Math.floor(p.percent)}%`}</small></div>;
 }
 
-// Anything else in Ollama's library.
+// Anything else in Ollama's library. Its size and where it comes from are shown before anything is downloaded.
 function AddByName({ onAdd, downloads, known }: { onAdd(m: string): void; downloads: Record<string, Progress>; known: ModelCard[] }) {
   const [name, setName] = useState('');
+  const [found, setFound] = useState<ModelFound>();
+  const [state, setState] = useState<{ busy?: boolean; problem?: string }>({});
   const others = Object.values(downloads).filter((d) => !known.some((c) => c.model === d.model));
+  const look = () => {
+    if (!name.trim() || state.busy) return;
+    setFound(undefined); setState({ busy: true });
+    api('lookUpModel', { model: name.trim() }).then((f) => { setFound(f); setState({}); }, (e) => setState({ problem: String((e as Error).message) }));
+  };
   return (
-    <form className="add-model" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onAdd(name.trim()); setName(''); } }}>
+    <form className="add-model" onSubmit={(e) => { e.preventDefault(); look(); }}>
       <label htmlFor="add-model">{t('Another model from {0}', '').trim()} <a href="https://ollama.com/search" target="_blank" rel="noreferrer">ollama.com</a></label>
-      <div className="row"><input id="add-model" value={name} onChange={(e) => setName(e.target.value)} placeholder="name:size" spellCheck={false} /><button disabled={!name.trim()}>{t('Download')}</button></div>
+      <div className="row"><input id="add-model" value={name} onChange={(e) => { setName(e.target.value); setFound(undefined); setState({}); }} placeholder="name:size" spellCheck={false} /><button disabled={!name.trim() || state.busy}>{state.busy ? t('Checking') : t('Check it')}</button></div>
+      {state.problem && <p className="problem" role="alert">{tc(state.problem)}</p>}
+      {found && (
+        <div className="notice"><p><b>{found.model}</b></p><SafetyBox safety={found.safety} />
+          <div className="row"><button type="button" className="primary" onClick={() => { onAdd(found.model); setName(''); setFound(undefined); }}><Download size={15} />{t('Download {0}', gb(found.sizeGb))}</button><button type="button" className="quiet" onClick={() => setFound(undefined)}>{t('Not now')}</button></div></div>
+      )}
       {others.map((d) => <div key={d.model} className="other-download"><b>{d.model}</b>{d.error ? <p className="problem">{tc(d.error)}</p> : <Bar progress={d} />}</div>)}
     </form>
   );

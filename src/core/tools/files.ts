@@ -35,6 +35,44 @@ async function readText(path: string): Promise<string> {
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 
+// Looks for the exact text first. People and models often search with several words that don't stand
+// next to each other anywhere, so the files with most of these words are kept as a second choice.
+// A word that only few files have counts more than one that is everywhere.
+function finder(text: string) {
+  const whole = text.toLowerCase();
+  const words = [...new Set(whole.match(/[\p{L}\p{N}_]{3,}/gu) ?? [])].slice(0, 12);
+  const exact: string[] = [];
+  const partly: { path: string; name: string; has: string[]; lines: { n: number; line: string; has: string[] }[] }[] = [];
+  const show = (path: string, lines: { n: number; line: string }[]) => `${path}\n${lines.map(({ n, line }) => `  ${n}: ${line.trim().slice(0, 180)}`).join('\n')}`;
+  return {
+    exact: () => exact.length,
+    look(path: string, body: string) {
+      const low = body.toLowerCase();
+      if (low.includes(whole)) {
+        const all = body.split('\n');
+        const at = low.split('\n').flatMap((l, i) => (l.includes(whole) ? [i] : [])).slice(0, 3);
+        exact.push(at.length ? show(path, at.map((i) => ({ n: i + 1, line: around(all[i], whole) }))) : path);
+        return;
+      }
+      if (exact.length || words.length < 2) return;
+      const has = words.filter((w) => low.includes(w));
+      if (!has.length) return;
+      const lines = body.split('\n').flatMap((line, i) => { const l = line.toLowerCase(); const h = has.filter((w) => l.includes(w)); return h.length ? [{ n: i + 1, line: around(line, h[0]), has: h }] : []; });
+      partly.push({ path, name: basename(path).toLowerCase(), has, lines: lines.sort((a, b) => b.has.length - a.has.length || a.n - b.n).slice(0, 12) });
+    },
+    result() {
+      if (exact.length) return exact.join('\n');
+      if (!partly.length) return 'No matches.';
+      const worth = new Map(words.map((w) => [w, Math.log(1 + partly.length / Math.max(1, partly.filter((p) => p.has.includes(w)).length))]));
+      const sum = (list: string[]) => list.reduce((n, w) => n + worth.get(w)!, 0);
+      const best = partly.map((p) => { const lines = p.lines.sort((a, b) => sum(b.has) - sum(a.has) || a.n - b.n).slice(0, 2); return { p, lines, score: sum(p.has) + sum(lines[0].has) + 2 * sum(words.filter((w) => p.name.includes(w))) }; }).sort((a, b) => b.score - a.score).slice(0, 15);
+      return `No file contains exactly this text. These contain some of the words, the best match first:\n${best.map(({ p, lines }) => show(p.path, lines.sort((a, b) => a.n - b.n))).join('\n')}`;
+    },
+  };
+}
+// Long lines, such as in packed files, are cut to the part that matters.
+const around = (line: string, what: string) => { const at = line.toLowerCase().indexOf(what); return at > 120 ? `…${line.slice(at - 60)}` : line; };
+
 export function fileTools(backupDir: string): Tool[] {
   // Replaces a file in one move, after keeping a copy of the old version. `before` is what the
   // user saw when approving; if the file changed since then, nothing is written.
@@ -101,22 +139,23 @@ export function fileTools(backupDir: string): Tool[] {
       },
     },
     {
-      name: 'search_files', kind: 'files', doing: 'searching', description: 'Find files under a folder by name, by the text inside them, or both.',
+      name: 'search_files', kind: 'files', doing: 'searching', description: 'Find files under a folder by name, by the text inside them, or both. Shows the lines that match.',
       params: {
         folder: { type: 'string', required: true, description: 'Where to look, including subfolders' },
-        name: { type: 'string', description: 'File name or part of it. * matches anything' },
-        text: { type: 'string', description: 'Text the file must contain' },
+        name: { type: 'string', description: 'File name or part of it. * matches anything, a comma separates several' },
+        text: { type: 'string', description: 'Text to find. Several words: files with exactly this text, otherwise those with most of the words' },
       },
       async plan({ folder, name, text }) {
         if (!name && !text) throw new ToolError('Give a name, some text, or both.');
         const root = await resolvePath(folder);
         const what = [name && `named "${name}"`, text && `containing "${text}"`].filter(Boolean).join(' ');
-        const pattern = name && new RegExp(name.split('*').map((s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*'), 'i');
+        const pattern = name && new RegExp(name.split(/\s*,\s*/).filter(Boolean).map((part: string) => part.split('*').map((s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')).join('|'), 'i');
         return {
           title: `Searching ${basename(root) || root} for files ${what}`.slice(0, 140), input: root, ...reading(root, root),
           async run(signal) {
             const until = Date.now() + 20_000;
             const hits: string[] = [];
+            const find = text && finder(text);
             const queue = [root];
             let stopped = '';
             while (queue.length) {
@@ -129,12 +168,11 @@ export function fileTools(backupDir: string): Tool[] {
                 if (e.isDirectory()) { if (!SKIP.has(e.name.toLowerCase()) && !isSensitive(full)) queue.push(full); continue; }
                 if (!e.isFile() || isSensitive(full) || (pattern && !pattern.test(e.name))) continue;
                 if (!text) { hits.push(full); continue; }
-                const body = await readText(full).catch(() => '');
-                const at = body.toLowerCase().indexOf(text.toLowerCase());
-                if (at >= 0) hits.push(`${full}:${body.slice(0, at).split('\n').length}`);
+                find.look(full, await readText(full).catch(() => ''));
+                if (find.exact() >= 60) queue.length = 0;
               }
             }
-            return [hits.length ? hits.join('\n') : 'No matches.', stopped].filter(Boolean).join('\n');
+            return [find ? find.result() : hits.length ? hits.join('\n') : 'No matches.', find && find.exact() >= 60 ? 'Stopped at 60 files.' : '', stopped].filter(Boolean).join('\n');
           },
         };
       },

@@ -4,9 +4,10 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 import { CATALOG, SITE_NOTES } from '../src/core/models/catalog.ts';
-import { CLOUD, detectKey } from '../src/shared/cloud.ts';
+import { CLOUD, detectKey, TIER_LABEL } from '../src/shared/cloud.ts';
 import { MODES, OPS, RISK_LABEL } from '../src/shared/permissions.ts';
 import { DEPTH, EFFORT_LABEL, explainDepth } from '../src/shared/thinking.ts';
+import { MEMORY_KINDS } from '../src/shared/types.ts';
 
 const texts = new Set();
 const NAMES = new Set(['Ember', 'Ollama', 'llama.cpp', 'Roblox Studio', 'PowerShell', 'Ctrl N', 'Ultra', 'Max']); // the same in every language
@@ -27,7 +28,7 @@ export function collect() {
   }
   for (const x of Object.values(MODES)) [x.label, x.short, x.note].forEach((y) => texts.add(y));
   for (const x of Object.values(OPS)) [x.group, x.label, x.note].forEach((y) => y && texts.add(y));
-  for (const x of [...Object.values(RISK_LABEL), ...Object.values(EFFORT_LABEL)]) texts.add(x);
+  for (const x of [...Object.values(RISK_LABEL), ...Object.values(EFFORT_LABEL), ...Object.values(TIER_LABEL), ...Object.values(MEMORY_KINDS).map((x) => x.label)]) texts.add(x);
   for (const x of Object.values(DEPTH)) { texts.add(x.label); texts.add(x.note); }
   for (const [d, e] of [['max', ['none', 'on']], ['none', ['on']], ['max', []]]) texts.add(explainDepth(d, e, '{0}'));
   texts.add('{0} has no level for {1}. It uses its nearest one: {2}.'); texts.add('{0} can\'t switch thinking off. It uses its lowest level: {1}.');

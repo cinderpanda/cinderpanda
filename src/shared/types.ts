@@ -19,7 +19,7 @@ export const FINAL_STATES: TaskState[] = ['COMPLETED', 'FAILED', 'CANCELLED', 'I
 export const isFinal = (s: TaskState) => FINAL_STATES.includes(s);
 
 export type StepStatus = 'running' | 'waiting' | 'ok' | 'failed' | 'denied' | 'blocked' | 'cancelled' | 'unknown';
-export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image' | 'plan';
+export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image' | 'plan' | 'memory';
 // What a tool is doing, for the companion's animation.
 export type Doing = 'searching' | 'reading' | 'coding' | 'executing';
 
@@ -39,13 +39,46 @@ export interface Step {
   doing?: Doing; // only known while the task runs
   input?: string; // what was requested, e.g. the script
   output?: string; // what came back
-  note?: string; // thinking: what the mode really meant for this model. Never what it thought
+  note?: string; // thinking: what the mode really meant for this model
+  reasoning?: string; // only what the provider offers people to read, and only if the user switched it on
   images?: ImageRef[];
   startedAt: number;
   finishedAt?: number;
 }
 
 export interface PlanItem { text: string; state: 'open' | 'now' | 'done' }
+
+// What Ember keeps about a task apart from the conversation, so the goal can't get lost.
+export interface TaskNotes {
+  goal: string; // the request in the user's words
+  done: string[];
+  found: string[]; // discoveries and decisions the model wrote down
+  failed: string[]; // what didn't work, and why
+  rounds: number; // model replies used, and allowed
+  of: number;
+}
+
+// What a model on this PC took, measured while it worked. Missing values could not be measured.
+export interface LocalUse {
+  replies: number; input: number; output: number; // tokens
+  ms: number; // from the question to the last word, summed up
+  readMs?: number; writeMs?: number; // the program's own times for reading the question and for writing
+  cpuMs?: number; // processor time of the model's program, over all cores
+  gpuMs?: number; // time the graphics card was busy, whatever kept it busy
+  gpuSeenMs?: number; // how long the card was watched, to get an average
+  ramPeakGb?: number; vramPeakGb?: number; // highest seen: the program's memory, and the card's as a whole
+  wattHours?: number; // of the graphics card
+}
+// One look at the PC while a local model works.
+export interface Load {
+  taskId: string; conversationId: string; engine: string;
+  cpu?: number; gpu?: number; // percent
+  ramGb?: number; ramOfGb?: number; vramGb?: number; vramOfGb?: number;
+  gpuMemory?: number; // how busy the card's memory is, in percent. Not how full
+  engineCpu?: number; engineRamGb?: number; // the model's program alone
+  watts?: number; celsius?: number;
+  tokens: number; perSecond?: number; // of the reply being written, counted as it arrives
+}
 
 export interface Task {
   id: string;
@@ -57,7 +90,10 @@ export interface Task {
   error?: string;
   depth?: Depth; // missing in tasks from before the six modes
   plan?: PlanItem[];
-  usage?: { input: number; output: number }; // tokens, as the provider counted them
+  notes?: TaskNotes;
+  unfinished?: string; // it ended with an answer, but at a limit. Says which one
+  usage?: { input: number; output: number; readMs?: number; writeMs?: number }; // tokens, as the provider counted them, and its own times
+  use?: LocalUse;
   waited?: number; // milliseconds spent waiting for the user
   startedAt: number;
   finishedAt?: number;
@@ -121,8 +157,11 @@ export interface RelayRequest {
   images: ImageRef[]; // pictures the user should attach by hand
 }
 
+// What of a model's reasoning the user may look at. summary: written by the provider for people to
+// read. notes: what a model on this PC wrote down while thinking. Missing: nothing is offered.
+export type ReasoningKind = 'summary' | 'notes';
 export interface Caps { tools: boolean; thinking: boolean; vision: boolean }
-export interface ModelInfo { id: string; label: string; caps: Caps; efforts?: Effort[]; sizeGb?: number; params?: string; quant?: string; context?: number; free?: boolean; price?: [number, number] }
+export interface ModelInfo { id: string; label: string; caps: Caps; efforts?: Effort[]; reasoning?: ReasoningKind; lock?: string; checking?: boolean; sizeGb?: number; params?: string; quant?: string; context?: number; free?: boolean; price?: [number, number] }
 
 export interface ProviderStatus {
   id: string;
@@ -139,6 +178,11 @@ export interface ProviderStatus {
 export interface Hardware { gpu?: string; vramGb: number; ramGb: number; diskGb?: number }
 export type Category = 'local' | 'cloud' | 'coding' | 'reasoning' | 'general' | 'fast' | 'lightweight' | 'experimental';
 export interface Fit { level: 'good' | 'tight' | 'slow' | 'no'; text: string; needsGb: number }
+
+// Whether a model keeps chats on this PC, and what was really checked.
+export interface SafetyPoint { kind: 'good' | 'note' | 'warn'; text: string }
+export interface Safety { stays: 'here' | 'leaves' | 'unknown'; points: SafetyPoint[] }
+export interface ModelFound { model: string; sizeGb: number; safety: Safety } // looked up, not downloaded
 
 // One row of the model browser.
 export interface ModelCard {
@@ -159,9 +203,12 @@ export interface ModelCard {
   sizeGb?: number;
   context?: number;
   efforts?: Effort[];
+  reasoning?: ReasoningKind;
+  lock?: string; // why the user's key can't use it
   free?: boolean;
   price?: [number, number];
   fit?: Fit;
+  safety: Safety;
 }
 export interface Download { model: string; status: string; percent?: number; error?: string }
 export interface ModelLibrary { cards: ModelCard[]; runtimes: ProviderStatus[]; hardware: Hardware; downloads: Download[] }
@@ -204,6 +251,27 @@ export interface Typography {
 }
 export interface CustomFont { family: string; file: string }
 
+// ---- memory across chats ----
+// model: what the kind is called for the model. The labels are for the settings page.
+export const MEMORY_KINDS = {
+  wish: { label: 'How you want Ember to work', model: 'a standing preference or instruction' },
+  project: { label: 'Projects', model: 'something the user is working on' },
+  setup: { label: 'Your setup', model: 'devices, programs, configuration' },
+  decision: { label: 'Decisions', model: 'something the user settled on' },
+  fact: { label: 'Other', model: 'anything else that lasts' },
+} as const;
+export type MemoryKind = keyof typeof MEMORY_KINDS;
+export interface Memory { id: string; text: string; kind: MemoryKind; by: 'ember' | 'user'; from?: string; createdAt: number; updatedAt: number } // from: the chat it came from
+export interface MemorySettings {
+  on: boolean;
+  auto: boolean; // Ember may add memories by itself
+  cloud: boolean; // memories may go to cloud models and websites
+  focus: string; // what the user wants remembered, in their words
+  never: string; // and what not
+}
+// What one chat has used so far.
+export interface ChatUse { local?: LocalUse; cloud?: { replies: number; input: number; output: number } }
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark';
   provider: string;
@@ -219,6 +287,9 @@ export interface Settings {
   companion: { show: boolean; calm: boolean };
   roblox: boolean;
   keepScreenshots: boolean; // of Ember's browser, in the chat
+  reasoning: boolean; // show what providers offer about a model's reasoning
+  monitor: boolean; // show what a local model uses while it works
+  memory: MemorySettings;
   browserWidth: number; // share of the window, in percent
 }
 
@@ -237,7 +308,9 @@ export type CoreEvent =
   | { type: 'relay'; relay: RelayRequest }
   | { type: 'relay-closed'; taskId: string }
   | { type: 'download'; download: Download; done: boolean }
-  | { type: 'models' };
+  | { type: 'models' }
+  | { type: 'load'; load: Load | null } // null: no local model is working any more
+  | { type: 'memories' };
 
 export interface Decision { approvalId: string; choice: 'once' | 'conversation' | 'always' | 'deny' }
 
@@ -260,6 +333,7 @@ export interface Api {
   exportMarkdown(p: { conversationId: string }): { name: string; text: string };
   providers(): ProviderStatus[];
   library(): ModelLibrary;
+  lookUpModel(p: { model: string }): ModelFound;
   download(p: { model: string }): void;
   cancelDownload(p: { model: string }): void;
   deleteModel(p: { model: string }): void;
@@ -286,6 +360,12 @@ export interface Api {
   refreshCloud(p: { id: string }): CloudConnection;
   showCloudModels(p: { id: string; shown: string[] }): CloudConnection;
   addCloudModel(p: { id: string; model: string }): CloudConnection;
+  checkCloudModel(p: { id: string; model: string }): CloudConnection; // tries one model out again
+  chatUse(p: { conversationId: string }): ChatUse;
+  memories(): Memory[];
+  saveMemory(p: { id?: string; text: string; kind?: MemoryKind }): Memory;
+  deleteMemory(p: { id: string }): void;
+  clearMemories(): void;
   startRelayTest(p: { site: string }): { taskId: string };
 }
 export type ApiMethod = keyof Api;
