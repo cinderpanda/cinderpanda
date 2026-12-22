@@ -1887,5 +1887,16 @@
  "If a translation says something different, the English text counts.": "翻訳の内容が異なる場合は、英語の文章が優先されます。",
  "Questions about these terms? You can reach the person who makes Cinderpanda on GitHub, under the name cinderpanda.": "この利用規約について質問がありますか？ Cinderpanda の作者には、GitHub の cinderpanda という名前で連絡できます。",
  "Read and accept the terms first.": "先に利用規約を読んで同意してください。",
- "The terms were updated just now. Please read the new ones.": "利用規約がたった今更新されました。新しいものを読んでください。"
+ "The terms were updated just now. Please read the new ones.": "利用規約がたった今更新されました。新しいものを読んでください。",
+ "Versions": "バージョン",
+ "Earlier version": "前のバージョン",
+ "Version {0} of {1}": "バージョン {0} / {1}",
+ "Later version": "次のバージョン",
+ "Edit message": "メッセージを編集",
+ "The messages after this one move to the earlier version. You can go back to it at any time.": "これより後のメッセージは前のバージョンに移ります。いつでも戻れます。",
+ "The earlier version is kept. You can go back to it at any time.": "前のバージョンは残ります。いつでも戻れます。",
+ "What Cinderpanda already did, such as changed files, is not undone.": "ファイルの変更など、Cinderpanda がすでに行ったことは元に戻りません。",
+ "Regenerate answer": "回答を作り直す",
+ "Cinderpanda did something for this answer that may have changed files, settings or something else. A new answer doesn't undo that, and Cinderpanda may do it again.": "この回答のために Cinderpanda が行ったことで、ファイルや設定などが変わった可能性があります。新しい回答を作っても元には戻らず、Cinderpanda が同じことをもう一度行う場合があります。",
+ "This message is not in the chat any more.": "このメッセージはもうチャットにありません。"
 }

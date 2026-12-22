@@ -650,3 +650,4 @@ Ember is now called Cinderpanda. Close Ember first, then start Cinderpanda again
 Your chats, keys and settings could not be copied from the Ember folder. Nothing was deleted or changed there. Make sure there is free space on the drive and start Cinderpanda again.
 Read and accept the terms first.
 The terms were updated just now. Please read the new ones.
+This message is not in the chat any more.

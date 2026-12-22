@@ -1887,5 +1887,16 @@
  "If a translation says something different, the English text counts.": "Si una traducción dice algo distinto, vale el texto en inglés.",
  "Questions about these terms? You can reach the person who makes Cinderpanda on GitHub, under the name cinderpanda.": "¿Preguntas sobre estas condiciones? Puedes contactar con la persona que hace Cinderpanda en GitHub, con el nombre cinderpanda.",
  "Read and accept the terms first.": "Primero lee y acepta las condiciones.",
- "The terms were updated just now. Please read the new ones.": "Las condiciones se acaban de actualizar. Lee las nuevas."
+ "The terms were updated just now. Please read the new ones.": "Las condiciones se acaban de actualizar. Lee las nuevas.",
+ "Versions": "Versiones",
+ "Earlier version": "Versión anterior",
+ "Version {0} of {1}": "Versión {0} de {1}",
+ "Later version": "Versión posterior",
+ "Edit message": "Editar mensaje",
+ "The messages after this one move to the earlier version. You can go back to it at any time.": "Los mensajes que siguen pasan a la versión anterior. Puedes volver a ella en cualquier momento.",
+ "The earlier version is kept. You can go back to it at any time.": "La versión anterior se conserva. Puedes volver a ella en cualquier momento.",
+ "What Cinderpanda already did, such as changed files, is not undone.": "Lo que Cinderpanda ya hizo, como cambiar archivos, no se deshace.",
+ "Regenerate answer": "Regenerar respuesta",
+ "Cinderpanda did something for this answer that may have changed files, settings or something else. A new answer doesn't undo that, and Cinderpanda may do it again.": "Para esta respuesta, Cinderpanda hizo algo que pudo cambiar archivos, ajustes u otras cosas. Una respuesta nueva no lo deshace, y Cinderpanda puede volver a hacerlo.",
+ "This message is not in the chat any more.": "Este mensaje ya no está en el chat."
 }

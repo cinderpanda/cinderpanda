@@ -1887,5 +1887,16 @@
  "If a translation says something different, the English text counts.": "如果译文的意思有所不同，以英文文本为准。",
  "Questions about these terms? You can reach the person who makes Cinderpanda on GitHub, under the name cinderpanda.": "对这些条款有疑问？你可以在 GitHub 上通过 cinderpanda 这个名字联系 Cinderpanda 的制作者。",
  "Read and accept the terms first.": "请先阅读并接受条款。",
- "The terms were updated just now. Please read the new ones.": "条款刚刚更新。请阅读新的条款。"
+ "The terms were updated just now. Please read the new ones.": "条款刚刚更新。请阅读新的条款。",
+ "Versions": "版本",
+ "Earlier version": "较早的版本",
+ "Version {0} of {1}": "第 {0} 个版本，共 {1} 个",
+ "Later version": "较新的版本",
+ "Edit message": "编辑消息",
+ "The messages after this one move to the earlier version. You can go back to it at any time.": "此消息之后的消息会归入较早的版本。你可以随时返回。",
+ "The earlier version is kept. You can go back to it at any time.": "较早的版本会保留。你可以随时返回。",
+ "What Cinderpanda already did, such as changed files, is not undone.": "Cinderpanda 已经做过的事情（例如更改文件）不会撤销。",
+ "Regenerate answer": "重新生成回答",
+ "Cinderpanda did something for this answer that may have changed files, settings or something else. A new answer doesn't undo that, and Cinderpanda may do it again.": "为了这个回答，Cinderpanda 做过的事情可能更改了文件、设置或其他内容。新的回答不会撤销这些更改，而且 Cinderpanda 可能会再做一次。",
+ "This message is not in the chat any more.": "此消息已不在聊天中。"
 }

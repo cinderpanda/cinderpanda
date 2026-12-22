@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS transcript (
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   task_id TEXT NOT NULL, entry TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS transcript_by_conversation ON transcript(conversation_id, seq);
+-- Which question follows which, only in chats where one was edited or answered again. Questions with the
+-- same previous one are versions of each other, and the chosen ones make up the chat that is shown.
+CREATE TABLE IF NOT EXISTS turns (
+  message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+  conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  previous TEXT NOT NULL, chosen INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS turns_by_conversation ON turns(conversation_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- Every decision of the guard, and what came of it. Not tied to chats, so it outlives them.
 CREATE TABLE IF NOT EXISTS audit (
@@ -131,10 +138,73 @@ export class Store {
   updateMessage(m: Message) {
     this.db.prepare('UPDATE messages SET intro = ?, content = ? WHERE id = ?').run(m.intro ?? null, m.content, m.id);
   }
-  getMessages(conversationId: string): Message[] {
+  // The chat as it is shown and as models see it. `all`: with the versions that are put aside.
+  getMessages(conversationId: string, all = false): Message[] {
     const rows = this.db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid')
       .all(conversationId) as Row[];
-    return rows.map((r) => this.toMessage(r));
+    const { shown, versions } = this.shape(conversationId);
+    return rows.filter((r) => all || !shown || shown.has(r.id)).map((r) => ({ ...this.toMessage(r), ...(versions.has(r.id) ? { versions: versions.get(r.id) } : {}) }));
+  }
+  // The newest time in a chat, so what comes next is always sorted behind it.
+  lastTime(conversationId: string): number { return Number((this.db.prepare('SELECT MAX(created_at) AS at FROM messages WHERE conversation_id = ?').get(conversationId) as Row).at ?? 0); }
+
+  // ---- versions ----
+  private questions(conversationId: string): string[] {
+    return (this.db.prepare("SELECT id FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY created_at, rowid").all(conversationId) as Row[]).map((r) => r.id);
+  }
+  // Which messages are shown. Without `shown` it is a plain chat and all of them are.
+  private shape(conversationId: string): { shown?: Set<string>; newest: string; versions: Map<string, { ids: string[]; at: number }> } {
+    const rows = this.db.prepare(`SELECT t.message_id, t.previous, t.chosen FROM turns t JOIN messages m ON m.id = t.message_id
+      WHERE t.conversation_id = ? ORDER BY m.created_at, m.rowid`).all(conversationId) as Row[];
+    const versions = new Map<string, { ids: string[]; at: number }>();
+    if (!rows.length) return { newest: '', versions };
+    const after = Map.groupBy(rows, (r) => r.previous as string);
+    for (const list of after.values()) if (list.length > 1) { const ids = list.map((r) => r.message_id as string); ids.forEach((id, at) => versions.set(id, { ids, at })); }
+    const path = new Set<string>();
+    let newest = '';
+    for (let next = after.get(''); next; next = after.get(newest)) {
+      const id = (next.find((r) => r.chosen) ?? next.at(-1)!).message_id as string;
+      if (path.has(id)) break; // can't happen, but must never hang
+      path.add(id);
+      newest = id;
+    }
+    // An answer belongs to the question before it.
+    const shown = new Set<string>();
+    let on = false;
+    for (const m of this.db.prepare('SELECT id, role FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid').all(conversationId) as Row[]) {
+      if (m.role === 'user') on = path.has(m.id);
+      if (on) shown.add(m.id);
+    }
+    return { shown, newest, versions };
+  }
+  private together<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+  // A question and its answer to be. With `replaces`, that question and all that followed it are put
+  // aside as an earlier version. Nothing is deleted.
+  addTurn(question: Message, answer: Message, task: Task, replaces?: string) {
+    this.together(() => {
+      const id = question.conversationId;
+      const add = this.db.prepare('INSERT INTO turns VALUES (?,?,?,?)');
+      let { shown, newest: previous } = this.shape(id);
+      if (replaces && !shown) { let before = ''; for (const q of this.questions(id)) { add.run(q, id, before, 1); before = q; } }
+      if (replaces) {
+        const old = this.db.prepare('SELECT previous FROM turns WHERE message_id = ? AND conversation_id = ?').get(replaces, id) as Row | undefined;
+        if (!old) throw new Error('This message is not in the chat any more.');
+        previous = old.previous;
+        this.db.prepare('UPDATE turns SET chosen = 0 WHERE conversation_id = ? AND previous = ?').run(id, previous);
+      }
+      this.addMessage(question);
+      this.addMessage(answer);
+      this.saveTask(task);
+      if (replaces || shown) add.run(question.id, id, previous, 1);
+    });
+  }
+  chooseVersion(messageId: string) {
+    const r = this.db.prepare('SELECT * FROM turns WHERE message_id = ?').get(messageId) as Row | undefined;
+    if (!r) throw new Error('This message is not in the chat any more.');
+    this.together(() => this.db.prepare('UPDATE turns SET chosen = (message_id = ?) WHERE conversation_id = ? AND previous = ?').run(messageId, r.conversation_id, r.previous));
   }
   getMessage(id: string): Message | undefined {
     const r = this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as Row | undefined;
@@ -207,7 +277,9 @@ export class Store {
   getTranscript(conversationId: string): { seq: number; taskId: string; entry: ModelMessage }[] {
     const rows = this.db.prepare('SELECT * FROM transcript WHERE conversation_id = ? ORDER BY seq')
       .all(conversationId) as Row[];
-    return rows.map((r) => ({ seq: r.seq, taskId: r.task_id, entry: JSON.parse(r.entry) }));
+    const { shown } = this.shape(conversationId);
+    const aside = new Set(shown && (this.db.prepare('SELECT id, message_id FROM tasks WHERE conversation_id = ?').all(conversationId) as Row[]).filter((t) => !shown.has(t.message_id)).map((t) => t.id));
+    return rows.filter((r) => !aside.has(r.task_id)).map((r) => ({ seq: r.seq, taskId: r.task_id, entry: JSON.parse(r.entry) }));
   }
 
   // ---- the guard's record ----
@@ -225,14 +297,16 @@ export class Store {
   }
   clearAudit() { this.db.exec('DELETE FROM audit'); }
 
-  // Every picture a chat uses, so they can be deleted with it.
-  // The documents attached in a chat, or in all of them.
-  docsOf(conversationId?: string): DocRef[] {
-    const rows = this.db.prepare(`SELECT extra FROM messages WHERE extra LIKE '%"docs":%' ${conversationId ? 'AND conversation_id = ?' : ''} ORDER BY created_at`).all(...(conversationId ? [conversationId] : [])) as Row[];
-    return rows.flatMap((r) => (JSON.parse(r.extra) as { docs?: DocRef[] }).docs ?? []);
+  // The documents attached in a chat, or in all of them, with the versions that are put aside. `shown`: without those.
+  docsOf(conversationId?: string, shown = false): DocRef[] {
+    const now = shown && conversationId ? this.shape(conversationId).shown : undefined;
+    const rows = this.db.prepare(`SELECT id, extra FROM messages WHERE extra LIKE '%"docs":%' ${conversationId ? 'AND conversation_id = ?' : ''} ORDER BY created_at`).all(...(conversationId ? [conversationId] : [])) as Row[];
+    const all = rows.filter((r) => !now || now.has(r.id)).flatMap((r) => (JSON.parse(r.extra) as { docs?: DocRef[] }).docs ?? []);
+    return [...new Map(all.map((d) => [d.id, d])).values()]; // versions of a question share theirs
   }
+  // Every picture a chat uses, so they can be deleted with it.
   imagesOf(conversationId: string): ImageRef[] {
-    return this.getMessages(conversationId).flatMap((m) => [...(m.images ?? []), ...(m.task?.steps.flatMap((s) => s.images ?? []) ?? [])]);
+    return this.getMessages(conversationId, true).flatMap((m) => [...(m.images ?? []), ...(m.task?.steps.flatMap((s) => s.images ?? []) ?? [])]);
   }
 
   // ---- code workspace ----

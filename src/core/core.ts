@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
 import { PROMPT_MODES } from '../shared/types.ts';
-import type { Api, ApiMethod, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
+import type { Api, ApiMethod, ChatUse, CoreEvent, DocRef, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
 import { Fonts } from './fonts.ts';
@@ -107,7 +107,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
         return undefined;
       },
     }, (list) => pictureTools(images, list), {
-      documents: (chat) => documentTools(saver(backups), { chat, viewer, scans, attached: papers.shelf(() => store.docsOf(chat)), print: host.print && ((html, options, signal) => host.print!(html, options, signal)) }),
+      documents: (chat) => documentTools(saver(backups), { chat, viewer, scans, attached: papers.shelf(() => store.docsOf(chat, true)), print: host.print && ((html, options, signal) => host.print!(html, options, signal)) }),
       files: () => organizerTools(moves, dataDir),
       pc: () => [...pcTools, folderOverview(dataDir)],
     },
@@ -144,7 +144,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     lift: (id, answer) => workspace.lift(id, answer),
     files: (id, room) => workspace.contents(id, room),
     fuller: (id, entries, room) => {
-      const docs = store.docsOf(id);
+      const docs = store.docsOf(id, true);
       const newest = entries.findLast((e) => e.entry.role === 'user' && e.entry.content !== withoutDocuments(e.entry.content));
       return !newest || !docs.length ? entries : entries.map((e) => (e === newest ? { ...e, entry: { ...e.entry, content: papers.fuller(e.entry.content, docs, room) } as typeof e.entry } : e));
     },
@@ -190,27 +190,34 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     }),
     conversations: ({ query }) => store.listConversations(query),
     messages: ({ conversationId }) => store.getMessages(conversationId),
-    async send({ conversationId, text, images: pictures = [], files = [], docs: given = [], provider, model, depth }) {
+    async send({ conversationId, replaces, text, images: pictures = [], files = [], docs: given = [], provider, model, depth }) {
       const clean = text.trim();
+      const chat = conversationId ? store.getMessages(conversationId) : [];
+      const at = replaces ? chat.findIndex((m) => m.id === replaces && m.role === 'user') : chat.length;
+      if (at < 0) throw new Error('This message is not in the chat any more.');
+      if (conversationId && gloss.isRunning(conversationId)) throw new Error('Cinderpanda is still working in this conversation.');
+      const old = replaces ? chat[at] : undefined;
+      if (old) ({ images: pictures = [], files = [], docs: given = [] } = old); // what was attached stays with the question
       if (!clean && !pictures.length && !files.length && !given.length) throw new Error('Write a message first.');
       const attached = pictures.slice(0, 10).map(({ id, name, mime, width, height }) => ({ id, name, mime, width, height }));
       for (const i of attached) await images.data(i).catch(() => { throw new Error(`The picture "${i.name}" is gone. Attach it again.`); });
       const parts = files.slice(0, 10).map((f) => ({ name: String(f.name).slice(0, 120), text: String(f.text).slice(0, 400_000) }));
       reachable({ provider, model });
       const own = isDepth(depth) ? depth : store.getSettings().autoDepth ? undefined : store.getSettings().depth;
-      const before = own || !conversationId ? undefined : store.getMessages(conversationId).findLast((m) => m.task)?.task;
+      const before = own ? undefined : chat.slice(0, at).findLast((m) => m.task)?.task;
       const work = own ? undefined : gauge(clean, { files: parts.length + given.length, before: before?.auto ? before : undefined });
       const fitted = own ? await realDepth({ provider, model }, own) : fitAuto(work!, await providers.get(provider)?.effortsOf?.(model) ?? []);
       let id = conversationId;
       if (id && !store.getConversation(id)) throw new Error('This conversation no longer exists.');
-      const docs = await papers.take(given, id ? store.docsOf(id) : []);
+      const docs = old ? given as DocRef[] : await papers.take(given, id ? store.docsOf(id) : []);
       if (!id) {
         id = randomUUID();
         const line = clean.split('\n')[0] || docs[0]?.name || parts[0]?.name || attached[0]?.name || 'New chat';
         store.createConversation({ id, provider, model, updatedAt: Date.now(), title: line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line });
       }
       workspace.newRequest(id);
-      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, ...(docs.length ? { docs, docText: papers.message(docs) } : {}), depth: fitted, ...(work ? { auto: true, work } : {}) }, provider, model);
+      if (old) relay.forget(id);
+      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, ...(docs.length ? { docs, docText: papers.message(docs) } : {}), replaces: old?.id, depth: fitted, ...(work ? { auto: true, work } : {}) }, provider, model);
       return { conversationId: id };
     },
     cancel: ({ taskId }) => { if (relay.stopTest(taskId)) emit({ type: 'relay-closed', taskId }); else gloss.cancel(taskId); },
@@ -235,6 +242,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       if (title.trim()) store.renameConversation(conversationId, title.trim().slice(0, 120));
       emit({ type: 'conversations' });
     },
+    showVersion({ messageId }) { const list = gloss.showVersion(String(messageId)); if (list[0]) relay.forget(list[0].conversationId); return list; },
     async remove({ conversationId }) {
       if (gloss.isRunning(conversationId)) throw new Error('Stop the task before deleting this conversation.');
       await images.remove(store.imagesOf(conversationId));

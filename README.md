@@ -44,6 +44,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Model list, hardware check, downloads | `src/core/models/` (`catalog.ts` is the list, `safety.ts` the safety facts, `monitor.ts` the live measurements) |
 | What a key may use | `src/core/cloud/access.ts`, `src/ui/Locked.tsx` |
 | Task notes and progress checks | `src/core/progress.ts`, `src/core/context.ts` |
+| Versions of a message | `turns` in `src/core/store.ts`, `tellAside` in `src/core/gloss.ts`, `src/ui/Thread.tsx` |
 | Memory across chats | `src/core/memory.ts`, `src/ui/settings/Memory.tsx` |
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Cinderpanda\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
@@ -160,6 +161,8 @@ Before something is written, the card shows the file, what the change is (for a 
 
 **Words that fade in.** While Cinderpanda writes, each new word appears softly. Settings, General switches it off.
 
+**Editing and regenerating.** Point at one of your messages to edit it, or choose **Regenerate answer** under the last answer. It uses the model and thinking mode chosen at the moment, so another model can try the same question. Attachments stay with the message. Nothing is deleted: the arrows (1 / 2) go through the versions, each with all that followed it, and you can go on from any of them. A model only sees the version that is shown. What was already done on this PC is not undone, so the app warns you, and tells the model about it. In relay mode the next message needs a new chat on the website. Code files in the workspace belong to the whole chat, not to one version. The search also finds texts in versions that are not shown at the moment.
+
 **Clipboard.** Copy buttons for messages (with formatting), code and activity details. Right-click copies a selection. Pasted pictures become attachments, and so does text over 4000 characters. Pasted text keeps its lines and tabs but not its fonts or colours.
 
 Your data is in `%APPDATA%\Cinderpanda`.
@@ -224,6 +227,7 @@ node test/e2e/roblox.mjs <folder>    the same with a real Studio and a practice 
 node test/e2e/identity.mjs [folder]    the name in Task Manager, and that keys and shortcuts survive it
 node test/e2e/move.mjs [folder]    the first start under the new name, with data from the old one
 node test/e2e/terms.mjs <folder>    the terms: first start, all languages, newer ones from a stand-in website
+node test/e2e/versions.mjs <folder>    editing a message, regenerating, going through versions
 node test/e2e/welcome.mjs <folder>    first start, tour, showing it again
 node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-off text
 node test/e2e/keys.mjs <folder>    API keys and thinking modes, against a stand-in server
@@ -270,10 +274,10 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 ## Phases
 
 1. **Done:** app, Gloss 1, activity panel, local model, relay mode, file and PowerShell tools
-2. Background work: tray, long jobs, message editing and regeneration. **Done:** attachments, permission modes, setup guides
+2. Background work: tray, long jobs. **Done:** message editing and regeneration, attachments, permission modes, setup guides
 3. **Done:** Roblox Studio through MCP, skills (browser, research, documents, file organizer, PC helper, screenshots, Roblox), model browser, switching models in a task, themes, fonts, companion. Still open: your own MCP servers
 4. **Done:** Cinderpanda's browser. Still open: the Firefox extension for sending pages to Cinderpanda
-5. **Done:** optional API keys, thinking modes, first start and tour, 11 languages, private screenshots. Still open: branching, workflows
+5. **Done:** optional API keys, thinking modes, first start and tour, 11 languages, private screenshots. Still open: branching (a new chat from any point; versions inside a chat are done), workflows
 6. **Done:** documents, text recognition for scans, attachments, long summaries, file organizer, PC helper, research
 
 ## Working on Cinderpanda

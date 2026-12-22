@@ -25,8 +25,11 @@
 .copy.icon.said { width: auto; padding: 0 .55rem; gap: .35rem; font-size: .86rem; opacity: 1; color: var(--good); }
 .user-row { align-self: flex-end; display: grid; justify-items: end; gap: .4rem; max-width: 82%; }
 .user-row .user { max-width: 100%; }
-.user-row > .copy { margin: -.15rem 0 -1.5rem; opacity: 0; transition: opacity .13s; }
-.user-row:hover > .copy, .user-row > .copy:focus-visible, .user-row > .copy.said { opacity: 1; }
+.user-tools { display: flex; align-items: center; margin: -.15rem 0 -1.5rem; } .user-tools > button { opacity: 0; transition: opacity .13s; }
+.user-row:hover .user-tools > button, .user-tools > button:focus-visible, .user-tools > .said { opacity: 1; }
+.versions { display: inline-flex; align-items: center; color: var(--faint); font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.user-row.editing { width: 100%; max-width: 100%; } .edit { display: grid; gap: .6rem; width: 100%; padding: .8rem; border: 1px solid var(--line); border-radius: calc(var(--r) * 1.5); background: var(--raised); }
+.edit textarea { width: 100%; min-height: 4.5rem; max-height: 45vh; field-sizing: content; resize: none; font: var(--w) var(--read-size)/1.5 var(--read); }
 .step-body h4 { display: flex; align-items: center; justify-content: space-between; min-height: 1.6rem; }
 .step-body .copy.icon { min-height: 1.6rem; }
 

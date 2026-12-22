@@ -9,8 +9,12 @@ const MOST = { done: 40, found: 16, failed: 10 };
 const line = (s: string, max = 160) => { const x = redact(s).replace(/\s+/g, ' ').trim(); return x.length > max ? `${x.slice(0, max - 1)}…` : x; };
 const add = (list: string[], text: string, most: number) => { const x = line(text); if (x && !list.includes(x)) list.push(x); if (list.length > most) list.splice(0, list.length - most); };
 
-export const newNotes = (goal: string): TaskNotes => ({ goal: clip(redact(goal).trim(), 900), done: [], found: [], failed: [], rounds: 0, of: 0 });
+export const newNotes = (goal: string): TaskNotes => ({ goal: clip(redact(goal).trim(), 900), done: [], found: [], failed: [], changed: [], rounds: 0, of: 0 });
 
+// Called right before an action that may change something, so a stop in the middle can't hide it.
+export function noteChange(n: TaskNotes, title: string) { add(n.changed ??= [], title, MOST.done); }
+// What versions of the chat that are put aside did. It really happened, but nothing else tells the model.
+export const asideText = (changed: string[]) => `The user changed an earlier message or asked for another answer, so a part of this chat is gone from it. These actions from that part were run and not undone:\n${bullets(changed, 14)}\nDon't assume things are as they were before. Check the current state before you do any of it again.`;
 // Called after every tool that ended.
 export function noteStep(n: TaskNotes, s: Step) {
   if (s.status === 'ok') add(n.done, s.title, MOST.done);

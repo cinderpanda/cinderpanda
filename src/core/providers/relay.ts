@@ -38,6 +38,9 @@ export class RelayProvider implements Provider {
 
   constructor(protocol: string) { this.protocol = protocol; }
 
+  // The website's chat went another way than this one now does, so the next message needs a new chat there.
+  forget(conversationId: string) { for (const key of this.threads.keys()) if (key.startsWith(`${conversationId}:`)) this.threads.delete(key); }
+
   contextChars() { return 60_000; }
   // Tools are requested as text, so any site's model can use them.
   capsOf() { return { tools: true, thinking: false, vision: false }; }

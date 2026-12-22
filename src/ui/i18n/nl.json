@@ -1887,5 +1887,16 @@
  "If a translation says something different, the English text counts.": "Als een vertaling iets anders zegt, geldt de Engelse tekst.",
  "Questions about these terms? You can reach the person who makes Cinderpanda on GitHub, under the name cinderpanda.": "Vragen over deze voorwaarden? Je kunt de persoon die Cinderpanda maakt bereiken op GitHub, onder de naam cinderpanda.",
  "Read and accept the terms first.": "Lees en accepteer eerst de voorwaarden.",
- "The terms were updated just now. Please read the new ones.": "De voorwaarden zijn zojuist bijgewerkt. Lees de nieuwe."
+ "The terms were updated just now. Please read the new ones.": "De voorwaarden zijn zojuist bijgewerkt. Lees de nieuwe.",
+ "Versions": "Versies",
+ "Earlier version": "Eerdere versie",
+ "Version {0} of {1}": "Versie {0} van {1}",
+ "Later version": "Latere versie",
+ "Edit message": "Bericht bewerken",
+ "The messages after this one move to the earlier version. You can go back to it at any time.": "De berichten hierna gaan naar de eerdere versie. Je kunt er altijd naar terug.",
+ "The earlier version is kept. You can go back to it at any time.": "De eerdere versie blijft bewaard. Je kunt er altijd naar terug.",
+ "What Cinderpanda already did, such as changed files, is not undone.": "Wat Cinderpanda al heeft gedaan, zoals bestanden wijzigen, wordt niet ongedaan gemaakt.",
+ "Regenerate answer": "Antwoord opnieuw maken",
+ "Cinderpanda did something for this answer that may have changed files, settings or something else. A new answer doesn't undo that, and Cinderpanda may do it again.": "Voor dit antwoord heeft Cinderpanda iets gedaan waardoor bestanden, instellingen of iets anders gewijzigd kunnen zijn. Een nieuw antwoord maakt dat niet ongedaan, en Cinderpanda doet het misschien nog een keer.",
+ "This message is not in the chat any more.": "Dit bericht staat niet meer in de chat."
 }

@@ -58,9 +58,14 @@ export interface TaskNotes {
   done: string[];
   found: string[]; // discoveries and decisions the model wrote down
   failed: string[]; // what didn't work, and why
+  changed?: string[]; // actions that may have changed something, from the moment they start. Missing in older tasks
+  aside?: string[]; // tasks in versions of the chat that aren't shown, whose changes this task was told about
   rounds: number; // model replies used, and allowed
   of: number;
 }
+
+// Older tasks only know everything they did, so that has to do.
+export const changedBy = (t?: Task): string[] => t?.notes?.changed ?? t?.notes?.done ?? [];
 
 // What a model on this PC took, measured while it worked. Missing values could not be measured.
 export interface LocalUse {
@@ -117,6 +122,7 @@ export interface Message {
   docs?: DocRef[];
   createdAt: number;
   task?: Task;
+  versions?: { ids: string[]; at: number }; // of a question that was edited or answered again: all of them, oldest first, and which one this is
 }
 
 // A file in the code workspace of a chat. path: it is a real file on this PC. Without it, the file
@@ -339,6 +345,7 @@ export interface PagePicture { page: number; width: number; height: number; data
 
 export type CoreEvent =
   | { type: 'permissions'; permissions: Permissions }
+  | { type: 'replaced'; conversationId: string; ids: string[] } // messages that now belong to an earlier version
   | { type: 'terms' } // newer ones arrived from the website
   | { type: 'setup-test'; id: string; test: SetupTest }
   | { type: 'conversations' }
@@ -364,7 +371,8 @@ export interface Api {
   bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[] };
   conversations(p: { query?: string }): Conversation[];
   messages(p: { conversationId: string }): Message[];
-  send(p: { conversationId?: string; text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
+  // replaces: the question in this chat that the text takes the place of. Its attachments stay, and the old version is kept.
+  send(p: { conversationId?: string; replaces?: string; text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
   cancel(p: { taskId: string }): void;
   resume(p: { taskId: string; target?: Target; depth?: Depth }): void;
   // Changes the model in charge of a running task. The next message's model is separate.
@@ -375,6 +383,7 @@ export interface Api {
   relayReply(p: { taskId: string; text: string; manual: boolean }): { accepted: boolean; reason?: string };
   relayPrompt(p: { taskId: string; fresh?: boolean }): { text: string; url: string };
   rename(p: { conversationId: string; title: string }): void;
+  showVersion(p: { messageId: string }): Message[]; // goes to another version of a question, and returns the chat as it is then
   remove(p: { conversationId: string }): void;
   exportMarkdown(p: { conversationId: string }): { name: string; text: string };
   // The code workspace. Only the user's own changes come this way. base: the text they started from.

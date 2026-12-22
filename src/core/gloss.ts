@@ -4,7 +4,7 @@
 // and tools to get there; all of them are steps of that task. Models never decide that a task
 // is finished. Gloss 1 does, after checking that nothing is left open.
 import { randomUUID } from 'node:crypto';
-import { isFinal } from '../shared/types.ts';
+import { changedBy, isFinal } from '../shared/types.ts';
 import type { AuditEntry } from '../shared/permissions.ts';
 import type { Approval, CoreEvent, Decision, DocRef, ImageRef, Message, Step, StepKind, StepStatus, Target, Task, TaskState, TextPart } from '../shared/types.ts';
 import { applyDepth, atLeast, DEPTH, EFFORT_LABEL, explainDepth, fitDepth, roundsFor, type Depth, type ThinkingLimits } from '../shared/thinking.ts';
@@ -13,7 +13,7 @@ import { isCut, ownWords } from './attached.ts';
 import { isRequest, clip, fitContext, withoutTools, type Cut, type Entry } from './context.ts';
 import { refusal, type Guard, type Memory, type Verdict } from './guard/guard.ts';
 import type { Shown, Sight } from './images.ts';
-import { newNotes, noteFound, noteStep, pace, reserve, stateText } from './progress.ts';
+import { asideText, newNotes, noteChange, noteFound, noteStep, pace, reserve, stateText } from './progress.ts';
 import { redact } from './redact.ts';
 import { Waking } from './waking.ts';
 import type { Store } from './store.ts';
@@ -74,7 +74,7 @@ interface Run {
   limit?: string; // set once the task had to stop early
 }
 
-export interface UserInput { text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; docText?: string; depth?: Depth; work?: Depth; auto?: boolean }
+export interface UserInput { text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; docText?: string; depth?: Depth; work?: Depth; auto?: boolean; replaces?: string }
 const depthOf = (t: Task): Depth => t.depth ?? 'medium';
 
 // Each time a request turns out to be too large, the next one gets this much of the usual room.
@@ -116,33 +116,58 @@ export class Gloss {
 
   // ---- commands from the interface ----
 
-  start(conversationId: string, { text, images, files, docs, docText, depth, work, auto }: UserInput, providerId: string, model: string): Promise<void> {
+  start(conversationId: string, { text, images, files, docs, docText, depth, work, auto, replaces }: UserInput, providerId: string, model: string): Promise<void> {
     this.requireIdle(conversationId);
     this.requireProvider(providerId);
     const { store, emit } = this.deps;
-    const now = Date.now();
+    const now = Math.max(Date.now(), store.lastTime(conversationId) + 2);
     const user: Message = { id: randomUUID(), conversationId, role: 'user', content: text, images, files, docs, createdAt: now };
     const message: Message = { id: randomUUID(), conversationId, role: 'assistant', content: '', createdAt: now + 1 };
     const task: Task = {
       id: randomUUID(), conversationId, messageId: message.id, provider: providerId, model, depth: depth ?? 'medium', work, auto,
-      state: 'THINKING', startedAt: now, steps: [],
+      state: 'THINKING', startedAt: Date.now(), steps: [],
       notes: newNotes(text || [...files ?? [], ...docs ?? []].map((f) => f.name).join(', ') || 'Look at the attached pictures.'),
     };
     this.closeDanglingCalls(conversationId);
-    const last = store.getMessages(conversationId).findLast((m) => m.task)?.task;
-    store.addMessage(user);
-    store.addMessage(message);
-    store.saveTask(task);
+    const before = store.getMessages(conversationId);
+    const from = replaces ? before.findIndex((m) => m.id === replaces && m.role === 'user') : before.length;
+    if (from < 0) throw new Error('This message is not in the chat any more.');
+    const last = before.slice(0, from).findLast((m) => m.task)?.task;
+    store.addTurn(user, message, task, replaces);
+    if (replaces) emit({ type: 'replaced', conversationId, ids: before.slice(from).map((m) => m.id) });
     store.addTranscript(conversationId, task.id, { role: 'user', content: [text, ...(files ?? []).map((f) => `[Text the user attached: "${f.name}"]\n"""\n${f.text}\n"""`), docText].filter(Boolean).join('\n\n'), images });
     // "Go on" in a new message has to find where the last task got stuck, also after a restart.
     const stuck = last?.notes && last.steps.some((s) => s.callId) && (last.state !== 'COMPLETED' || last.unfinished || last.plan?.some((p) => p.state !== 'done'));
     if (stuck) store.addTranscript(conversationId, task.id, { role: 'user', content: note(`The task before this message did not get to its end. If the user wants to go on with it, start from here and don't begin again. If they ask for something else, leave it alone.\n\n${clip(stateText({ ...last, notes: { ...last.notes!, of: 0 } }), 2500)}`) });
+    this.tellAside(conversationId, task);
     store.touchConversation(conversationId, providerId, model);
     message.task = task;
-    emit({ type: 'message', message: user });
+    emit({ type: 'message', message: replaces ? store.getMessages(conversationId).find((m) => m.id === user.id)! : user });
     emit({ type: 'message', message });
     emit({ type: 'conversations' });
     return this.run(task, message);
+  }
+
+  // Going back in a chat takes nothing back that was done on this PC. So the model hears about it, once.
+  private tellAside(conversationId: string, task: Task) {
+    const { store } = this.deps;
+    const shown = store.getMessages(conversationId).flatMap((m) => m.task ?? []);
+    const known = new Set(shown.flatMap((t) => [t.id, ...(t.notes?.aside ?? [])]));
+    const aside = store.getMessages(conversationId, true).flatMap((m) => (m.task && !known.has(m.task.id) && changedBy(m.task).length ? m.task : []));
+    if (!aside.length) return;
+    task.notes!.aside = aside.map((t) => t.id);
+    store.saveTask(task);
+    store.addTranscript(conversationId, task.id, { role: 'user', content: note(asideText(aside.flatMap(changedBy))) });
+  }
+
+  // Shows another version of a question, with all that followed it.
+  showVersion(messageId: string): Message[] {
+    const { store } = this.deps;
+    const id = store.getMessage(messageId)?.conversationId;
+    if (!id) throw new Error('This message is not in the chat any more.');
+    this.requireIdle(id);
+    store.chooseVersion(messageId);
+    return store.getMessages(id);
   }
 
   // Continues a stopped task inside the same assistant message.
@@ -712,6 +737,8 @@ export class Gloss {
     } else if (verdict && !record('allowed', 'running')) return { text: 'Error: this request was already handled once.' };
 
     this.setState(run, 'EXECUTING_TOOL');
+    const changes = !!plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read')));
+    if (changes) { noteChange(run.task.notes!, step.title); store.saveTask(run.task); }
     step.status = 'running';
     store.saveStep(step); // saved before running, so a crash can never hide that it started
     this.emitTask(run);
@@ -724,7 +751,7 @@ export class Gloss {
       const { text, images, show }: ToolOutput = typeof raw === 'string' ? { text: raw } : raw;
       const result = redact(text);
       if (!tool.internal) run.used++;
-      if (plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read')))) run.changes++;
+      if (changes) run.changes++;
       run.failing = { tool: '', n: 0 };
       store.endAudit(call.id, 'ok');
       this.endStep(run, step, 'ok', { output: clip(result, LIMITS.storedChars), images: images ?? show });

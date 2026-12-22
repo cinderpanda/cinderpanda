@@ -117,6 +117,7 @@ export function App() {
         case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
         case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
+        case 'replaced': return setMessages((l) => l.filter((x) => !e.ids.includes(x.id)));
         case 'file':
           putFile(e.file);
           // What Cinderpanda is working on is shown, unless the user closed the panel or is busy elsewhere.
@@ -195,14 +196,18 @@ export function App() {
 
   const save = (patch: Partial<Settings>) => api('saveSettings', patch).then(setSettings).catch(fail);
   const depth = settings?.autoDepth ? undefined : settings?.depth; // without one, Cinderpanda looks at the request itself
-  const send = async (d: Draft) => {
+  const send = async (d: Draft, replaces?: string) => {
     setError('');
     try {
-      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice, depth });
+      const { conversationId } = await api('send', { conversationId: current, replaces, ...d, ...choice, depth });
       if (!current) { currentRef.current = conversationId; setCurrent(conversationId); loadMessages(conversationId); }
       return true;
     } catch (e) { fail(e); return false; }
   };
+
+  // What was attached to the question stays with it, so only the text is sent.
+  const again = (messageId: string, text: string) => send({ text, images: [], files: [], docs: [] }, messageId);
+  const showVersion = (messageId: string) => api('showVersion', { messageId }).then((list) => { if (list[0]?.conversationId === currentRef.current) setMessages(list); }).catch(fail);
 
   // A search can hide the open chat from the list; its title should stay.
   const found = conversations.find((c) => c.id === current);
@@ -279,7 +284,7 @@ export function App() {
         </header>
         {current ? (
           <FilesOfChat value={chatFiles}>
-            <Thread onDocument={(id) => { api('showAttached', { conversationId: current, id }).catch(fail); }} messages={messages} drafts={drafts} id={current} reasoning={settings?.reasoning} fade={settings?.fadeText} nameOf={(t) => labelOf(providers, t)}>
+            <Thread busy={!!running} onAgain={again} onVersion={showVersion} onDocument={(id) => { api('showAttached', { conversationId: current, id }).catch(fail); }} messages={messages} drafts={drafts} id={current} reasoning={settings?.reasoning} fade={settings?.fadeText} nameOf={(t) => labelOf(providers, t)}>
               {(task, last) => (
                 <>
                   {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
