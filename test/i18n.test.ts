@@ -25,6 +25,12 @@ before(async () => {
 after(() => vite.close());
 
 test('the list of English texts is up to date', () => assert.deepEqual(Object.keys(read('en.json')).sort(), [...all].sort(), 'run: node scripts/texts.mjs'));
+test('no long dash in anything the window or the core can show', () => {
+  // Reading a dash someone else wrote is fine, so patterns with one in them are left out.
+  const files = ['src', 'prompts', 'skills'].flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(tsx?|css|json|md|txt|html)$/.test(f)).map((f) => join(d, f)));
+  const found = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, n) => (/—|\\2014|\\u2014|&mdash;/.test(l) && !l.includes('.replace(/') ? [`${f}:${n + 1}`] : [])));
+  assert.deepEqual(found, []);
+});
 test('eleven languages, each with a file', () => assert.deepEqual(i18n.LANGUAGES.map(([id]) => `${id}.json`).filter((f) => f !== 'en.json').sort(), languages.sort()));
 
 for (const f of languages) test(`${f} has every text, with the same placeholders and button names`, () => {

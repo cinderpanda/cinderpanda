@@ -1,10 +1,11 @@
 // What the guide about own skills promises has to be what Ember does.
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { inspect } from '../src/core/market.ts';
 import { parseSkill, Skills } from '../src/core/skills.ts';
-import { EXAMPLE_MESSAGE, EXAMPLE_NAME, EXAMPLE_SKILL, MAX_SKILL_TEXT, SKILL_CONNECTIONS } from '../src/shared/skills.ts';
+import { CODE_FILES, EXAMPLE_MESSAGE, EXAMPLE_NAME, EXAMPLE_SKILL, MAX_SKILL_TEXT, PRO_MESSAGE, PRO_NAME, PRO_SKILL, SKILL_CONNECTIONS } from '../src/shared/skills.ts';
 import { tempDir } from './helpers.ts';
 
 const said = (content: string) => [{ role: 'user' as const, content }];
@@ -26,6 +27,21 @@ test('the example works the way the guide says: off, read, on, loaded by its wor
   writeFileSync(join(own, EXAMPLE_NAME, 'SKILL.md.txt'), EXAMPLE_SKILL);
   assert.equal(skills.all().filter((s) => s.name === EXAMPLE_NAME).length, 1, 'SKILL.md.txt is no skill');
 });
+
+test('the professional example loads by its message only, and is ready to be submitted', () => {
+  const own = tempDir();
+  mkdirSync(join(own, PRO_NAME));
+  writeFileSync(join(own, PRO_NAME, 'SKILL.md'), PRO_SKILL);
+  const mark = new Skills('skills', own).all().find((s) => s.name === PRO_NAME)!.mark;
+  const skills = new Skills('skills', own, () => ({ [PRO_NAME]: mark }));
+  const loaded = (text: string) => skills.active(said(text)).some((s) => s.name === PRO_NAME);
+  assert.deepEqual([loaded(PRO_MESSAGE), loaded('There is a bug on my window'), loaded('Write a report about bees')], [true, false, false]);
+  for (const part of ['## Goal', '## Steps', '## Format', '## Rules', '## Example']) assert.ok(PRO_SKILL.includes(part), part);
+  const files = new Map([['SKILL.md', PRO_SKILL], ['README.md', 'Writes bug reports.'], ['LICENSE', 'MIT']].map(([n, x]) => [n!, Buffer.from(x!)]));
+  assert.deepEqual(inspect(files, new Set()).problems, []);
+});
+
+test('the files of Ember that the guide names exist', () => { for (const f of CODE_FILES) assert.ok(existsSync(f), f); });
 
 test('fields, limits and tool groups are the ones in the guide', () => {
   const change = (from: string, to: string) => parseSkill(EXAMPLE_SKILL.replace(from, to), true);

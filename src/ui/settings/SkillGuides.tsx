@@ -1,12 +1,22 @@
-// The two guide pages about skills of one's own: making one, and how handing one in is planned.
+// The guide pages about skills of one's own: making one, making a professional one, and how handing one in is planned.
 import { language, t } from '../i18n/index.ts';
-import { EXAMPLE_MESSAGE, EXAMPLE_NAME, EXAMPLE_SKILL, MAX_SKILL_TEXT, SKILL_CONNECTIONS } from '../../shared/skills.ts';
+import { CODE_FILES, EXAMPLE_MESSAGE, EXAMPLE_NAME, EXAMPLE_SKILL, MAX_SKILL_TEXT, PRO_MESSAGE, PRO_SKILL, SKILL_CONNECTIONS } from '../../shared/skills.ts';
 import { CopyButton } from '../CopyButton.tsx';
 import { Needs, Steps, Trouble } from './GuideParts.tsx';
 
 const Sample = ({ text }: { text: string }) => <div className="sample"><pre>{text}</pre><CopyButton text={text} /></div>;
 
-export function CreateSkill({ onConnections, onSubmit }: { onConnections(): void; onSubmit(): void }) {
+const path = (f: string) => f.replaceAll('/', '/\u200b'); // may break after a slash
+
+// The rule that counts for every skill, on each of the three pages.
+const Banned = () => (
+  <div className="notice ban" role="note">
+    <p><b>{t('Illegal skills are banned, and so are their authors.')}</b></p>
+    <p>{t('Such a skill is taken off the marketplace, and its author can\'t submit skills any more. This counts from the day submitting opens. The full rules will follow.')}</p>
+  </div>
+);
+
+export function CreateSkill({ onConnections, onNext }: { onConnections(): void; onNext(): void }) {
   return (
     <>
       <h3>{t('Create a skill')}</h3>
@@ -20,6 +30,7 @@ export function CreateSkill({ onConnections, onSubmit }: { onConnections(): void
         <li>{t('It can\'t run by itself, add new tools or change permissions.')}</li>
         <li>{t('It can still give the AI bad advice. So use only skills you have read.')}</li>
       </ul>
+      <Banned />
 
       <h4>{t('Step by step')}</h4>
       <Steps>
@@ -55,7 +66,63 @@ export function CreateSkill({ onConnections, onSubmit }: { onConnections(): void
         [t('The skill switched itself off'), t('Its file was changed. Read it and switch it on again. This way nobody can change a skill without you noticing.')],
         [t('It has the same name as one of Ember\'s skills'), t('Yours replaces Ember\'s as long as it is switched on. If you don\'t want that, choose another name.')],
       ]} />
-      <button onClick={onSubmit}>{t('Next: submit a skill')}</button>
+      <button onClick={onNext}>{t('Next: make a professional skill')}</button>
+    </>
+  );
+}
+
+export function ProSkill({ onNext }: { onNext(): void }) {
+  return (
+    <>
+      <h3>{t('Make a professional skill')}</h3>
+      <p>{t('A professional skill works every time: with a small model, with messy messages, and for people you have never met. This page shows how, with a finished example.')}</p>
+
+      <h4>{t('What makes the difference')}</h4>
+      <Needs long rows={[
+        [t('One job'), t('One skill for one kind of task. Two small skills are better than one that does everything.')],
+        [t('Trigger words'), t('Use phrases that fit only this task, such as {0}. A short everyday word loads the skill in the wrong chats.', 'bug report')],
+        [t('Fixed format'), t('Say exactly how the result should look, part by part.')],
+        [t('Missing facts'), t('Say when the AI should ask, what it writes when it doesn\'t know something, and that it may never make anything up.')],
+        [t('Few rights'), t('Name a tool group only if the skill can\'t work without it. The marketplace shows it before anyone installs the skill.')],
+      ]} />
+
+      <h4>{t('Step by step')}</h4>
+      <Steps>
+        <li><p>{t('Write down three messages the skill should react to, and three it should not. You need them for testing later.')}</p></li>
+        <li><p>{t('Do the task once yourself, as well as you can. Your result becomes the example in the skill.')}</p></li>
+        <li><p>{t('Write the file in this order: goal, steps, format, rules, example. This finished skill has all five parts:')}</p><Sample text={PRO_SKILL} /></li>
+        <li><p>{t('Switch it on and send this messy message. The report should say that the version is unknown, and mark the cause as a guess.')}</p><Sample text={PRO_MESSAGE} /></li>
+        <li><p>{t('Try your six messages in new chats, with a small and a large model if you have both. Change one thing at a time, so that you see what helped.')}</p></li>
+        <li><p>{t('Raise the version number each time you share a change: the last number for a correction, the middle one for something new, the first one when the skill works differently than before.')}</p></li>
+      </Steps>
+
+      <h4>{t('Before you share it')}</h4>
+      <ul className="plain">
+        <li>{t('It does what its description says, and nothing else.')}</li>
+        <li>{t('Someone else can use it with only the README.md.')}</li>
+        <li>{t('Nothing private is in the files, and everything in them is yours or may be passed on.')}</li>
+      </ul>
+
+      <h4>{t('Look into Ember\'s code')}</h4>
+      <p>{t('Ember\'s code is not public yet, but it is planned to become open source. Then you can check how Ember handles skills, and build your own version of Ember, for example with a tool group of your own. These files matter most:')}</p>
+      <Needs long rows={[
+        [path(CODE_FILES[0]), t('Reads SKILL.md and decides when a skill loads')],
+        [path(CODE_FILES[1]), t('What a skill file may contain')],
+        [path(CODE_FILES[2]), t('The tools that come with a skill')],
+        [path(CODE_FILES[3]), t('Decides what may run. Never the AI, and never a skill')],
+      ]} />
+      <p className="hint">{t('A skill itself is always text. Code of your own works only in your own version of Ember, and nobody has checked that version.')}</p>
+
+      <h4>{t('What is not allowed')}</h4>
+      <ul className="plain">
+        <li>{t('Anything illegal, or that helps others break the law')}</li>
+        <li>{t('Stealing or secretly collecting passwords, keys or private data')}</li>
+        <li>{t('Damaging files, programs or accounts, or breaking into those of others')}</li>
+        <li>{t('Hidden orders for the AI, or attempts to get around Ember\'s permissions')}</li>
+        <li>{t('Work of other people without their permission')}</li>
+      </ul>
+      <Banned />
+      <button onClick={onNext}>{t('Next: submit a skill')}</button>
     </>
   );
 }
@@ -65,6 +132,7 @@ export function SubmitSkill() {
     <>
       <h3>{t('Submit a skill')}</h3>
       <p className="notice" role="note">{t('Submitting is not open yet, and there is no official address for it. This page shows what is planned, so that you can prepare. Details may still change.')}</p>
+      <Banned />
 
       <h4>{t('Prepare your skill')}</h4>
       <Steps>

@@ -243,6 +243,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
 - The marketplace is empty until the first skill is reviewed and approved. New skills arrive only with a new version of Ember.
+- The guide says that illegal skills and their authors are banned. That is a rule so far, not a function: Ember can take a skill off its own list with a new version, but it has no list of banned skills or authors, and can't stop a skill from GitHub or remove an installed one.
 - Skills can't be submitted yet. The guide page about submission and review describes a plan. Whether it will run through GitHub or a website is not decided.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.
 - Error texts from providers and the words of tool requests stay in English.

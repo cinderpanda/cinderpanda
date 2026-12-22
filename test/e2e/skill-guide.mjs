@@ -28,8 +28,8 @@ try {
   await page.locator('[data-tour=settings]').click();
   await page.locator('[data-tour=page-guides]').click();
   const names = await page.locator('.guides nav button').allInnerTexts();
-  const [create, submit] = [names.indexOf('Create a skill'), names.indexOf('Submit a skill')];
-  assert.ok(create > 0 && submit === create + 1);
+  const [create, pro, submit] = ['Create a skill', 'Make a professional skill', 'Submit a skill'].map((n) => names.indexOf(n));
+  assert.ok(create > 0 && pro === create + 1 && submit === pro + 1);
   await open(create);
   await shot('1-create');
   const example = await article.locator('.sample pre').first().innerText();
@@ -54,8 +54,18 @@ try {
 
   await page.locator('[data-tour=page-guides]').click();
   await open(create);
+  const ban = () => article.locator('.notice.ban').getByText('Illegal skills are banned, and so are their authors.').waitFor();
+  await ban();
+  await article.getByRole('button', { name: 'Next: make a professional skill' }).click();
+  await ban();
+  assert.match(await article.innerText(), /What is not allowed/);
+  await article.locator('h4', { hasText: 'What makes the difference' }).waitFor();
+  await shot('3-pro');
+  await article.locator('.notice.ban').scrollIntoViewIfNeeded();
+  await shot('3-pro-end');
   await article.getByRole('button', { name: 'Next: submit a skill' }).click();
-  assert.match(await article.locator('.notice').innerText(), /not open yet/);
+  await ban();
+  assert.match(await article.locator('.notice').first().innerText(), /not open yet/);
   assert.match(await article.innerText(), /no guarantee that the skill is safe/);
   assert.equal(await article.locator('a').count(), 0, 'no address to send anything to');
   await shot('3-submit');
@@ -69,15 +79,15 @@ try {
     await page.locator('[data-tour=page-guides]').click();
     for (const w of [1280, 700]) {
       await size(w, 860);
-      for (const [n, key] of [[create, 'Create a skill'], [submit, 'Submit a skill']]) {
+      for (const [n, key] of [[create, 'Create a skill'], [pro, 'Make a professional skill'], [submit, 'Submit a skill']]) {
         await open(n);
         assert.equal(await article.locator('h3').innerText(), words[id][key]);
         await page.waitForTimeout(100);
         assert.deepEqual(await cut(), [], `${id}, ${w} wide: ${key}`);
-        if (id === 'de' && w === 700) await shot(`4-german-${n === create ? 'create' : 'submit'}`);
+        if (id === 'de' && w === 700) await shot(`4-german-${n === create ? 'create' : n === pro ? 'pro' : 'submit'}`);
       }
     }
   }
   assert.deepEqual(problems, []);
-  console.log('ok  both pages in all 11 languages, wide and narrow, nothing cut off');
+  console.log('ok  all three pages in all 11 languages, wide and narrow, nothing cut off');
 } finally { await app.close(); }

@@ -7,7 +7,7 @@ import { api, onEvent } from '../bridge.ts';
 import { RelayCard } from '../Cards.tsx';
 import { Needs, Steps, Trouble } from './GuideParts.tsx';
 import type { Page } from './Settings.tsx';
-import { CreateSkill, SubmitSkill } from './SkillGuides.tsx';
+import { CreateSkill, ProSkill, SubmitSkill } from './SkillGuides.tsx';
 
 interface Site { id: string; name: string; url: string; account: string; signIn: string; more?: string; trouble?: [string, string][] }
 // Only what the official pages say. Prices, limits and buttons change, so the website has the last word.
@@ -26,7 +26,7 @@ const SITES: Site[] = [
 
 const LOCAL = [['ollama', 'Ollama'], ['lmstudio', 'LM Studio'], ['llamacpp', 'llama.cpp']] as const;
 const EXTRA = [['roblox', 'Roblox Studio'], ['browser', m('Ember\'s browser')], ['pictures', m('Text in pictures')]] as const;
-const SKILLS = [['skill', m('Create a skill')], ['submit', m('Submit a skill')]] as const;
+const SKILLS = [['skill', m('Create a skill')], ['pro', m('Make a professional skill')], ['submit', m('Submit a skill')]] as const;
 
 interface Props { relays: RelayRequest[]; copied: string[]; first?: string; onUse(t: Target): void; onPage(p: Page): void; onClose(): void; onError(e: unknown): void }
 
@@ -69,7 +69,8 @@ export function Guides({ relays, copied, first, onUse, onPage, onClose, onError 
         <h4>{t('Your own skills')}</h4>{SKILLS.map(item)}
       </nav>
       <article key={id}>
-        {id === 'skill' && <CreateSkill onConnections={() => onPage('connections')} onSubmit={() => setId('submit')} />}
+        {id === 'skill' && <CreateSkill onConnections={() => onPage('connections')} onNext={() => setId('pro')} />}
+        {id === 'pro' && <ProSkill onNext={() => setId('submit')} />}
         {id === 'submit' && <SubmitSkill />}
         {id === 'start' && (
           <>
