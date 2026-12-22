@@ -101,7 +101,7 @@ test('after three failures of one tool the model is told to step back', async ()
 
 test('the plan tool also keeps what was found', async () => {
   const t = setup([{ toolCalls: [call('update_plan', { steps: [{ text: 'Look in the settings', state: 'now' }, { text: 'Tell the user', state: 'open' }], found: ['The setting is called tour.again', 'key sk-ant-api03-abcdefghijklmnopqrstuvwxyz'], failed: ['Searching all of C: is too slow'] })] }, { text: 'ok' }], [tool('look', () => 'x')]);
-  await t.ask(GOAL);
+  await t.ask(GOAL, 'high');
   const n = t.last().task!.notes!;
   assert.deepEqual([n.found[0], n.failed], ['The setting is called tour.again', ['Searching all of C: is too slow']]);
   assert.ok(!JSON.stringify(n).includes('sk-ant-api03-abc'), 'keys are not kept');
@@ -118,4 +118,15 @@ test('reasoning is kept for the user only if asked for, and never goes back to t
     assert.ok(!JSON.stringify(t.requests[1].messages).includes('Compared two dates'));
     assert.equal(t.last().task!.steps[0].title, 'Answering', 'No Think is not called thinking');
   }
+});
+
+test('a new message after a task that got stuck finds out where, and a finished one leaves nothing behind', async () => {
+  const t = setup([{ toolCalls: [call('echo', { n: 1 })] }, () => { throw new Error('gone'); }, { text: 'Going on.' }, { text: 'Hello.' }], [tool('echo', () => 'ok')]);
+  await t.ask('Build the shop');
+  assert.equal(t.last().task!.state, 'FAILED');
+  await t.ask('go on');
+  const sent = t.requests.at(-1)!.messages.map((m) => m.entry.content).join('\n');
+  assert.match(sent, /did not get to its end[\s\S]*Build the shop[\s\S]*Already done/);
+  await t.ask('hi');
+  assert.equal(t.requests.at(-1)!.messages.filter((m) => /did not get to its end/.test(m.entry.content)).length, 1);
 });

@@ -1,17 +1,20 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Permissions } from '../shared/permissions.ts';
 import type { CoreEvent, RelayRequest } from '../shared/types.ts';
 import { randomUUID } from 'node:crypto';
 import type { CloudConnection, NewConnection } from '../shared/cloud.ts';
 import { withoutSecrets } from '../core/redact.ts';
+import { paint, type Sheet } from '../shared/sheet.ts';
 import { EmberBrowser } from './browser.ts';
 import { Vault } from './vault.ts';
+import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
+import { print } from './print.ts';
 
 if (process.env.EMBER_PROFILE) app.setPath('userData', process.env.EMBER_PROFILE);
-app.setAppUserModelId('ember.desktop');
+introduce();
 
 const root = app.getAppPath();
 const page = join(root, 'dist', 'ui', 'index.html');
@@ -29,7 +32,8 @@ const calls = new Map<number, { resolve(v: any): void; reject(e: Error): void }>
 function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
     serviceName: 'Ember core',
-    env: { ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills') },
+    // More threads for files, or measuring a whole drive takes minutes.
+    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills') },
   });
   core = child;
   ready = new Promise((resolve) => {
@@ -70,6 +74,18 @@ const browser = new EmberBrowser({
 });
 const vault = new Vault(join(app.getPath('userData'), 'keys.json'));
 const hostCalls = new Map<number, AbortController>();
+// Only the main process can read and write picture files. What goes where is worked out in shared/sheet.ts.
+function combine(pictures: Uint8Array[], sheet: Sheet): Uint8Array {
+  const bits = pictures.map((p, i) => {
+    const { width, height } = sheet.cells[i];
+    const small = nativeImage.createFromBuffer(Buffer.from(p)).resize({ width, height, quality: 'best' });
+    return { bits: small.toBitmap(), ...small.getSize() };
+  });
+  const whole = nativeImage.createFromBitmap(Buffer.from(paint(sheet, bits)), { width: sheet.width, height: sheet.height });
+  const png = whole.toPNG();
+  return png.length > 4_000_000 ? whole.toJPEG(90) : png;
+}
+
 async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: number; kind: string; op: string; params: any }) {
   const abort = new AbortController();
   hostCalls.set(id, abort);
@@ -77,6 +93,8 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
     let result: unknown;
     if (kind === 'browser') result = await browser.run(op, params, abort.signal);
     else if (kind === 'key') result = await vault.open(String(params.id));
+    else if (kind === 'print') result = await print(String(params.html), { landscape: !!params.options?.landscape }, abort.signal);
+    else if (kind === 'picture') result = combine(params.pictures, params.sheet);
     else if (kind === 'clipboard' && op === 'read') result = await clipboard.readText();
     else if (kind !== 'clipboard') throw new Error('Not allowed');
     else { lastSeen = String(params.text); await clipboard.writeText(lastSeen); }
@@ -148,6 +166,7 @@ function notify(title: string, body: string) {
   if (!win || win.isFocused() || !Notification.isSupported() || process.env.EMBER_PROFILE) return;
   const n = new Notification({ title, body, icon: join(root, 'assets', 'icon.png'), silent: true });
   n.on('click', () => { win?.show(); win?.focus(); });
+  n.on('show', () => { setTimeout(() => mendShortcut(root), 1000); }); // Electron has just written its own again
   n.show();
 }
 
@@ -227,6 +246,14 @@ handle('ember:export', async (conversationId: string) => {
   return true;
 });
 
+// A file from the code workspace, to the place the user picks in the dialog.
+handle('ember:save-as', async (name: string, text: string) => {
+  const { filePath } = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), basename(String(name)).slice(0, 120)) });
+  if (!filePath) return false;
+  await writeFile(filePath, String(text), 'utf8');
+  return true;
+});
+
 handle('ember:import-font', async () => {
   const { filePaths } = await dialog.showOpenDialog(win!, { title: words.font, properties: ['openFile'], filters: [{ name: words.fonts, extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
   return filePaths[0] ? callCore('importFont', { path: filePaths[0] }) : null;
@@ -236,12 +263,13 @@ handle('ember:import-font', async () => {
 function createWindow() {
   win = new BrowserWindow({
     width: 1240, height: 820, minWidth: 420, minHeight: 520, show: false, title: 'Ember',
-    icon: join(root, 'assets', 'icon.png'),
+    icon: iconOf(root),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1412' : '#fcfbfa',
     autoHideMenuBar: true,
     webPreferences: { preload: join(root, 'dist', 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.removeMenu();
+  dress(win, root);
   win.once('ready-to-show', () => win?.show());
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {
@@ -262,6 +290,7 @@ else {
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
+    if (!process.env.EMBER_PROFILE) mendShortcut(root);
     startCore();
     createWindow();
   });

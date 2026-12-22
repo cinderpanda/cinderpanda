@@ -6,12 +6,19 @@ import type { ToolSpec } from '../tools/types.ts';
 import { isCloud, NO_CLOUD, parseModel } from '../models/registry.ts';
 import { ollamaCare } from '../models/safety.ts';
 import { Thoughts } from './thoughts.ts';
-import { withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
+import { TooMuch, withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
 
 const CONTEXT_TOKENS = 16_384;
+const SMALL_CONTEXT = 8192; // after the PC ran out of memory
+const FOR_ANSWER = 3000; // tokens of it that stay free for thinking and the answer
 // Loading a model from disk can take a while; after that, silence means something is wrong.
 const FIRST_CHUNK_MS = 240_000;
 const NEXT_CHUNK_MS = 90_000;
+// Ollama sends a tool request only when it is complete. Measured here: 103 seconds of silence for a
+// script of 150 lines. So with tools, silence is fine for as long as the model is still loaded.
+const WRITING_MS = 900_000;
+const LOOK_MS = 10_000;
+const STILL_READING_MS = 60_000;
 
 interface Tag { name: string; digest: string; size: number; remote_host?: string; remote_model?: string; details?: { parameter_size?: string; quantization_level?: string } }
 
@@ -22,10 +29,12 @@ export class OllamaProvider implements Provider {
   private known = new Map<string, { caps: Caps; context?: number; chat: boolean; efforts: Effort[]}>(); // by digest
   private cares?: { at: number; list: Promise<string[]> };
 
-  constructor(base = 'http://127.0.0.1:11434') { this.base = base; }
+  private small = new Set<string>(); // models that get the small context
+  private look: number;
+  constructor(base = 'http://127.0.0.1:11434', look = LOOK_MS) { this.base = base; this.look = look; }
 
-  // Roughly 3 characters per token, leaving room for the answer.
-  contextChars(overhead: number) { return Math.max(8000, 40_000 - overhead); }
+  private window(model: string) { return this.small.has(model) ? SMALL_CONTEXT : CONTEXT_TOKENS; }
+  contextChars(overhead: number, model: string, perToken = 3) { const w = this.window(model); return Math.max(3000, (w - Math.min(FOR_ANSWER, w / 4)) * perToken - overhead); }
 
   async capsOf(model: string): Promise<Caps> {
     const found = (await this.tags().catch(() => [])).find((m) => m.name === model);
@@ -111,9 +120,30 @@ export class OllamaProvider implements Provider {
     }
   }
 
+  // Whether Ollama has the model in memory right now. Undefined when it doesn't say.
+  private async loaded(model: string): Promise<boolean | undefined> {
+    return fetch(`${this.base}/api/ps`, { signal: AbortSignal.timeout(3000) }).then(async (r) => ((await r.json()) as { models?: { name?: string; model?: string }[] }).models?.some((m) => m.name === model || m.model === model), () => undefined);
+  }
+
+  async presence(model: string) { const there = await this.loaded(model); return there === undefined ? 'off' as const : there ? 'ready' as const : 'away' as const; }
+
   async turn(req: TurnRequest, hooks: TurnHooks): Promise<TurnResult> {
+    let begun = false;
+    if (req.tight) this.small.add(req.model); // stays small, so the model isn't loaded again each time
     const idle = new AbortController();
-    let timer = setTimeout(() => idle.abort(), FIRST_CHUNK_MS);
+    let heard = Date.now();
+    let gone = 0;
+    const watch = setInterval(async () => {
+      const quiet = Date.now() - heard;
+      if (quiet < Math.min(this.look * 2, NEXT_CHUNK_MS)) return;
+      const there = await this.loaded(req.model);
+      if (idle.signal.aborted || Date.now() - heard < quiet) return;
+      // Before its first word it is most likely still reading, so that is not called writing too soon.
+      if (there && req.tools.length && (begun || quiet > STILL_READING_MS)) hooks.onQuiet?.();
+      // Once it was loaded, a model that is gone without an answer won't come back.
+      gone = begun && there === false ? gone + 1 : 0;
+      if (gone >= 2 || quiet > (there && req.tools.length ? WRITING_MS : begun ? NEXT_CHUNK_MS : FIRST_CHUNK_MS)) idle.abort();
+    }, this.look);
     const signal = AbortSignal.any([hooks.signal, idle.signal]);
     try {
       // Looking the model up first also keeps paid cloud models out, whatever they are called.
@@ -127,13 +157,15 @@ export class OllamaProvider implements Provider {
           model: req.model, stream: true, ...(think === undefined ? {} : { think }),
           messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toOllama(m.entry))],
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}),
-          options: { num_ctx: CONTEXT_TOKENS },
+          options: { num_ctx: this.window(req.model), num_predict: this.window(req.model) / 2 },
           keep_alive: '10m',
         }),
       });
       if (!res.ok || !res.body) {
         const body = await res.text().catch(() => '');
-        throw new Error(`Ollama said: ${safeError(body) || res.statusText}`);
+        const said = safeError(body);
+        if (garbled(said, req)) return { text: '', toolCalls: [], finish: 'stop', malformed: said };
+        throw failure(said || res.statusText);
       }
       const reply = new Thoughts();
       let sent = '';
@@ -145,10 +177,13 @@ export class OllamaProvider implements Provider {
       let finish: TurnResult['finish'] | undefined;
       const toolCalls: ToolCall[] = [];
       for await (const line of lines(res.body)) {
-        clearTimeout(timer);
-        timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS);
+        begun = true;
+        heard = Date.now();
         const chunk = JSON.parse(line);
-        if (chunk.error) throw new Error(`Ollama said: ${chunk.error}`);
+        if (chunk.error) {
+          if (garbled(String(chunk.error), req)) { reply.end(); return { text: reply.text, toolCalls: [], finish: 'stop', malformed: String(chunk.error) }; }
+          throw failure(String(chunk.error));
+        }
         if (chunk.message?.thinking || chunk.message?.content) hooks.onTokens?.(++pieces);
         if (chunk.message?.thinking) thinks(chunk.message.thinking);
         if (chunk.message?.content) { const before = reply.thought.length; reply.push(chunk.message.content); thinks(reply.thought.slice(before)); if (reply.text !== sent) hooks.onText(sent = reply.text); }
@@ -163,11 +198,16 @@ export class OllamaProvider implements Provider {
       if (!finish) throw new Error('The local model stopped in the middle of its reply.');
       return { text, toolCalls, finish, usage };
     } catch (err) {
-      if (idle.signal.aborted) throw new Error('The local model stopped responding.');
+      if (idle.signal.aborted && !hooks.signal.aborted) {
+        if (begun) throw new TooMuch('The local model stopped in the middle of its reply and did not go on.', true);
+        throw await this.loaded(req.model) === false
+          ? new TooMuch('The local model could not be loaded in time. This PC probably has too little free memory for it. Close other heavy programs, or go on with a smaller model.', true)
+          : new TooMuch('The local model took too long to read the request, so Ember stopped waiting. It is probably too large to run well on this PC.', true);
+      }
       if (!hooks.signal.aborted && err instanceof TypeError) throw new Error('Ember could not reach Ollama. Open it from the Start menu, then choose Continue.');
       throw err;
     } finally {
-      clearTimeout(timer);
+      clearInterval(watch);
     }
   }
 }
@@ -205,6 +245,16 @@ export function toFunction(t: ToolSpec) {
       },
     },
   };
+}
+
+// Ollama reads the tool requests itself, and gives up on one the model wrote wrongly. That is not the
+// end: the model can write it again.
+const garbled = (said: string, req: TurnRequest) => req.tools.length > 0 && /XML syntax error|pars\w+ tool call|tool call pars|invalid character .+ (looking for|in|after)|unexpected end of JSON/i.test(said);
+
+// Running out of memory is something a smaller request can help with.
+function failure(said: string): Error {
+  return /memory|runner|terminated|allocate|exit status|cuda|vram/i.test(said) ? new TooMuch(`This PC could not run the model. Ollama said: ${said}`, true)
+    : /context|too long/i.test(said) ? new TooMuch(`Ollama said: ${said}`) : new Error(`Ollama said: ${said}`);
 }
 
 function safeError(body: string): string {

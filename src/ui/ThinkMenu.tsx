@@ -1,6 +1,6 @@
 // The thinking mode, next to the permission button. Only the levels the chosen model really has are
 // listed, each with the name the model itself uses for it.
-import { Check } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { DEPTH, DEPTHS, EFFORT_LABEL, fitDepth, LIMIT_RANGE, offered, ROUNDS_RANGE, roundsFor, type Depth } from '../shared/thinking.ts';
 import type { ModelInfo, Settings } from '../shared/types.ts';
 import { t } from './i18n/index.ts';
@@ -13,7 +13,7 @@ const Pips = ({ depth }: { depth: Depth }) => (
   <span className={`pips${depth === 'max' ? ' full' : ''}`} aria-hidden>{DEPTHS.slice(1).map((d, i) => <i key={d} className={i < DEPTHS.indexOf(depth) ? 'on' : ''} />)}</span>
 );
 
-interface Props { depth: Depth; model?: ModelInfo; website: boolean; running: boolean; settings: Settings; onDepth(d: Depth): void; onSave(p: Partial<Settings>): void }
+interface Props { depth: Depth; model?: ModelInfo; website: boolean; running: boolean; settings: Settings; onDepth(d: Depth | 'auto'): void; onSave(p: Partial<Settings>): void }
 
 export function ThinkMenu({ depth: wanted, model, website, running, settings, onDepth, onSave }: Props) {
   const { open, setOpen, ref, show } = usePopover();
@@ -24,7 +24,8 @@ export function ThinkMenu({ depth: wanted, model, website, running, settings, on
   const choice = levels.length > 1;
   // Where Ember can't set or see it, it must not claim that the model doesn't think.
   const fixed = website ? t('Up to the website') : model && !efforts?.length && model.caps.thinking ? t('Up to the model') : '';
-  const label = fixed || depthName(depth);
+  const auto = settings.autoDepth && !fixed && choice;
+  const label = fixed || (auto ? t('Automatic') : depthName(depth));
   const name = model?.label ?? '';
   const why = website ? t('The website decides how much its model thinks. Ember can\'t set it.')
     : !model ? '' : !efforts?.length ? t('{0} has no thinking setting that Ember can change.', name)
@@ -41,16 +42,21 @@ export function ThinkMenu({ depth: wanted, model, website, running, settings, on
     <div className="picker think" ref={ref} data-tour="think">
       <button type="button" className="picker-button think-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog"
         title={[`${t('Thinking')}: ${label}`, why].filter(Boolean).join('. ')} aria-label={`${t('Thinking')}: ${label}`}>
-        {!fixed && <Pips depth={depth} />}<span>{label}</span>
+        {auto ? <Sparkles size={14} /> : !fixed && <Pips depth={depth} />}<span>{label}</span>
       </button>
       {open && (
         <div className="menu think-menu" role="dialog" aria-label={t('Thinking mode')} popover="manual" ref={show}>
           {!fixed && <div className="menu-list" role="radiogroup" aria-label={t('Thinking mode')}>
+            {choice && (
+              <button type="button" role="radio" aria-checked={auto} onClick={() => onDepth('auto')}>
+                <Sparkles size={15} /><span><b>{t('Automatic')}</b><small>{t('Ember looks at each request: quick for simple ones, deeper for hard ones')}</small></span>{auto ? <Check size={15} /> : <i />}
+              </button>
+            )}
             {levels.map(({ depth: d, effort }) => (
-              <button type="button" key={d} role="radio" aria-checked={d === depth} onClick={() => { if (choice) onDepth(d); }}>
+              <button type="button" key={d} role="radio" aria-checked={!auto && d === depth} onClick={() => { if (choice) onDepth(d); }}>
                 <Pips depth={d} />
                 <span><b>{depthName(d)}</b><small>{t(DEPTH[d].note)}</small></span>
-                {effort && effort !== 'none' ? <em title={t('What {0} calls this level', name)}>{t(EFFORT_LABEL[effort])}</em> : d === depth ? <Check size={15} /> : <i />}
+                {effort && effort !== 'none' ? <em title={t('What {0} calls this level', name)}>{t(EFFORT_LABEL[effort])}</em> : !auto && d === depth ? <Check size={15} /> : <i />}
               </button>
             ))}
           </div>}

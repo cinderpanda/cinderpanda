@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SkillInfo } from '../shared/types.ts';
+import { withoutDocuments } from './attached.ts';
 import type { ModelMessage } from './providers/types.ts';
 
 export interface Skill extends SkillInfo { triggers: string[]; text: string; mark: string }
@@ -42,7 +43,7 @@ export class Skills {
 
   // Worked out from the conversation itself, so it survives restarts and model changes.
   active(messages: ModelMessage[]): Skill[] {
-    const said = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
+    const said = messages.filter((m) => m.role === 'user').map((m) => withoutDocuments(m.content)).join('\n');
     const asked = new Set(messages.flatMap((m) => (m.role === 'assistant' ? m.toolCalls ?? [] : [])).filter((c) => c.name === 'use_skill').map((c) => String(c.args.name)));
     return this.usable().filter((s) => asked.has(s.name) || s.triggers.some((t) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu').test(said)));
   }

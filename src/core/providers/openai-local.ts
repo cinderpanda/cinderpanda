@@ -7,7 +7,7 @@ import { LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import { toFunction } from './ollama.ts';
 import { readChat, toChat } from './chat-format.ts';
-import { withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
+import { TooMuch, withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
 
 const FIRST_CHUNK_MS = 240_000;
 const NEXT_CHUNK_MS = 90_000;
@@ -39,7 +39,7 @@ export class OpenAiLocalProvider implements Provider {
 
   constructor(rt: Runtime, base = rt.base) { this.rt = { ...rt, base }; this.id = rt.id; }
 
-  contextChars(overhead: number, model: string) { return Math.max(6000, Math.min(this.windows.get(model) ?? 8192, 16_384) * 2.5 - overhead); }
+  contextChars(overhead: number, model: string, perToken = 3) { return Math.max(3000, Math.min(this.windows.get(model) ?? 8192, 16_384) * 0.8 * perToken - overhead); }
   async capsOf(model: string): Promise<Caps> {
     if (!this.caps.has(model)) await this.status();
     return this.caps.get(model) ?? UNKNOWN;
@@ -47,6 +47,17 @@ export class OpenAiLocalProvider implements Provider {
 
   async effortsOf(model: string): Promise<Effort[]> { if (!this.caps.has(model)) await this.status(); return this.efforts.get(model) ?? []; }
   async showsReasoning(model: string) { return (await this.capsOf(model)).thinking ? 'notes' as const : undefined; }
+
+  // LM Studio loads a model when it is first needed. llama.cpp has one model and says when it is ready.
+  async presence(model: string) {
+    const ask = (path: string) => fetch(`${this.rt.base}${path}`, { signal: AbortSignal.timeout(3000) });
+    try {
+      if (this.rt.id !== 'lmstudio') return (await ask('/health')).status === 503 ? 'away' as const : 'ready' as const;
+      const { data } = await (await ask('/api/v0/models')).json() as { data?: { id: string; state?: string }[] };
+      const state = data?.find((m) => m.id === model)?.state;
+      return state === undefined ? undefined : state === 'loaded' ? 'ready' as const : 'away' as const;
+    } catch { return 'off' as const; }
+  }
 
   async status(): Promise<ProviderStatus> {
     const { id, label, help, off } = this.rt;
@@ -107,10 +118,10 @@ export class OpenAiLocalProvider implements Provider {
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...(this.id === 'llamacpp' ? templateSetting(req.effort) : {}),
         }),
       });
-      if (!res.ok || !res.body) throw new Error(`${label} said: ${(await res.text().catch(() => '')).slice(0, 300) || res.statusText}`);
+      if (!res.ok || !res.body) { const said = `${label} said: ${(await res.text().catch(() => '')).slice(0, 300) || res.statusText}`; throw /context|too long|n_ctx|memory/i.test(said) ? new TooMuch(said) : new Error(said); }
       return await readChat(res.body, label, hooks, () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS); }, req.reasoning ? 'all' : undefined);
     } catch (err) {
-      if (idle.signal.aborted) throw new Error(`${label} stopped responding.`);
+      if (idle.signal.aborted) throw new TooMuch(`${label} stopped responding. The model may be too large for this PC.`, true);
       if (!hooks.signal.aborted && err instanceof TypeError) throw new Error(`Ember could not reach ${label}. Start its server, then choose Continue.`);
       throw err;
     } finally { clearTimeout(timer); }

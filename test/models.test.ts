@@ -172,3 +172,23 @@ test('safety facts claim only what was checked', async () => {
   assert.deepEqual(await ollamaCare('http://127.0.0.1:1', []), []);
   old.close();
 });
+
+test('a tool request Ollama can\'t read is asked for again, other errors are errors', async () => {
+  let reply: [number, string] = [200, ''];
+  const s = await serve((req, res) => {
+    if (req.url === '/api/tags') return void res.end(JSON.stringify({ models: [{ name: 'a:1b', digest: 'a', size: 2e9 }] }));
+    if (req.url === '/api/show') return void res.end(JSON.stringify({ capabilities: ['completion', 'tools'], model_info: { 'x.context_length': 4096 } }));
+    res.statusCode = reply[0]; res.end(reply[1]);
+  });
+  const o = new OllamaProvider(s.url);
+  const turn = (tools: unknown[] = [{ name: 'look', description: 'd', params: {} }]) => o.turn({ taskId: 't', conversationId: 'c', model: 'a:1b', round: 1, system: '', skills: [], messages: [], tools } as never, { signal: new AbortController().signal, onText() {}, onThinking() {} } as never);
+  const bad = 'XML syntax error on line 2: element <function> closed by </parameter>';
+  reply = [200, `{"message":{"content":"Looking."}}\n${JSON.stringify({ error: bad })}\n`];
+  assert.deepEqual(await turn().then((r) => [r.text, r.malformed, r.toolCalls]), ['Looking.', bad, []]);
+  reply = [500, JSON.stringify({ error: 'error parsing tool call: raw=\'{"a\', err=unexpected end of JSON input' })];
+  assert.match((await turn()).malformed!, /error parsing/);
+  await assert.rejects(turn([]), /Ollama said/);
+  reply = [500, '{"error":"something else broke"}'];
+  await assert.rejects(turn(), /something else broke/);
+  s.close();
+});

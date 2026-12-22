@@ -1,9 +1,13 @@
 // What only the app's main process can do for the core: drive the browser panel and reach the
 // clipboard. The core asks for single steps by message, after the guard has allowed them.
+import type { Sheet } from '../shared/sheet.ts';
+
 export interface Host {
   browser(op: string, params: object, signal?: AbortSignal): Promise<unknown>;
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;
+  combine?(pictures: Uint8Array[], sheet: Sheet): Promise<Uint8Array>; // draws several pictures into one
+  print?(html: string, options: { landscape?: boolean }, signal?: AbortSignal): Promise<Uint8Array>; // a page of Ember's own as a PDF
   key(id: string): Promise<string>; // one API key, right before it is used
 }
 
@@ -30,6 +34,8 @@ export function connectHost(port: Port): Host {
   return {
     browser: (op, params, signal) => ask('browser', op, params, signal),
     readClipboard: () => ask('clipboard', 'read', {}) as Promise<string>,
+    combine: (pictures, sheet) => ask('picture', 'combine', { pictures, sheet }) as Promise<Uint8Array>,
+    print: (html, options, signal) => ask('print', 'pdf', { html, options }, signal) as Promise<Uint8Array>,
     key: (id) => ask('key', 'open', { id }) as Promise<string>,
     writeClipboard: (text) => ask('clipboard', 'write', { text }) as Promise<void>,
   };

@@ -98,8 +98,6 @@ Ember wants to run this Luau code in {0}.
 Ember wants to do this in {0}.
 It runs with your Windows rights. Read it, and reject it if anything looks odd.
 A copy of the old version is kept, so this can be undone.
-This code can change or delete anything in the open place. Save the place first if you are unsure.
-Models from the Creator Store can contain scripts written by strangers.
 This uploads the pictures to Roblox under your account.
 This opens a web address. The address itself can carry information out.
 This starts Roblox's own assistant, which can act in Studio without asking Ember.
@@ -138,7 +136,6 @@ Changes the Windows registry.
 This is where certificates and their keys are kept.
 This field is for a password, code or payment details. Ember never fills those in.
 Changes a script in the open place. Undo in Studio takes it back.
-Starts or stops the game in Studio.
 Opens a web address. The address itself can carry information out.
 This can change anything in the open place.
 Ember has no safety rule for this tool.
@@ -312,7 +309,6 @@ There is no earlier page.
 There is no later page.
 You paste and copy each round yourself, and what you paste goes to that website. The site decides which model answers.
 Open websites, search the web, read pages, click and type, take screenshots, and test web apps in Ember's own browser
-Work in Roblox Studio. Inspect a place, read and edit Luau scripts, playtest, read errors and fix connection problems.
 It looks something up that is only decided while it runs.
 # Locks, plans and checks of API keys
 Locked: {0} does not offer this model on the plan of your key.
@@ -393,3 +389,213 @@ It should look like qwen3.5:9b.
 Ember downloads models only from Ollama's library and from Hugging Face.
 {0} gave no summary of the reasoning
 The answer itself is not affected.
+# ---- workspace, pictures, limits and local models
+Looking in the code workspace
+Searching the code workspace
+Combining {0} screenshots into one picture
+Looking closely at {0}
+Combined screenshots
+Ember wants to read these pictures on your PC.
+This is harder than it looked. Now working in the mode {0}
+Shortened older parts to fit {0}
+This chat is longer than the model can take in at once.
+Older tool results or messages were shortened in the copy it gets.
+Nothing was deleted from the chat, and the model can search all of it.
+The provider answered with {0}
+Ember asked for {0}.
+Which model really answers is decided by the provider.
+{0} thought for very long, so Ember asked for the answer
+It had not begun to answer yet.
+Choose a higher thinking mode if it should think longer.
+Trying again with a smaller request for {0}
+Ember shortens older parts and keeps what the task needs.
+Nothing is deleted from the chat.
+The local model stopped in the middle of its reply and did not go on.
+The local model could not be loaded in time.
+This PC probably has too little free memory for it.
+Close other heavy programs, or go on with a smaller model.
+The local model took too long to read the request, so Ember stopped waiting.
+It is probably too large to run well on this PC.
+This PC could not run the model.
+Ollama said: {0}
+The model may be too large for this PC.
+Writing a longer piece, such as a file
+A lighter model on this PC
+A model in the cloud, with your key
+Keeping to the limit of {0}
+This request is too large for {0}.
+Your plan there allows {0} tokens a minute for this model.
+Your plan allows {0} tokens a minute for this model.
+Ember waits {0} seconds, so the request isn't refused.
+You reached a limit at {0}.
+Wait a little, or switch to another model.
+This file is no longer in the workspace.
+Ember changed this file in the meantime.
+Nothing was saved.
+The workspace of this chat is full ({0} files).
+This file is too large for the workspace.
+Give the file a name, such as workspace/respawn.lua.
+Look at several screenshots or pictures at once, compare them, or combine them into one
+Asked the model to really do what it reported
+Careful: nothing was changed in this task, whatever the answer says
+Filling {0}
+Marking {0}
+Converting {0} to {1}
+Converting {0}
+Splitting {0} into {1} files
+Changing the pages of {0}
+Putting {0} PDF files together
+Calculating with {0}
+Checking the PDF files
+Measuring {0}
+Looking for duplicates in {0}
+Moving duplicates out of {0}
+Sorting {0}
+Renaming files in {0}
+Moving files to {0}
+Putting files back
+Checking how this PC is doing
+Checking what starts with Windows
+Ember wants to look through this folder.
+Ember wants to move or rename one file.
+Ember wants to move or rename {0} files.
+Nothing is deleted or overwritten.
+Ember can put everything back afterwards.
+Just ask for it.
+Ember wants to undo this: {0}
+Asked the model to really do what it announced
+# ---- attached documents
+{0} can't be attached.
+{0} is empty.
+{0} is in an older format Ember can't work with. Open it in its program and save it as {1} first.
+The document "{0}" is gone. Attach it again.
+Reading {0} took too long. Tell Ember where it is and ask to read it instead.
+This document is not there any more.
+This file is damaged, or not what its name says.
+This file is in an old Office format or protected by a password. Open it in Office and save it as a new, unprotected file.
+This is not a PDF, or it is damaged.
+This PDF is locked with a password. Ember doesn't open those. Save a copy without the password first.
+# ---- summaries
+Asked the model to read the whole document
+Summarizing {0}
+Read {0} of {1} parts
+Read {0} of {1} parts, about {2} minutes left
+Read {0} of {1} parts, about 1 minute left
+Putting the notes of {0} parts together
+Reading scanned pages: {0} of {1} done
+# ---- what to know before a document is written
+Ember wants to create {0} files.
+The original stays as it is: {0}
+Formulas became their last results.
+Left out: the sheet {0}.
+Left out: the sheets {0}.
+With {0} columns the text gets very narrow.
+Page {0} is a scan.
+Page {0} are scans.
+Text recognition (OCR) read them, and it makes mistakes.
+Important numbers and names should be compared with the original.
+Only the text was taken over, not tables, pictures or the layout.
+Page {0} is a picture with writing Ember could not read.
+Page {0} are pictures with writing Ember could not read.
+It may be in a language whose text recognition is not installed in Windows (Settings, Time and language, Language), or handwriting.
+No text was found on page {0}.
+It was too long for one go.
+Everything from page {0} on is missing.
+Text, lists and tables were taken over, not pictures, colors, headers or the exact layout.
+Only the first of {0} tables fits in a CSV file.
+Only the tables were taken over.
+This form calculates some fields by itself.
+Ember does not do that, so check the sums.
+At least one of them had a digital signature, which doesn't count for the new file.
+One of the forms had a second, older version of itself for Adobe programs.
+It was left out.
+Files attached inside the PDFs were not taken over.
+The fields can't be changed afterwards.
+Pages taken out: {0}.
+Pages now: {0}.
+Turned by {0} degrees: {1}.
+# ---- Roblox Studio, and models that wake up
+Starting the local model
+Waking up the model
+Starting the model again after it stopped
+The model is reading the request
+Connecting to {0}
+Reconnecting to {0}
+Waiting for {0}
+Reading Roblox's guides
+Looking at your places
+Looking at Studio's plugins
+Recording Studio
+Making something with Roblox's AI
+Pressing keys in the playtest
+Using the mouse in the playtest
+Walking in the playtest
+Saving the place
+Opening a place
+Closing the place
+Getting an overview of the place
+Checking {0} for mistakes
+Checking all scripts for mistakes
+Renaming {0}
+Moving {0}
+Inserting {0}
+Writing {0}
+Roblox's AI makes this and may keep it in your Roblox account.
+Plays the game in Studio, only on this PC.
+Saves the place over the last saved version. It does not publish it.
+This opens another place. Changes that were not saved could be lost.
+This closes the place. Changes that were not saved could be lost.
+This hands a picture from this PC to Studio.
+This sends something to Roblox.
+This can change your live games and your Roblox account.
+A plugin can change anything in the open place.
+This changes what Roblox's own assistant is told to do.
+It rewrites a script without keeping a copy of the old version.
+Builds or changes things in the open place. Undo in Studio takes it back.
+Moves or renames one object in the open place. Undo in Studio takes it back.
+Inserts something from the Creator Store. Ember checks its scripts. Undo in Studio takes it back.
+This asset number did not come from a search, so Ember can't tell whether it is the one you want.
+Read this code before you allow it. Save the place first if you are unsure.
+Models from the Creator Store can contain scripts written by strangers. Ember looks through them and switches off suspicious ones.
+Allow deleting objects in this chat
+Allow Roblox's AI to make things in this chat
+This script loads outside code (require {0}).
+This script loads code whose name is hidden.
+This script runs code from text.
+This script changes how code runs, a common way to hide something.
+This script talks to the internet.
+This script can send players to another game.
+This script asks players to buy something.
+This script loads more things from the store.
+This script is written so that nobody can read it.
+It can send data to the internet.
+It can change what players have saved.
+It can reach the live game.
+It can move players to another place.
+It can start purchases.
+It can load things made by strangers.
+It can upload things or make new places.
+It changes scripts past Ember's backup.
+It can open files on this PC.
+It can change what players own.
+It runs code that can't be seen here.
+It can get around checks.
+It runs a module, which can do anything.
+It opens a web address.
+It saves over a place.
+It weakens the safety of the game.
+It ends the game or removes a player.
+It can reach into other programs of Studio.
+It can change Studio itself.
+It calls something whose name is worked out while it runs.
+It calls something that another call returned.
+It opens a service whose name is worked out while it runs.
+It uses {0}, which Ember has no rule for.
+It calls {0}, which Ember has no rule for.
+It calls {0}, and what that is can't be worked out.
+It deletes something in the place. Undo in Studio takes it back.
+Overview of the place
+Check scripts for mistakes
+Rename or move an object
+Change a script
+Write a script

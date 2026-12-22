@@ -171,3 +171,19 @@ test('closing Ember stops a task cleanly and it can be continued later', async (
   assert.ok(t.requests[1].messages.some((m) => /Interrupted while running/.test(m.entry.content)));
   assert.equal(t.last().content, 'Back again.');
 });
+
+test('a model that only announces something is asked once to do it', async () => {
+  const look = tool('look', () => 'found');
+  const s = setup([{ text: 'I will check your PC now to find out why.' }, { toolCalls: [call('look')] }, { text: 'It is fine.' }], [look]);
+  await s.ask('why is it slow?');
+  assert.equal(s.last().content, 'It is fine.');
+  assert.ok(s.last().task!.steps.some((x) => x.title === 'Asked the model to really do what it announced'));
+  const stubborn = setup([{ text: 'Let me check that.' }, { text: 'Let me check that.' }], [look]);
+  await stubborn.ask();
+  assert.equal(stubborn.last().content, 'Let me check that.', 'only once');
+  for (const text of ['Let me know if you need more.', 'Should I check that? Then I will look at it.', 'You will find it under Settings.']) {
+    const fine = setup([{ text }], [look]);
+    await fine.ask();
+    assert.equal(fine.last().content, text);
+  }
+});

@@ -73,7 +73,7 @@ function sheetName(name: string, used: Set<string>) {
   return n;
 }
 function sheetXml(rows: Cell[][], first: boolean, styled: boolean, formulas: boolean): string {
-  if (rows.reduce((n, r) => n + r.length, 0) > MAX_CELLS) throw new DocError('This is too much for one spreadsheet.');
+  if (rows.reduce((n, r) => n + r.filter((c) => c !== null && c !== '').length, 0) > MAX_CELLS) throw new DocError('This is too much for one spreadsheet.');
   const width = rows.reduce((n, r) => Math.max(n, r.length), 0);
   const top = rows[0] ?? [];
   const head = styled && rows.length > 1 && top.length > 1 && top.every((c) => typeof c === 'string' && c && !c.startsWith('='));
@@ -299,7 +299,8 @@ export function readCsv(data: Uint8Array): Cell[][] {
   let cell = '';
   let quoted = false;
   let cells = 0;
-  const end = () => { rows.at(-1)!.push(cell); cell = ''; if (++cells > MAX_CELLS) throw new DocError('This table is too large for Ember to read.'); };
+  let all = 0; // with the empty ones
+  const end = () => { rows.at(-1)!.push(cell); all++; if (cell) cells++; cell = ''; if (cells > MAX_CELLS || all > MAX_CELLS * 4) throw new DocError('This table is too large for Ember to read.'); };
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (quoted) {

@@ -35,6 +35,8 @@ export function collect() {
   for (const c of CLOUD) if (c.note) texts.add(c.note);
   for (const k of ['a b', 'sk-ant-admin', 'sk-admin-', 'x']) texts.add(detectKey(k).problem);
   for (const c of [...CATALOG, ...Object.values(SITE_NOTES)]) [c.strengths, c.limits, c.tested].forEach((y) => y && texts.add(y));
+  // What each skill that comes with Ember is for, as shown in the settings.
+  for (const d of readdirSync('skills')) { const x = /^description: (.+)$/m.exec(readFileSync(join('skills', d, 'SKILL.md'), 'utf8')); if (x) texts.add(x[1].trim()); }
   for (const line of readFileSync('src/ui/i18n/core-texts.txt', 'utf8').split(/\r?\n/)) if (line && !line.startsWith('#')) texts.add(line);
   return [...texts].filter((x) => /[A-Za-z]{2}/.test(x) && !NAMES.has(x));
 }

@@ -9,7 +9,7 @@ import { folderGrant, isInside, isSensitive, resolvePath } from '../src/core/too
 import { Guard } from '../src/core/guard/guard.ts';
 import { DEFAULT_PERMISSIONS } from '../src/shared/permissions.ts';
 import { runPowerShell } from '../src/core/tools/shell.ts';
-import { CMD, POWERSHELL, TASKKILL, TASKLIST } from '../src/core/windows.ts';
+import { CMD, POWERSHELL, TASKLIST } from '../src/core/windows.ts';
 import { systemTools } from '../src/core/tools/system.ts';
 import { tempDir, textOf } from './helpers.ts';
 
@@ -100,7 +100,7 @@ test('a program planted in the folder of a command is not started in place of Wi
   const before = process.env.NoDefaultCurrentDirectoryInExePath;
   delete process.env.NoDefaultCurrentDirectoryInExePath; // some shells set it, which would hide the problem
   try { assert.equal(await runPowerShell('"the real one"', { timeoutMs: 60_000, signal, cwd: trap }), 'the real one'); } finally { if (before !== undefined) process.env.NoDefaultCurrentDirectoryInExePath = before; }
-  for (const p of [CMD, POWERSHELL, TASKKILL, TASKLIST]) assert.ok(existsSync(p), p);
+  for (const p of [CMD, POWERSHELL, TASKLIST]) assert.ok(existsSync(p), p);
   const starts = readdirSync('src/core', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).filter((f) => /\b(spawn|execFile|McpConnection)\(\s*['"`]/.test(readFileSync(join('src/core', f), 'utf8')));
   assert.deepEqual(starts, [], 'start programs by their full path');
 });
@@ -114,17 +114,22 @@ test('PowerShell: output, Polish letters, errors, exit codes', async () => {
   await assert.rejects(() => run('if ('), /Exit code/);
 });
 
-test('PowerShell: timeout and cancel stop child processes too', async () => {
-  const marker = join(dir, 'should-not-exist.txt');
-  const script = `cmd /c "ping -n 5 127.0.0.1 >nul & echo x > ""${marker}"""`;
-  const started = Date.now();
-  await assert.rejects(() => runPowerShell(script, { timeoutMs: 1500, signal }), /Stopped after/);
-  const abort = new AbortController();
-  setTimeout(() => abort.abort(), 1200);
-  await assert.rejects(() => runPowerShell(script, { timeoutMs: 60_000, signal: abort.signal }));
-  assert.ok(Date.now() - started < 8000);
-  await new Promise((r) => setTimeout(r, 5000));
-  assert.ok(!existsSync(marker));
+// The innermost program runs for 14 seconds, so even a PC busy with all the other tests has time to
+// stop everything. If something survived, the next command in line writes the file.
+test('PowerShell: after a timeout or a stop nothing goes on, not even what was just starting', { timeout: 120_000 }, async () => {
+  const left = (name: string) => join(dir, `left-${name}.txt`);
+  const script = (name: string) => `cmd /c "ping -n 15 127.0.0.1 >nul & echo x > ""${left(name)}"""`;
+  const names = Array.from({ length: 12 }, (_, i) => String(i));
+  await Promise.all([
+    assert.rejects(() => runPowerShell(script('timeout'), { timeoutMs: 1500, signal }), /Stopped after/),
+    ...names.map((name, i) => {
+      const abort = new AbortController();
+      setTimeout(() => abort.abort(), 400 + i * 80);
+      return assert.rejects(() => runPowerShell(script(name), { timeoutMs: 60_000, signal: abort.signal }), /Cancelled/);
+    }),
+  ]);
+  await new Promise((r) => setTimeout(r, 15_500));
+  assert.deepEqual(['timeout', ...names].filter((n) => existsSync(left(n))), []);
 });
 
 test('system tools return real information', async () => {

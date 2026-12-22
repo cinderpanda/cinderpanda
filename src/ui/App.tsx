@@ -1,13 +1,15 @@
-import { BookOpen, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as Gear, ShieldCheck, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BookOpen, Code, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as Gear, ShieldCheck, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserState } from '../shared/browser.ts';
 import { MODES, type Permissions } from '../shared/permissions.ts';
-import { isFinal, type Approval, type Conversation, type Load, type Message, type ProviderStatus, type RelayRequest, type Settings, type Target } from '../shared/types.ts';
+import { isFinal, type Approval, type Conversation, type Load, type Message, type OpenDocument, type ProviderStatus, type RelayRequest, type Settings, type Target, type WorkFile } from '../shared/types.ts';
 import { api, browser, browserState, exportChat, notify, onEvent, setWords } from './bridge.ts';
 import { BrowserPanel } from './BrowserPanel.tsx';
 import { ApprovalCard, RelayCard } from './Cards.tsx';
+import { CodePanel, type View } from './CodePanel.tsx';
 import { Companion } from './Companion.tsx';
 import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
+import { DocPanel } from './DocPanel.tsx';
 import { applyLook } from './look.ts';
 import { BUNDLED, loadCustomFonts } from './fonts.ts';
 import { Meter } from './Meter.tsx';
@@ -18,7 +20,7 @@ import { Tour, type Section } from './Tour.tsx';
 import { Welcome } from './Welcome.tsx';
 import { SettingsDialog, type Page } from './settings/Settings.tsx';
 import { ThinkMenu } from './ThinkMenu.tsx';
-import { Outcome, Thread } from './Thread.tsx';
+import { FilesOfChat, Outcome, Thread } from './Thread.tsx';
 
 const SUGGESTIONS = [m('What is using the most memory right now?'), m('How much space is left on my drives?'), m('Which version of Firefox do I have?')];
 const DARK = matchMedia('(prefers-color-scheme: dark)');
@@ -46,6 +48,11 @@ export function App() {
   const [permissions, setPermissions] = useState<Permissions>();
   const [web, setWeb] = useState<BrowserState>({ open: false, url: '', title: '', loading: false, back: false, forward: false, tabs: [] });
   const [panel, setPanel] = useState(false);
+  const [view, setView] = useState<View>('web'); // what the panel shows
+  const [files, setFiles] = useState<WorkFile[]>([]); // the code workspace of the open chat
+  const [file, setFile] = useState<string>();
+  const [docs, setDocs] = useState<OpenDocument[]>([]); // PDF files open beside this chat
+  const [docAt, setDocAt] = useState<{ id: string; page?: number }>();
   const [wide, setWide] = useState(false);
   const [width, setWidth] = useState(45); // the browser's share of the window, in percent
   const [dropping, setDropping] = useState(false);
@@ -69,8 +76,11 @@ export function App() {
   }, [fail]);
   const refreshProviders = useCallback(() => { api('providers').then(setProviders).catch(fail); }, [fail]);
   const loadMessages = useCallback((id: string) => {
+    api('files', { conversationId: id }).then((f) => { if (currentRef.current === id) setFiles(f); }).catch(fail);
+    api('documents', { conversationId: id }).then((d) => { if (currentRef.current === id) setDocs(d); }).catch(fail);
     api('messages', { conversationId: id }).then((m) => { if (currentRef.current === id) setMessages(m); }).catch(fail);
   }, [fail]);
+  const putFile = useCallback((f: WorkFile) => { if (f.conversationId === currentRef.current) setFiles((l) => (l.some((x) => x.id === f.id) ? l.map((x) => (x.id === f.id && x.updatedAt <= f.updatedAt ? f : x)) : [...l, f])); }, []);
   const bootstrap = useCallback(async () => {
     const b = await api('bootstrap');
     setSettings(b.settings);
@@ -107,11 +117,24 @@ export function App() {
         case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
         case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
+        case 'file':
+          putFile(e.file);
+          // What Ember is working on is shown, unless the user closed the panel or is busy elsewhere.
+          if (e.file.conversationId === currentRef.current && e.file.by === 'ember' && !pageRef.current && !document.activeElement?.closest('.editor') && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) { setFile(e.file.id); setView('code'); if (innerWidth > 900) setPanel(true); }
+          return;
+        case 'file-gone': return setFiles((l) => l.filter((f) => f.id !== e.id));
+        case 'document': {
+          const d = e.document;
+          if (d.conversationId !== currentRef.current) return;
+          setDocs((l) => (l.some((x) => x.id === d.id) ? l.map((x) => (x.id === d.id ? d : x)) : [...l, d]));
+          if (e.show) { setDocAt({ id: d.id, page: e.page }); setView('doc'); if (!pageRef.current) setPanel(true); }
+          return;
+        }
         case 'permissions': return setPermissions(e.permissions);
         case 'browser':
           setWeb(e.state);
           // Nothing pops up behind the settings, where the connection tests use the browser too.
-          if (e.reveal && !pageRef.current && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) setPanel(true);
+          if (e.reveal && !pageRef.current && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) { setView('web'); setPanel(true); }
           return;
         case 'core-restarted':
           bootstrap().catch(fail);
@@ -120,7 +143,7 @@ export function App() {
           return setError(t('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
       }
     });
-  }, [bootstrap, fail, loadMessages, refreshList, refreshProviders]);
+  }, [bootstrap, fail, loadMessages, putFile, refreshList, refreshProviders]);
 
   const dark = settings ? (settings.theme === 'system' ? systemDark : settings.theme === 'dark') : systemDark;
   useEffect(() => {
@@ -150,9 +173,12 @@ export function App() {
     currentRef.current = c?.id;
     setCurrent(c?.id);
     setMessages([]);
+    setFiles([]);
+    setFile(undefined);
+    setDocs([]);
     setError('');
     const s = settingsRef.current;
-    if (!c && s && s.newChatDepth !== 'last' && s.newChatDepth !== s.depth) api('saveSettings', { depth: s.newChatDepth }).then(setSettings).catch(fail);
+    if (!c && s && s.newChatDepth !== 'last' && (s.autoDepth || s.newChatDepth !== s.depth)) api('saveSettings', { depth: s.newChatDepth, autoDepth: false }).then(setSettings).catch(fail);
     if (c) { setChoice({ provider: c.provider, model: c.model }); loadMessages(c.id); }
     if (isSmall()) setSidebar(false);
   }, [loadMessages, fail]);
@@ -168,10 +194,11 @@ export function App() {
   }, [open]);
 
   const save = (patch: Partial<Settings>) => api('saveSettings', patch).then(setSettings).catch(fail);
+  const depth = settings?.autoDepth ? undefined : settings?.depth; // without one, Ember looks at the request itself
   const send = async (d: Draft) => {
     setError('');
     try {
-      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice, depth: settings?.depth });
+      const { conversationId } = await api('send', { conversationId: current, ...d, ...choice, depth });
       if (!current) { currentRef.current = conversationId; setCurrent(conversationId); loadMessages(conversationId); }
       return true;
     } catch (e) { fail(e); return false; }
@@ -186,9 +213,11 @@ export function App() {
   runningRef.current = running?.id;
   const stop = () => { if (running) api('cancel', { taskId: running.id }).catch(fail); };
   const hidePanel = () => { setPanel(false); setWide(false); hiddenDuring.current = running?.id; };
-  const openPanel = () => { hiddenDuring.current = undefined; setPanel(true); if (!web.open) browser('new').catch(fail); };
+  const openPanel = (what: View) => { hiddenDuring.current = undefined; setView(what); setPanel(true); if (what === 'web' && !web.open) browser('new').catch(fail); };
+  const chatFiles = useMemo(() => ({ files, open: (id: string) => { hiddenDuring.current = undefined; setFile(id); setView('code'); setPanel(true); } }), [files]);
   const attention = new Set([...approvals, ...relays].map((x) => x.conversationId));
-  const use = (t: Target) => { setChoice(t); void save(t); };
+  // The chat itself remembers the choice too, so it is the same after looking at another chat.
+  const use = (t: Target) => { setChoice(t); void save(t); if (current) api('useModel', { conversationId: current, target: t }).catch(fail); };
   // Moving a running task also moves the chat, so the next message doesn't jump back.
   const switchTask = (t: Target) => { if (running) api('switchModel', { taskId: running.id, target: t }).then(() => use(t)).catch(fail); };
   const companion = settings?.companion;
@@ -199,9 +228,14 @@ export function App() {
     <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use} onKeys={() => openKeys()}>
       <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={openKeys} />
       {permissions && <button type="button" data-tour="permissions" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={t('{0}. Click to change permissions', t(MODES[permissions.mode].label))} aria-label={t('Permissions: {0}', t(MODES[permissions.mode].label))}><ShieldCheck size={14} /><span>{t(MODES[permissions.mode].short)}</span></button>}
-      {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(depth) => { void save({ depth }); }} onSave={save} />}
+      {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(d) => { void save(d === 'auto' ? { autoDepth: true, newChatDepth: 'last' } : { depth: d, autoDepth: false }); }} onSave={save} />}
     </Composer>
   );
+
+  const beside = {
+    task: running, wide, onView: openPanel, onWide: setWide, onHide: hidePanel, onStop: stop, onError: fail,
+    onResize: (percent: number, done: boolean) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) void save({ browserWidth: w }); },
+  };
 
   return (
     <div className={`app${sidebar ? '' : ' narrow'}${panel ? ' browsing' : ''}`} style={panel ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
@@ -229,7 +263,7 @@ export function App() {
       </aside>
       {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
 
-      <main data-drop={t('Drop pictures or text files here')} className={`${companion?.show ? 'has-perch' : ''}${dropping ? ' dropping' : ''}`}
+      <main data-drop={t('Drop pictures, documents or text files here')} className={`${companion?.show ? 'has-perch' : ''}${dropping ? ' dropping' : ''}`}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false); }}
         onDrop={(e) => { e.preventDefault(); setDropping(false); composerRef.current?.add([...e.dataTransfer.files]); }}>
         {companion?.show && <Companion task={task} draft={task && drafts[task.id]} home={!current} calm={companion.calm} />}
@@ -240,36 +274,36 @@ export function App() {
           {active && messages.length > 0 && (
             <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label={t('Save chat as a file')} title={t('Save chat as a file')}><Download size={17} /></button>
           )}
-          {!panel && <button className="icon" data-tour="browser" onClick={openPanel} aria-label={t('Open Ember\'s browser')} title={t('Open Ember\'s browser')}><Globe size={17} /></button>}
+          {!panel && <button className="icon" onClick={() => openPanel('code')} aria-label={t('Open the code workspace')} title={t('Open the code workspace')}><Code size={17} /></button>}
+          {!panel && <button className="icon" data-tour="browser" onClick={() => openPanel('web')} aria-label={t('Open Ember\'s browser')} title={t('Open Ember\'s browser')}><Globe size={17} /></button>}
         </header>
         {current ? (
-          <>
-            <Thread messages={messages} drafts={drafts} id={current} reasoning={settings?.reasoning} nameOf={(t) => labelOf(providers, t)}>
+          <FilesOfChat value={chatFiles}>
+            <Thread onDocument={(id) => { api('showAttached', { conversationId: current, id }).catch(fail); }} messages={messages} drafts={drafts} id={current} reasoning={settings?.reasoning} fade={settings?.fadeText} nameOf={(t) => labelOf(providers, t)}>
               {(task, last) => (
                 <>
                   {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
                   {relays.filter((r) => r.taskId === task.id).map((r) => <RelayCard key={r.code} relay={r} copied={copied.includes(r.code)} onError={fail} />)}
-                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target, depth: settings?.depth }).catch(fail); }} />
+                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target: target ?? (choice.model ? choice : undefined), depth }).catch(fail); }} />
                 </>
               )}
             </Thread>
             <div className="dock">{errorBar}{composer}</div>
-          </>
+          </FilesOfChat>
         ) : (
           <div className="welcome">
             {companion && !companion.show && <Panda size={96} />}
             <h2>{t('What are we working on?')}</h2>
             {errorBar}
             {composer}
-            <div className="ideas">{SUGGESTIONS.map((s) => <button key={s} onClick={() => { void send({ text: t(s), images: [], files: [] }); }}>{t(s)}</button>)}</div>
+            <div className="ideas">{SUGGESTIONS.map((s) => <button key={s} onClick={() => { void send({ text: t(s), images: [], files: [], docs: [] }); }}>{t(s)}</button>)}</div>
           </div>
         )}
       </main>
 
-      {panel && (
-        <BrowserPanel state={web} task={running} wide={wide} onWide={setWide} onHide={hidePanel} onStop={stop} onError={fail}
-          onResize={(percent, done) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) save({ browserWidth: w }); }} />
-      )}
+      {panel && view === 'web' && <BrowserPanel state={web} {...beside} />}
+      {panel && view === 'code' && <CodePanel files={files} chat={current} selected={file} onSelect={setFile} onFile={putFile} {...beside} />}
+      {panel && view === 'doc' && <DocPanel documents={docs} selected={docAt?.id} go={docAt} onSelect={(id) => setDocAt({ id })} onClose={(id) => { api('closeDocument', { id }).catch(fail); setDocs((l) => l.filter((d) => d.id !== id)); if (docs.length === 1) hidePanel(); }} {...beside} />}
       {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} site={site} onPage={(p, to) => { setSite(to); setPage(p); }} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
       {intro === 'welcome' && settings && (
         <Welcome settings={settings} current={choice} onSave={save} onUse={use}

@@ -46,9 +46,11 @@ export function pinnedFetch({ base, local }: Way): typeof fetch {
 export class CloudError extends Error {
   status: number; retryAfter?: number; raw: string;
   lock?: LockKind; // set when the provider made clear that this key can't use this model, now or later
+  tooBig?: boolean; // the request itself was too large, so sending it again can't work
+  perMinute?: number; // tokens a minute, if the refusal named that limit
   freePlan?: boolean; // the refusal named a limit of the free plan
   constructor(message: string, status = 0, raw = '', retryAfter?: number) { super(message); this.status = status; this.raw = raw; this.retryAfter = retryAfter; }
-  get temporary() { return !this.lock && (this.status === 429 || this.status === 408 || this.status === 529 || (this.status >= 500 && this.status !== 501)); }
+  get temporary() { return !this.lock && !this.tooBig && (this.status === 429 || this.status === 408 || this.status === 529 || (this.status >= 500 && this.status !== 501)); }
 }
 
 const messageIn = (body: string): string => {
@@ -86,6 +88,17 @@ export function lockOf(status: number, said: string, codes: string): LockKind | 
   return /model_not_found|model\b.{0,100}(does not exist|doesn't exist|not exist\b|not found|no access|do not have access)/i.test(all) ? 'gone' : undefined;
 }
 
+// "tokens per minute (TPM): Limit 8000, Requested 8987". With "Used" in between, waiting helps.
+export function minuteLimit(said: string): { limit: number; requested?: number } | undefined {
+  const m = /tokens per min(?:ute)?\b[^]*?limit:?\s*([\d,]+)/i.exec(said);
+  if (!m) return undefined;
+  const n = (x?: string) => Number(x?.replace(/,/g, '')) || undefined;
+  const limit = n(m[1]);
+  return limit ? { limit, requested: n(/requested:?\s*([\d,]+)/i.exec(said)?.[1]) } : undefined;
+}
+// "Please try again in 1m7.5s", for providers that don't put it into the header.
+export const waitIn = (said: string) => { const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(m?s))?/i.exec(said); return m && (Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) / (m[4] === 'ms' ? 1000 : 1) || undefined); };
+
 export const tidy = (text: string, key: string) => redact(hideSecret(text, key)).replace(/\s+/g, ' ').trim().slice(0, 300);
 
 export function explain(label: string, status: number, body: string, key: string, retryAfter?: string | null): CloudError {
@@ -93,16 +106,19 @@ export function explain(label: string, status: number, body: string, key: string
   const codes = codesIn(body);
   const lock = lockOf(status, raw, codes);
   const said = raw ? ` ${label} said: ${raw}` : '';
-  const seconds = Number(retryAfter) || undefined;
+  const seconds = Number(retryAfter) || waitIn(raw) || undefined;
+  const minute = minuteLimit(raw);
+  const tooBig = !lock && (status === 413 || (status === 400 && /context|too long|maximum.*tokens/i.test(raw)) || (status === 429 && (/request too large/i.test(raw) || (minute?.requested ?? 0) > (minute?.limit ?? Infinity))));
   const text = lock ? `${lockText(lock, label)}${said}`
     : status === 401 ? `${label} did not accept the key. Check it in Settings, API keys.${said}`
     : status === 403 ? `${label} does not allow this with your key or account.${said}`
     : status === 404 ? `${label} does not have this model, or your account can't use it.${said}`
-    : status === 429 ? `You reached a limit at ${label}. Wait a little, or switch to another model.${said}`
-    : status === 413 || (status === 400 && /context|too long|maximum.*tokens/i.test(raw)) ? `This chat is too long for the model.${said}`
+    : tooBig && minute ? `This request is too large for ${label}. Your plan there allows ${minute.limit} tokens a minute for this model.${said}`
+    : status === 429 && !tooBig ? `You reached a limit at ${label}. Wait a little, or switch to another model.${said}`
+    : tooBig ? `This chat is too long for the model.${said}`
     : status >= 500 ? `${label} has a problem right now (${status}). Try again later, or switch to another model.${said}`
     : `${label} did not accept the request (${status}).${said}`;
-  return Object.assign(new CloudError(text, status, raw, seconds), { lock, freePlan: /FreeTier/i.test(`${codes} ${raw}`) || undefined });
+  return Object.assign(new CloudError(text, status, raw, seconds), { lock, tooBig: tooBig || undefined, perMinute: minute?.limit, freePlan: /FreeTier/i.test(`${codes} ${raw}`) || undefined });
 }
 export function unreachable(label: string, err: unknown): Error {
   const e = err as Error & { cause?: { code?: string; message?: string } };

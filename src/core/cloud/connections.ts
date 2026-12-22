@@ -37,7 +37,7 @@ export class Connections {
     this.changed();
     return c;
   }
-  private register(id: string) { this.providers.set(id, new CloudSource({ get: () => this.get(id), key: () => this.key(this.get(id)), learn: (model, efforts) => this.learn(id, model, { efforts, learned: true }), access: (model, access) => this.learn(id, model, { access }) })); }
+  private register(id: string) { this.providers.set(id, new CloudSource({ get: () => this.get(id), key: () => this.key(this.get(id)), learn: (model, efforts) => this.learn(id, model, { efforts, learned: true }), access: (model, access) => this.learn(id, model, { access }), limit: (model, perMinute) => this.learn(id, model, { perMinute }) })); }
 
   private async key(c: CloudConnection, slot = c.id): Promise<string> {
     if (!c.ending && slot === c.id) return ''; // a server of the user's own that needs no key
@@ -61,7 +61,7 @@ export class Connections {
     if (!old) c.label = this.unused(c.label);
     const key = p.slot ? await this.key(c, p.slot) : '';
     // Another key may have other rights, so nothing known about the old one counts any more.
-    const next = await this.look({ ...c, tier: undefined, models: c.models.map(({ access: _old, ...m }) => m) }, key);
+    const next = await this.look({ ...c, tier: undefined, models: c.models.map(({ access: _old, perMinute: _its, ...m }) => m) }, key);
     if (!old) this.register(c.id);
     this.save(next);
     this.check(next.id, key, next.shown, !old);
@@ -95,7 +95,7 @@ export class Connections {
     const now = this.store.getConnections().find((x) => x.id === id);
     if (!now) return; // removed meanwhile
     const found = new Map(results);
-    const models = now.models.map((m) => { const a = found.get(m.id)?.access; return a ? { ...m, access: a } : m; });
+    const models = now.models.map((m) => { const r = found.get(m.id); return r?.access ? { ...m, access: r.access, perMinute: r.perMinute ?? m.perMinute } : m; });
     const extra = results.filter(([m, r]) => r.access?.open && !now.shown.includes(m) && !wanted.includes(m)).map(([m]) => m);
     const tier = tierFrom(now, results);
     this.save({ ...now, models, shown: [...now.shown, ...extra], tier: now.tier && tier.level === 'unknown' ? now.tier : tier });
@@ -131,7 +131,7 @@ export class Connections {
     const before = new Map(c.models.map((m) => [m.id, m]));
     const own = c.models.filter((m) => c.shown.includes(m.id) && !models.some((x) => x.id === m.id) && m.created === -1); // added by hand
     // What was learned from a refused request is worth more than an estimate from the name.
-    models = [...models.map((m) => { const b = before.get(m.id); return { ...m, access: m.access ?? (knowsItself(c.provider) ? undefined : b?.access), ...(b?.learned && !m.sure ? { efforts: b.efforts, learned: true } : {}) }; }), ...own];
+    models = [...models.map((m) => { const b = before.get(m.id); return { ...m, perMinute: b?.perMinute, access: m.access ?? (knowsItself(c.provider) ? undefined : b?.access), ...(b?.learned && !m.sure ? { efforts: b.efforts, learned: true } : {}) }; }), ...own];
     if (knowsItself(c.provider)) models = applyAccount(c, mine, models);
     const shown = c.shown.filter((id) => models.some((m) => m.id === id));
     return { ...c, models, tier: mine?.tier ?? c.tier, shown: shown.length ? shown : firstChoice(c, models), checkedAt: Date.now(), ok: models.length > 0, detail: models.length ? 'Connected' : 'The key works, but it has no chat model.' };
@@ -173,7 +173,7 @@ export class Connections {
     this.save({ ...c, models: [{ id: model, label: model, tools: true, vision: false, efforts: openModelEfforts(model, c.provider), sure: false, created: -1 }, ...c.models] });
     return this.show(id, [...c.shown, model]);
   }
-  private learn(id: string, model: string, patch: { efforts?: CloudModel['efforts']; learned?: boolean; access?: Access }) {
+  private learn(id: string, model: string, patch: { efforts?: CloudModel['efforts']; learned?: boolean; access?: Access; perMinute?: number }) {
     const c = this.get(id);
     this.save({ ...c, models: c.models.map((m) => (m.id === model ? { ...m, ...patch } : m)) });
   }

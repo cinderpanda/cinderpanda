@@ -1,24 +1,25 @@
 import { m, t, tc, useLanguage } from './i18n/index.ts';
-import lua from 'highlight.js/lib/languages/lua';
-import powershell from 'highlight.js/lib/languages/powershell';
-import { common } from 'lowlight';
-import { ArrowLeftRight, FileText, RotateCw } from 'lucide-react';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeftRight, Code, FileText, RotateCw } from 'lucide-react';
+import { createContext, memo, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
-import { isFinal, type Message, type Target, type Task } from '../shared/types.ts';
+import { belongsInWorkspace, blocksOf, defaultName, languageName, languageOf, MARK, MARKED, markFor, unfold } from '../shared/code.ts';
+import { isFinal, type Message, type Target, type Task, type WorkFile } from '../shared/types.ts';
 import { Activity } from './Activity.tsx';
 import { api } from './bridge.ts';
+import { Changed } from './CodePanel.tsx';
 import { cleanHtml, CopyButton } from './CopyButton.tsx';
-import { Picture } from './pictures.tsx';
+import { fadeNew, type Births } from './fade.ts';
+import { LANGUAGES } from './highlight.tsx';
+import { DocChip, Picture } from './pictures.tsx';
 
-// Luau, the language of Roblox Studio, is close enough to Lua to share its colours.
-const LANGUAGES = { ...common, powershell, lua, luau: lua };
+// The files of the open chat, for the cards that stand in an answer where its code was.
+export const FilesOfChat = createContext<{ files: WorkFile[]; open(id: string): void }>({ files: [], open() {} });
 
-interface ThreadProps { messages: Message[]; nameOf(t: Target): string; drafts: Record<string, string>; id: string; reasoning?: boolean; children(task: Task, last: boolean): ReactNode }
+interface ThreadProps { onDocument(id: string): void; messages: Message[]; nameOf(t: Target): string; drafts: Record<string, string>; id: string; reasoning?: boolean; fade?: boolean; children(task: Task, last: boolean): ReactNode }
 
-export function Thread({ messages, drafts, id, nameOf, reasoning, children }: ThreadProps) {
+export function Thread({ onDocument, messages, drafts, id, nameOf, reasoning, fade, children }: ThreadProps) {
   const ref = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -41,17 +42,18 @@ export function Thread({ messages, drafts, id, nameOf, reasoning, children }: Th
     }}>
       <div className="column" ref={inner}>
         {messages.map((m) => (m.role === 'user'
-          ? <UserMessage key={m.id} message={m} />
-          : <Reply key={m.id} message={m} reasoning={reasoning} by={m.task && nameOf(m.task)} draft={m.task && drafts[m.task.id]}>{m.task && children(m.task, m === messages.at(-1))}</Reply>))}
+          ? <UserMessage key={m.id} message={m} onDocument={onDocument} />
+          : <Reply key={m.id} message={m} reasoning={reasoning} fade={fade} by={m.task && nameOf(m.task)} draft={m.task && drafts[m.task.id]}>{m.task && children(m.task, m === messages.at(-1))}</Reply>))}
       </div>
     </div>
   );
 }
 
-function UserMessage({ message: m }: { message: Message }) {
+function UserMessage({ message: m, onDocument }: { message: Message; onDocument(id: string): void }) {
   return (
     <div className="user-row">
       {!!m.images?.length && <div className="pictures">{m.images.map((i) => <Picture key={i.id} image={i} />)}</div>}
+      {!!m.docs?.length && <div className="user-docs">{m.docs.map((d) => (d.kind === 'pdf' ? <button key={d.id} type="button" className="doc-open" onClick={() => onDocument(d.id)} title={t('Show {0}', d.name)}><DocChip doc={d} /></button> : <DocChip key={d.id} doc={d} />))}</div>}
       {m.files?.map((f, i) => <details key={i} className="user-file"><summary><FileText size={15} />{f.name}</summary><div className="code"><CopyButton text={f.text} /><pre>{f.text}</pre></div></details>)}
       {m.content && <div className="user"><p>{m.content}</p></div>}
       {m.content && <CopyButton text={m.content} />}
@@ -60,17 +62,21 @@ function UserMessage({ message: m }: { message: Message }) {
 }
 
 // One task is always one reply, however many rounds and tools it took.
-function Reply({ message: m, by, draft, reasoning, children }: { message: Message; reasoning?: boolean; by?: string; draft?: string; children: ReactNode }) {
+function Reply({ message: m, by, draft, reasoning, fade, children }: { message: Message; reasoning?: boolean; fade?: boolean; by?: string; draft?: string; children: ReactNode }) {
   const live = !!m.task && !isFinal(m.task.state);
-  const text = live ? draft : m.content;
+  const text = live ? draft && withoutCode(draft) : m.content;
+  const { files } = use(FilesOfChat);
+  const births = useRef<Births>([]);
+  const marked = m.content.includes(`\`\`\`${MARK}\n`);
   const body = useRef<HTMLDivElement>(null);
   return (
     <article className={`reply${live ? ' live' : ''}`}>
       {m.intro && <Prose text={m.intro} />}
       {m.task && <Activity task={m.task} writing={!!text?.trim()} reasoning={reasoning} />}
-      {text && <div ref={body}><Prose text={text} /></div>}
+      {text && <div ref={body}><Prose text={text} births={live && fade ? births.current : undefined} /></div>}
+      {m.task && <Touched task={m.task} text={text ?? ''} />}
       {children}
-      {!live && m.content && <footer className="reply-foot"><CopyButton label={t('Copy message')} text={() => ({ text: m.content, html: body.current ? cleanHtml(body.current) : undefined })} />{by && <span>{by}</span>}</footer>}
+      {!live && m.content && <footer className="reply-foot"><CopyButton label={t('Copy message')} text={() => ({ text: unfold(m.content, files), html: body.current && !marked ? cleanHtml(body.current) : undefined })} />{by && <span>{by}</span>}</footer>}
     </article>
   );
 }
@@ -102,9 +108,42 @@ export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
   );
 }
 
-const Prose = memo(({ text }: { text: string }) => (
+// While an answer is written, long code in it is shown as a card right away. The core moves it into
+// the workspace when the answer is complete.
+function withoutCode(draft: string): string {
+  let out = '';
+  let at = 0;
+  for (const b of blocksOf(draft)) {
+    if (!belongsInWorkspace(b)) continue;
+    out += `${draft.slice(at, b.start)}${markFor(`${defaultName(b)}\n${b.lines}`)}`;
+    at = b.end;
+  }
+  return out + draft.slice(at);
+}
+
+// Files this reply made or changed with tools, unless the answer has a card for them already.
+function Touched({ task, text }: { task: Task; text: string }) {
+  const { files } = use(FilesOfChat);
+  const shown = new Set([...text.matchAll(MARKED)].map((x) => x[1]));
+  const places = new Set(task.steps.filter((s) => s.kind === 'files' && s.status === 'ok' && /^(Creating|Replacing|Editing) /.test(s.title)).map((s) => s.input?.toLowerCase()));
+  const mine = files.filter((f) => places.has((f.path ?? `workspace/${f.name}`).toLowerCase()) && (f.path || !shown.has(f.name)));
+  return mine.length ? <div className="file-cards">{mine.map((f) => <FileCard key={f.id} file={f} name={f.name} />)}</div> : null;
+}
+
+function FileCard({ name, file, writing }: { name: string; file?: WorkFile; writing?: number }) {
+  const { open } = use(FilesOfChat);
+  useLanguage();
+  return (
+    <button type="button" className={`file-card${writing ? ' shimmer-card' : ''}`} disabled={!file} onClick={() => file && open(file.id)}>
+      <Code size={17} /><span><b>{name}</b><small>{writing ? t('Writing, {0} lines so far', writing) : file ? `${languageName(languageOf(name))}, ${t('{0} lines', file.text.split('\n').length)}` : t('No longer in the workspace')}</small></span>
+      {file && <><Changed file={file} /><em>{t('Open')}</em></>}
+    </button>
+  );
+}
+
+const Prose = memo(({ text, births }: { text: string; births?: Births }) => (
   <div className="prose">
-    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { languages: LANGUAGES }]]} components={{
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { languages: LANGUAGES, plainText: [MARK] }], ...(births ? [fadeNew(births)] : [])]} components={{
       a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
       // Pictures from the internet are not loaded: a web address can carry private data out.
       img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || t('Picture')}</a>,
@@ -114,8 +153,16 @@ const Prose = memo(({ text }: { text: string }) => (
   </div>
 ));
 
+const plain = (n: ReactNode): string => (typeof n === 'string' ? n : Array.isArray(n) ? n.map(plain).join('') : plain((n as { props?: { children?: ReactNode } } | null)?.props?.children ?? ''));
+
 function CodeBlock({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
   useLanguage();
+  const { files } = use(FilesOfChat);
+  const code = (Array.isArray(children) ? children[0] : children) as { props?: { className?: string; children?: ReactNode } } | undefined;
+  if (code?.props?.className?.includes(`language-${MARK}`)) {
+    const [name, lines] = plain(code.props.children).trim().split('\n');
+    return <FileCard name={name} file={lines ? undefined : files.find((f) => !f.path && f.name === name)} writing={Number(lines) || undefined} />;
+  }
   return <div className="code"><CopyButton label={t('Copy code')} text={() => ref.current?.textContent ?? ''} /><pre ref={ref}>{children}</pre></div>;
 }

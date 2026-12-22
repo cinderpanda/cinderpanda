@@ -6,17 +6,20 @@
 import { randomUUID } from 'node:crypto';
 import { isFinal } from '../shared/types.ts';
 import type { AuditEntry } from '../shared/permissions.ts';
-import type { Approval, CoreEvent, Decision, ImageRef, Message, Step, StepKind, StepStatus, Target, Task, TaskState, TextPart } from '../shared/types.ts';
-import { applyDepth, atLeast, DEPTH, EFFORT_LABEL, explainDepth, roundsFor, type Depth, type ThinkingLimits } from '../shared/thinking.ts';
-import { clip, fitContext, withoutTools, type Cut, type Entry } from './context.ts';
+import type { Approval, CoreEvent, Decision, DocRef, ImageRef, Message, Step, StepKind, StepStatus, Target, Task, TaskState, TextPart } from '../shared/types.ts';
+import { applyDepth, atLeast, DEPTH, EFFORT_LABEL, explainDepth, fitDepth, roundsFor, type Depth, type ThinkingLimits } from '../shared/thinking.ts';
+import { fitAuto } from './gauge.ts';
+import { isCut, ownWords } from './attached.ts';
+import { isRequest, clip, fitContext, withoutTools, type Cut, type Entry } from './context.ts';
 import { refusal, type Guard, type Memory, type Verdict } from './guard/guard.ts';
 import type { Shown, Sight } from './images.ts';
 import { newNotes, noteFound, noteStep, pace, reserve, stateText } from './progress.ts';
 import { redact } from './redact.ts';
+import { Waking } from './waking.ts';
 import type { Store } from './store.ts';
-import type { ModelMessage, Provider, ToolCall, TurnResult, Usage } from './providers/types.ts';
-import type { Toolset } from './toolbox.ts';
-import { ToolError, type Args, type Plan, type Tool, type ToolOutput } from './tools/types.ts';
+import { TooMuch, type ModelMessage, type Provider, type ToolCall, type TurnResult, type Usage } from './providers/types.ts';
+import { slim, type Toolset } from './toolbox.ts';
+import { ToolError, type Args, type Helper, type Plan, type Tool, type ToolOutput } from './tools/types.ts';
 import { PLAN_TOOL, planTool, recallTool } from './tools/mind.ts';
 import { validateArgs } from './tools/validate.ts';
 
@@ -38,10 +41,13 @@ interface Deps {
   pictures(entries: Entry[], sight: Sight): Promise<Shown>;
   forget(images: ImageRef[]): void; // deletes temporary pictures
   providers: Map<string, Provider>;
-  toolset(conversationId: string, messages: ModelMessage[], depth: Depth, sight: 'here' | 'cloud' | 'text', taskId: string): Promise<Toolset>;
-  systemPrompt(provider: Provider, task: Task, notes: string[]): string;
+  toolset(conversationId: string, messages: ModelMessage[], depth: Depth, sight: 'here' | 'cloud' | 'text', taskId: string, lean: boolean): Promise<Toolset>;
+  systemPrompt(provider: Provider, task: Task, notes: string[], lean: boolean): string;
   limits(): ThinkingLimits;
   reasoning?(): boolean; // the user wants to see what providers offer about a model's reasoning
+  lift?(conversationId: string, answer: string): string; // moves long code out of an answer into the workspace
+  fuller?(conversationId: string, entries: Entry[], room: number): Entry[]; // attached documents with more of their text, for the same kind of model
+  files?(conversationId: string, room: number): string | undefined; // the workspace, for a model that has no tools to read it
   meter?: { start(task: Task, engine: string): { tokens(n: number): void; stop(usage?: Usage): void } }; // watches the PC while a local model works
   modelName(target: Target): string;
   emit(event: CoreEvent): void;
@@ -59,47 +65,78 @@ interface Run {
   used: number; // tools that really ran
   work: Depth; // how thoroughly to work. Differs from the thinking mode only for models that can't think
   cut: Cut; // what is left out of this model's copy of the chat
+  squeeze: number; // how often the request had to be made smaller for this model
+  calm?: boolean; // the next reply is asked for without thinking, because the last one thought too long
+  room: number; // characters one tool result may have
   seen: Map<string, { result: string; same: number; changes: number }>; // requests made in this task
   changes: number; // actions so far that could have changed something
   failing: { tool: string; n: number };
   limit?: string; // set once the task had to stop early
 }
 
-export interface UserInput { text: string; images?: ImageRef[]; files?: TextPart[]; depth?: Depth }
+export interface UserInput { text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; docText?: string; depth?: Depth; work?: Depth; auto?: boolean }
 const depthOf = (t: Task): Depth => t.depth ?? 'medium';
+
+// Each time a request turns out to be too large, the next one gets this much of the usual room.
+const STUDIO_CHANGES = /^(Creating|Editing|Writing|Moving|Renaming|Inserting|Running Luau|Making|Saving|Starting|Stopping) ?/;
+const WRITING = 'Writing a longer piece, such as a file';
+const SQUEEZE = [1, 0.5, 0.28];
+// A model on this PC that only knows thinking on and off can lose itself in it. After this many
+// characters without a word of the answer, Ember asks for the answer.
+const THINK_MOST: Partial<Record<Depth, number>> = { none: 5000, simple: 5000, medium: 14_000, high: 45_000 };
+const SMALL_ROOM = 12_000; // tokens. Below this, a model gets short instructions
 
 const CHECK = `Before the user sees this answer, check it once. Compare every claim in it with the tool results above. If something important was never confirmed and a tool can confirm it, use the tool now. If the answer holds, reply with the single word CHECKED. If not, write the complete corrected answer, without mentioning this check.`;
 // Small models like to repeat the answer and add the word. It must never reach the user.
 const HOLDS = /\s*[*_"'`([]*\bCHECKED\b\W*$/;
+
+// "I will check that now", and then nothing. Only short texts at the start of a task are looked at.
+const PROMISES = /\b(I will|I['’]ll|I['’]m going to|I am going to|let me)( now| first| quickly| just)? (check|look|read|search|open|find|scan|measure|analy[sz]e|inspect|examine|investigate|research|gather|start|begin|run|take a look|see what)|\bich (werde|prüfe|schaue|sehe|suche|lese|öffne|überprüfe)\b|(?<!\p{L})(sprawdzę|sprawdzam|poszukam|przeszukam|przejrzę|zajrzę|otworzę|zobaczę|przeanalizuję)(?!\p{L})|\bje vais (vérifier|regarder|chercher|lire|ouvrir|analyser|examiner)|\bvoy a (comprobar|revisar|buscar|leer|abrir|mirar|analizar)|\bvou (verificar|procurar|ler|abrir|olhar|analisar|pesquisar)|\b(controllo|verifico|cerco|apro) (subito|ora)\b|\bik (ga|zal|controleer|kijk|zoek)\b/iu;
+// The same about making something: "I'm inserting it and cloning it 100 times".
+const BUILDS = /\b(I will|I['’]ll|I['’]m going to|I am going to|let me)( now| first| then| just)? (create|make|add|insert|place|put|build|clone|fix|change|edit|update|write|set up)\b|\bI['’]?( a)?m (now )?(creating|making|adding|inserting|placing|building|cloning|fixing|changing|searching)\b|\bich (erstelle|füge|baue|platziere|lege|setze|klone|ändere|behebe)\b|(?<!\p{L})(szukam|wstawiam|wstawię|tworzę|stworzę|utworzę|klonuję|sklonuję|dodaję|dodam|buduję|zbuduję|zrobię|umieszczam|umieszczę|kładę|położę|postawię|ustawiam|ustawię|zmieniam|zmienię|naprawiam|naprawię|poprawiam|poprawię|zaczynam|zacznę)(?!\p{L})|\bje (vais (créer|ajouter|insérer|placer|construire|corriger|modifier)|crée|place|insère|construis)\b|\b(voy a|vou) (crear|criar|añadir|adicionar|insertar|inserir|colocar|construir|corregir|corrigir|cambiar|mudar)\b|\b(creo|inserisco|aggiungo|posiziono|costruisco|correggo) (subito|ora|adesso)\b|\bik (maak|plaats|bouw|voeg|verander)\b/iu;
+const SUMMARY = /summar|sum (it |this |that )?up|tl;?dr|overview|(key|main) points|what('s| is) (it|this|that) about|streszcz|podsum|o czym (jest|to)|zusammenfass|fass .*zusammen|überblick|worum geht|resum|résum|aperçu|riassum|sintesi|samenvat|overzicht|要約|まとめ|概要|요약|总结|總結|概括|摘要/i;
+const CLAIMS = new RegExp([
+  "\\bI(?:'ve|\u2019ve| have)? (?:(?:just|now|also|successfully) )?(?:changed|updated|edited|saved|created|added|fixed|replaced|removed|renamed|modified|set|inserted|placed|built|made|cloned|put|moved)\\b",
+  '(?:zmieniłe|zmieniła|zaktualizowałe|zaktualizowała|dodałe|dodała|naprawiłe|naprawiła|poprawiłe|poprawiła|zapisałe|zapisała|utworzyłe|utworzyła|usunąłe|usunęła|wstawiłe|wstawiła|postawiłe|postawiła|położyłe|położyła|ustawiłe|ustawiła|zbudowałe|zbudowała|stworzyłe|stworzyła|sklonowałe|sklonowała|umieściłe|umieściła|zrobiłe|zrobiła|przeniosłe|przeniosła)m',
+  '\\bich habe\\b[^.!?]{0,90}\\b(?:geändert|aktualisiert|gespeichert|hinzugefügt|erstellt|korrigiert|ersetzt|entfernt|angepasst|eingefügt|platziert|gebaut|aufgestellt|behoben)',
+  "j['\u2019]ai (?:modifié|changé|ajouté|créé|corrigé|enregistré|remplacé|supprimé|mis à jour|inséré|placé|construit)", '\\bhe (?:cambiado|actualizado|añadido|creado|corregido|guardado|reemplazado|eliminado|modificado|insertado|colocado|construido|puesto)',
+  '\\bho (?:cambiato|aggiornato|aggiunto|creato|corretto|salvato|sostituito|rimosso|modificato|inserito|posizionato|costruito|messo)', '\\b(?:alterei|atualizei|adicionei|criei|corrigi|salvei|substituí|removi|mudei|inseri|coloquei|construí)\\b', '\\bik heb\\b[^.!?]{0,90}\\b(?:gewijzigd|aangepast|bijgewerkt|toegevoegd|gemaakt|opgeslagen|vervangen|verwijderd|geplaatst|gebouwd|ingevoegd)',
+].join('|'), 'i');
 
 export class Gloss {
   private runs = new Map<string, Run>(); // task id -> active run
   private approvals = new Map<string, { approval: Approval; resolve(d: Decision['choice'] | 'abort'): void }>();
   private grants = new Map<string, Set<string>>(); // conversation id -> permissions, forgotten on exit
   private closing = false;
+  private waking = new Waking();
+  private perToken = new Map<string, number>(); // characters per token, measured for each model
   private deps: Deps;
 
   constructor(deps: Deps) { this.deps = deps; }
 
   // ---- commands from the interface ----
 
-  start(conversationId: string, { text, images, files, depth }: UserInput, providerId: string, model: string): Promise<void> {
+  start(conversationId: string, { text, images, files, docs, docText, depth, work, auto }: UserInput, providerId: string, model: string): Promise<void> {
     this.requireIdle(conversationId);
     this.requireProvider(providerId);
     const { store, emit } = this.deps;
     const now = Date.now();
-    const user: Message = { id: randomUUID(), conversationId, role: 'user', content: text, images, files, createdAt: now };
+    const user: Message = { id: randomUUID(), conversationId, role: 'user', content: text, images, files, docs, createdAt: now };
     const message: Message = { id: randomUUID(), conversationId, role: 'assistant', content: '', createdAt: now + 1 };
     const task: Task = {
-      id: randomUUID(), conversationId, messageId: message.id, provider: providerId, model, depth: depth ?? 'medium',
+      id: randomUUID(), conversationId, messageId: message.id, provider: providerId, model, depth: depth ?? 'medium', work, auto,
       state: 'THINKING', startedAt: now, steps: [],
-      notes: newNotes(text || (files ?? []).map((f) => f.name).join(', ') || 'Look at the attached pictures.'),
+      notes: newNotes(text || [...files ?? [], ...docs ?? []].map((f) => f.name).join(', ') || 'Look at the attached pictures.'),
     };
     this.closeDanglingCalls(conversationId);
+    const last = store.getMessages(conversationId).findLast((m) => m.task)?.task;
     store.addMessage(user);
     store.addMessage(message);
     store.saveTask(task);
-    store.addTranscript(conversationId, task.id, { role: 'user', content: [text, ...(files ?? []).map((f) => `[Text the user attached: "${f.name}"]\n"""\n${f.text}\n"""`)].filter(Boolean).join('\n\n'), images });
+    store.addTranscript(conversationId, task.id, { role: 'user', content: [text, ...(files ?? []).map((f) => `[Text the user attached: "${f.name}"]\n"""\n${f.text}\n"""`), docText].filter(Boolean).join('\n\n'), images });
+    // "Go on" in a new message has to find where the last task got stuck, also after a restart.
+    const stuck = last?.notes && last.steps.some((s) => s.callId) && (last.state !== 'COMPLETED' || last.unfinished || last.plan?.some((p) => p.state !== 'done'));
+    if (stuck) store.addTranscript(conversationId, task.id, { role: 'user', content: note(`The task before this message did not get to its end. If the user wants to go on with it, start from here and don't begin again. If they ask for something else, leave it alone.\n\n${clip(stateText({ ...last, notes: { ...last.notes!, of: 0 } }), 2500)}`) });
     store.touchConversation(conversationId, providerId, model);
     message.task = task;
     emit({ type: 'message', message: user });
@@ -126,7 +163,7 @@ export class Gloss {
     // The clock goes on from the time already worked, without the pause in between.
     task.startedAt = Date.now() - Math.max(0, (task.finishedAt ?? task.startedAt) - task.startedAt);
     task.finishedAt = undefined;
-    if (depth) task.depth = depth;
+    if (depth) Object.assign(task, { depth, auto: undefined, work: undefined });
     message.task = task;
     if (target) this.requireProvider(target.provider);
     return this.run(task, message, target);
@@ -165,13 +202,13 @@ export class Gloss {
   // ---- the loop ----
 
   private async run(task: Task, message: Message, next?: Target): Promise<void> {
-    const run: Run = { task, message, abort: new AbortController(), next, tools: [], told: new Set(), startedAt: Date.now(), waitedBefore: task.waited ?? 0, tokens: 0, used: 0, work: depthOf(task), cut: {}, seen: new Map(), changes: 0, failing: { tool: '', n: 0 } };
+    const run: Run = { task, message, abort: new AbortController(), next, tools: [], told: new Set(), startedAt: Date.now(), waitedBefore: task.waited ?? 0, tokens: 0, used: 0, work: depthOf(task), cut: {}, squeeze: 0, room: LIMITS.resultChars, seen: new Map(), changes: 0, failing: { tool: '', n: 0 } };
     this.recallRequests(run);
     this.runs.set(task.id, run);
     try {
       const answer = await this.loop(run);
       this.verifyComplete(run, answer);
-      message.content = answer;
+      message.content = this.lift(run, answer);
       task.unfinished = run.limit; // an answer at a limit is not the same as being done
       this.finish(run, 'COMPLETED');
     } catch (err) {
@@ -186,19 +223,26 @@ export class Gloss {
     let partial = ''; // text of an answer that is being continued after a length limit
     let malformed = 0;
     let continuations = 0;
-    let nudged = false;
+    let nudged = 0; // how often it ended without a word
     let lastCall = '';
     let repeats = 0;
     let ending = 0; // replies since a limit was reached
     let limit: string | undefined;
+    let promised = false;
+    let looks = 0; // how often a small model was shown what is done in Studio and what was asked
+    let lookedAt = -1; // how many changes there were then
+    let whole = false; // it was already asked to do what it only announced
+    let unproven = false; // it was already asked to do what it only reported
     let draft: string | undefined; // a finished answer that is being checked
     let draftTurn: TurnResult | undefined;
     let checked = false;
     let before = ''; // the answer before it was checked
 
     for (let round = 1; ; round++) {
-      this.applySwitch(run);
-      const { work } = await this.fit(run);
+      await this.applySwitch(run);
+      let { work } = await this.fit(run);
+      // More steps than a simple request needs: it wasn't one.
+      if (round > roundsFor(work, this.deps.limits()) && await this.raise(run)) work = (await this.fit(run)).work;
       const budget = roundsFor(work, this.deps.limits());
       Object.assign(task.notes!, { rounds: Math.min(round - 1, budget), of: budget });
       const reached = limit ?? this.reachedLimit(run, round);
@@ -209,7 +253,7 @@ export class Gloss {
       }
       if (limit && ++ending > LIMITS.ending) throw new Error(`Stopped without a final answer. ${limit} Choose Continue to give it more.`);
       const turn = await this.askModel(run, round, partial, draft);
-      if (turn === 'switched') { round--; continue; } // the user's choice, so it costs no round
+      if (turn === 'again') { round--; continue; } // another model, or a smaller request. Costs no round
       if (limit && turn.toolCalls.length) { this.systemNote(run, 'No more tools. Write the final answer as plain text now.'); continue; }
 
       if (draft !== undefined) {
@@ -220,7 +264,7 @@ export class Gloss {
           // A short remark instead of a complete answer must not replace the answer.
           const kept = !said || turn.malformed || turn.finish === 'length' || HOLDS.test(said) || (/^\W*CHECKED\b/i.test(said) && said.length < 200);
           const final = kept ? answer : said.length < answer.length * 0.3 ? `${answer}\n\n${said}` : said;
-          this.remember(run, kept ? draftTurn! : turn, final);
+          this.remember(run, kept ? draftTurn! : turn, this.lift(run, final));
           return final;
         }
         this.remember(run, draftTurn!, draftTurn!.text);
@@ -257,6 +301,7 @@ export class Gloss {
           const { text: content, images } = await this.runCall(run, call, repeats > LIMITS.repeats);
           store.addTranscript(task.conversationId, task.id, { role: 'tool', callId: call.id, name: call.name, content, images });
         }
+        if (run.failing.n === LIMITS.failing) await this.raise(run);
         this.lookBack(run, round, budget);
         continue;
       }
@@ -269,12 +314,46 @@ export class Gloss {
         continue;
       }
 
+      // Small models sometimes report a change they never made. What really ran decides, not what they say.
+      if (!limit && !unproven && !partial && this.claimsTooMuch(run, turn.text)) {
+        unproven = true;
+        this.step(run, 'note', 'Asked the model to really do what it reported', 'ok');
+        this.remember(run, turn, turn.text);
+        this.systemNote(run, `You say that something was changed, but in this task no tool has changed anything, so it is not done. ${task.steps.some((s) => s.kind === 'roblox') ? 'Do the next step now with the right roblox_ tool: insert the asset, build with Luau, or write the script' : run.tools.some((t) => t.name === 'change_document') ? 'Do it now with the right tool for this kind of file' : run.tools.some((t) => t.name === 'edit_file') ? 'Do it now with edit_file or write_file' : 'Do it now with the right tool'}, then answer again. If nothing had to be changed, say so plainly.`);
+        continue;
+      }
+      if (!limit && !promised && !partial && this.onlyPromises(run, turn.text)) {
+        promised = true;
+        this.step(run, 'note', 'Asked the model to really do what it announced', 'ok');
+        this.remember(run, turn, turn.text);
+        this.systemNote(run, `You only said what you are going to do, and ended there. Nothing was done yet. Use the right tool now, then give the user the result. If no tool is needed, give the complete answer now.`);
+        continue;
+      }
+      if (!limit && !whole && !partial && !run.used && this.onlyBeginning(run)) {
+        whole = true;
+        this.step(run, 'note', 'Asked the model to read the whole document', 'ok');
+        this.remember(run, turn, turn.text);
+        this.systemNote(run, 'You saw only the beginning of the attached document, so that is not a summary of it. Call summarize_document with its path now, then answer from the notes. If the user asked about something else, just give your answer again.');
+        continue;
+      }
       let answer = (partial + turn.text).trim();
+      // Work in Studio takes several steps, and small models like to stop after one and tell the rest.
+      // So they see what was asked next to what really ran, until that changes nothing any more.
+      if (!limit && !partial && answer && looks < 4 && lookedAt !== run.changes && this.halfBuilt(run)) {
+        looks++; lookedAt = run.changes; checked = true;
+        before = answer.replace(HOLDS, '') || before;
+        const done = task.steps.filter((x) => x.kind === 'roblox' && x.callId && x.status === 'ok' && STUDIO_CHANGES.test(x.title)).map((x) => `- ${x.title}`);
+        this.remember(run, turn, turn.text);
+        this.systemNote(run, `The user asked: "${clip(task.notes?.goal ?? '', 600)}"\nWhat really changed in Studio: ${done.length ? `\n${done.slice(-8).join('\n')}` : 'nothing yet'}\nIs every part of the request there now? If something is missing, do the next step right now with a tool. Don't announce it and don't ask whether you should. If all of it is done, or only the user can decide how to go on, reply with the single word CHECKED.`);
+        continue;
+      }
+      if (unproven && this.claimsTooMuch(run, answer)) this.step(run, 'note', 'Careful: nothing was changed in this task, whatever the answer says', 'failed');
       if (checked) answer = answer.replace(HOLDS, '') || (HOLDS.test(answer) ? before : '');
       if (!answer) {
-        if (nudged) throw new Error('The model finished without giving an answer.');
-        nudged = true;
-        this.systemNote(run, 'You ended without writing anything. Give the user your final answer now.');
+        // It often thought the answer and then forgot to write it, so it is asked again without thinking.
+        if (++nudged > 2) throw new Error('The model finished without giving an answer.');
+        run.calm = true;
+        this.systemNote(run, `You ended without writing anything. ${run.used ? 'Tell the user in one to three sentences what was done and what the result is' : 'Give the user your final answer now'}, in the language of the user.`);
         continue;
       }
       // The two highest modes look at their own answer once more, if tools were needed to get there.
@@ -284,10 +363,46 @@ export class Gloss {
         draftTurn = turn;
         continue;
       }
-      this.remember(run, turn, checked ? answer : turn.text);
+      this.remember(run, turn, partial ? turn.text : this.lift(run, checked ? answer : turn.text));
       return answer;
     }
   }
+
+  // A summary was asked for, and the model wrote it from the few pages that came with the message.
+  private onlyBeginning(run: Run): boolean {
+    if (!run.tools.some((t) => t.name === 'summarize_document') || this.requireProvider(run.task.provider).kind === 'relay') return false;
+    const said = this.deps.store.getTranscript(run.task.conversationId).map((e) => e.entry).filter(isRequest).map((e) => e.content);
+    const typed = ownWords(said.at(-1) ?? '').trim();
+    return said.some(isCut) && (!typed || SUMMARY.test(typed)); // a document without a word is asking for that too
+  }
+
+  private onlyPromises(run: Run, text: string): boolean {
+    const said = text.trim();
+    if (run.used) return false;
+    return run.tools.length > 0 && said.length < 400 && !said.includes('?') && !said.includes('```') && (BUILDS.test(said) || PROMISES.test(said)) && this.requireProvider(run.task.provider).kind !== 'relay';
+  }
+
+  private halfBuilt(run: Run): boolean {
+    const { task } = run;
+    if (!run.tools.length || this.requireProvider(task.provider).kind !== 'local' || !task.steps.some((s) => s.kind === 'roblox' && s.callId)) return false;
+    if (task.steps.some((s) => s.status === 'denied' || s.status === 'blocked')) return false; // the user said no
+    return run.changes > 0 || !/[?？]\s*$/.test(task.notes?.goal ?? ''); // a question needs no change
+  }
+
+  private claimsTooMuch(run: Run, text: string): boolean {
+    const { task } = run;
+    // In Studio only a step that changes the place counts, whatever else ran. Looking for an asset and
+    // then stopping is half of the work, however it is worded.
+    const studio = task.steps.filter((s) => s.kind === 'roblox' && s.callId);
+    if (run.tools.length && studio.length && this.requireProvider(task.provider).kind !== 'relay') {
+      return !studio.some((s) => s.status === 'ok' && STUDIO_CHANGES.test(s.title)) && !text.includes('?') && !text.includes('```') && (CLAIMS.test(text) || /^Searching the Creator Store/.test(studio.at(-1)!.title));
+    }
+    if (!run.tools.length || run.changes || task.steps.some((s) => s.status === 'ok' && /^(Creating|Replacing|Editing) /.test(s.title)) || this.requireProvider(task.provider).kind === 'relay') return false;
+    // Code in the answer itself is something to show for it. And it has to be about files at all.
+    return !text.includes('```') && CLAIMS.test(text) && (/\w\.[a-z][a-z0-9]{0,5}\b/i.test(text) || !!this.deps.files?.(task.conversationId, 1e6));
+  }
+
+  private lift(run: Run, answer: string) { return this.deps.lift?.(run.task.conversationId, answer) ?? answer; }
 
   private remember(run: Run, turn: TurnResult, content: string, toolCalls?: ToolCall[]) {
     const { task } = run;
@@ -314,8 +429,20 @@ export class Gloss {
     const provider = this.requireProvider(task.provider);
     const efforts = await provider.effortsOf?.(task.model) ?? [];
     const depth = depthOf(task);
-    run.work = depth === 'none' && !efforts.length ? 'medium' : depth;
+    run.work = task.work ?? (depth === 'none' && !efforts.length ? 'medium' : depth);
     return { work: run.work, efforts };
+  }
+
+  // Moves a task up when it turns out to be harder than it looked. Only where Ember chose the mode.
+  private async raise(run: Run): Promise<boolean> {
+    const { task } = run;
+    const next: Depth | undefined = !task.auto ? undefined : atLeast(run.work, 'high') ? undefined : atLeast(run.work, 'medium') ? 'high' : 'medium';
+    if (!next) return false;
+    task.work = next;
+    task.depth = fitDepth(next, (await this.fit(run)).efforts);
+    this.step(run, 'note', `This is harder than it looked. Now working in the mode ${DEPTH[next].label}`, 'ok');
+    this.deps.store.saveTask(task);
+    return true;
   }
 
   // Now and then, Ember reminds the model of the goal, of what is done and of what is left to spend.
@@ -354,7 +481,7 @@ export class Gloss {
 
   private progress(run: Run, text: string) { this.step(run, 'note', firstLine(text), 'ok', text.includes('\n') || text.length > 140 ? { output: text } : {}); }
 
-  private applySwitch(run: Run) {
+  private async applySwitch(run: Run) {
     const { task, next } = run;
     run.next = undefined;
     if (!next || (next.provider === task.provider && next.model === task.model)) return;
@@ -367,10 +494,16 @@ export class Gloss {
     store.touchConversation(task.conversationId, next.provider, next.model);
     run.told.clear();
     run.cut = {}; // the next model may have more room
+    run.squeeze = 0;
+    // The mode is fitted anew, because the next model may know other levels.
+    const wanted = task.work ?? depthOf(task);
+    const efforts = await this.requireProvider(next.provider).effortsOf?.(next.model) ?? [];
+    task.depth = task.auto ? fitAuto(wanted, efforts) : fitDepth(depthOf(task), efforts);
+    store.saveTask(task);
     this.step(run, 'model', `${modelName(next)} took over from ${before}`, 'ok', {
       output: `Handed over: the whole conversation${results ? `, including ${results} tool ${results === 1 ? 'result' : 'results'}` : ''}. Finished steps are not repeated.${cloud ? ' From here on, this chat is sent to that provider.' : ''}`,
     });
-    this.systemNote(run, 'A different model now continues this task. Everything above already happened. Carry on from there and do not repeat finished steps.');
+    this.systemNote(run, `You are now ${modelName(next)}, and you continue this task from ${before}. Everything above already happened. Carry on from there and do not repeat finished steps.`);
     this.deps.emit({ type: 'conversations' });
   }
 
@@ -398,7 +531,7 @@ export class Gloss {
     } catch (err) { this.endStep(run, step, 'failed', { output: errorText(err) }); throw err; }
   }
 
-  private async askModel(run: Run, round: number, partial: string, draft?: string): Promise<TurnResult | 'switched'> {
+  private async askModel(run: Run, round: number, partial: string, draft?: string): Promise<TurnResult | 'again'> {
     const { store, emit, modelName } = this.deps;
     const { task } = run;
     const provider = this.requireProvider(task.provider);
@@ -407,12 +540,11 @@ export class Gloss {
     this.setState(run, 'THINKING');
     let step: Step | undefined;
     let meter: ReturnType<NonNullable<Deps['meter']>['start']> | undefined;
-    // A local model has to be loaded into memory first, which can take minutes after a restart.
-    const loading = setTimeout(() => {
-      if (step?.kind === 'thinking' && !step.output) { step.title = 'Loading the local model'; this.emitTask(run); }
-    }, 8000);
+    let heard = () => {}; // called as soon as the model says anything
     const name = modelName(task);
+    const target = `${task.provider}/${task.model}`;
     const depth = depthOf(task);
+    let wrote = false;
     // While an answer is being checked, the user can already read it.
     const onText = throttle((text: string) => emit({ type: 'draft', taskId: task.id, text: draft ?? partial + text }));
     if (draft !== undefined) emit({ type: 'draft', taskId: task.id, text: draft });
@@ -422,7 +554,7 @@ export class Gloss {
       let entries: Entry[] = await this.showPictures(run, stored, caps.vision ? 'see' : provider.picturesByHand ? 'hand' : 'text', name);
       signal.throwIfAborted();
       const { efforts, work } = await this.fit(run);
-      const applied = applyDepth(depth, efforts);
+      const applied = run.calm && efforts.includes('none') ? { effort: 'none' as const, how: 'exact' as const } : applyDepth(depth, efforts);
       const why = explainDepth(depth, efforts, name);
       const last = stored.at(-1)?.entry;
       // Says only what is really going on: what the model is being asked to do in this round.
@@ -430,36 +562,51 @@ export class Gloss {
       const reasoning = !!this.deps.reasoning?.() && !!await provider.showsReasoning?.(task.model) && applied.effort !== 'none';
       if (provider.kind !== 'relay') step = this.step(run, 'thinking', title, 'running', { note: [`Mode: ${DEPTH[depth].label}.`, applied.effort && `Sent to the model: thinking ${EFFORT_LABEL[applied.effort]}.`, why].filter(Boolean).join(' ') });
       if (applied.how === 'nearest' || applied.how === 'always') this.tell(run, `depth:${depth}`, `${name} has no level for ${DEPTH[depth].label}`, why);
-      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), work, !caps.vision ? 'text' : provider.kind === 'cloud' ? 'cloud' : 'here', task.id);
+      const perToken = this.perToken.get(target) ?? 3;
+      const whole = provider.contextChars(0, task.model, perToken);
+      const lean = provider.kind === 'local' || whole / perToken < SMALL_ROOM;
+      run.room = Math.round(Math.min(LIMITS.resultChars, Math.max(1500, whole * SQUEEZE[run.squeeze] * 0.3)));
+      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), work, !caps.vision ? 'text' : provider.kind === 'cloud' ? 'cloud' : 'here', task.id, lean);
+      const others = store.modelsOf(task.conversationId).filter((m) => m.provider !== task.provider || m.model !== task.model).map((m) => modelName(m)).filter((n) => n !== name);
+      if (others.length) set.notes.push(`Earlier in this chat other models answered: ${others.join(', ')}. You are not one of them. What an earlier reply said about its own model is out of date: if asked, you run on ${name}.`);
       signal.throwIfAborted();
       // Small models choose worse from longer lists, so this comes only where it helps.
-      run.tools = atLeast(work, 'medium') || run.used >= 3 ? [...set.tools, planTool((items, found, failed) => { task.plan = items; noteFound(task.notes!, found, failed); this.deps.store.saveTask(task); this.emitTask(run); })] : [...set.tools];
+      run.tools = atLeast(work, lean ? 'high' : 'medium') || run.used >= 3 ? [...set.tools, planTool((items, found, failed) => { task.plan = items; noteFound(task.notes!, found, failed); this.deps.store.saveTask(task); this.emitTask(run); })] : [...set.tools];
       if (!caps.tools && run.tools.length) {
         run.tools = [];
-        entries = withoutTools(entries);
+        entries = withoutTools(this.deps.fuller?.(task.conversationId, entries, run.room * 1.5) ?? entries);
+        const files = this.deps.files?.(task.conversationId, run.room * 2);
+        if (files) set.notes.push(files);
         set.notes.push('You have no tools with the current model. If the request needs the PC, files, programs or Roblox Studio, say so and tell the user to switch to a model that can use tools.');
         this.tell(run, 'no-tools', `${name} can't use tools`, 'It can answer from the conversation, but it can\'t look at this PC, change files or use Roblox Studio. Switch this task to another model for that.');
       }
-      const system = this.deps.systemPrompt(provider, { ...task, depth: work }, set.notes);
+      const system = this.deps.systemPrompt(provider, { ...task, depth: work }, set.notes, lean);
       const skills = set.skills.map(({ name, text }) => ({ name, text }));
-      const overhead = () => system.length + JSON.stringify(skills).length + JSON.stringify(run.tools).length;
+      const specs = () => run.tools.map((t) => slim(t, lean));
+      const overhead = () => system.length + JSON.stringify(skills).length + JSON.stringify(specs()).length;
       if (draft !== undefined) entries = [...entries, { seq: 1e9, entry: { role: 'assistant', content: draft } }, { seq: 1e9 + 1, entry: { role: 'user', content: `[Automatic note from Ember, not the user] ${CHECK}` } }];
-      const fitted = () => fitContext(entries, provider.contextChars(overhead(), task.model), run.cut, () => stateText({ ...task, notes: { ...task.notes!, of: 0 } }));
+      const fitted = () => fitContext(entries, Math.max(2000, provider.contextChars(overhead(), task.model, perToken) - whole * (1 - SQUEEZE[run.squeeze])), run.cut, () => stateText({ ...task, notes: { ...task.notes!, of: 0 } }));
       let messages = fitted();
       if (messages !== entries && run.tools.length) {
         run.tools.push(recallTool(stored.slice(0, -1))); // what was cut can still be looked up
         messages = fitted();
       }
-      if (messages !== entries) this.tell(run, 'trimmed', `Shortened older parts to fit ${name}`, 'This chat is longer than the model can take in at once. Older tool results or messages were shortened in the copy it gets. Nothing was deleted from the chat, and the model can search all of it.');
+      if (run.cut.from !== undefined || run.cut.skipTo !== undefined || run.cut.shortBefore !== undefined) this.tell(run, 'trimmed', `Shortened older parts to fit ${name}`, 'This chat is longer than the model can take in at once. Older tool results or messages were shortened in the copy it gets. Nothing was deleted from the chat, and the model can search all of it.');
       if (provider.kind === 'local') meter = this.deps.meter?.start(task, (await provider.status()).label);
+      const stopWatch = this.waking.watch({ provider, model: task.model, target, name, tell: (said) => { if (step?.kind === 'thinking') { step.title = said ?? title; this.emitTask(run); } } });
+      heard = () => { stopWatch(); heard = () => {}; if (step?.kind === 'thinking' && step.title !== title && step.title !== WRITING) { step.title = title; this.emitTask(run); } };
       const turn = await provider.turn({
         taskId: task.id, conversationId: task.conversationId, model: task.model, round, system, skills, messages,
-        tools: run.tools, effort: applied.effort, reasoning,
+        tools: specs(), effort: applied.effort, reasoning, tight: run.squeeze > 0,
       }, {
         signal,
-        onText: (text) => { if (signal.aborted) return; clearTimeout(loading); onText.call(text); },
-        onThinking: () => { clearTimeout(loading); },
-        onTokens: (n) => { clearTimeout(loading); meter?.tokens(n); },
+        onText: (text) => { if (signal.aborted) return; heard(); wrote ||= !!text.trim(); onText.call(text); },
+        onThinking: (chars) => {
+          heard();
+          if (!wrote && !run.calm && provider.kind === 'local' && applied.effort !== 'none' && efforts.includes('none') && chars > (THINK_MOST[work] ?? Infinity)) { run.calm = true; turnAbort.abort(); }
+        },
+        onQuiet: () => { heard(); if (step?.kind === 'thinking' && step.title !== WRITING) { step.title = WRITING; this.emitTask(run); } },
+        onTokens: (n) => { heard(); meter?.tokens(n); },
         onReasoning: (text) => { if (step && reasoning) { step.reasoning = clip(redact(text), LIMITS.storedChars); this.emitTask(run); } },
         onProgress: (text) => this.progress(run, text),
         onNotice: (key, title, detail) => this.tell(run, key, title, detail),
@@ -469,9 +616,16 @@ export class Gloss {
           emit({ type: 'relay', relay: { ...relay, stepId: step.id } });
         },
       });
+      heard();
+      this.waking.answered(target);
       signal.throwIfAborted();
+      run.calm = false;
+      if (turn.served && provider.kind === 'cloud' && !sameModel(task.model, turn.served)) this.tell(run, `served:${turn.served}`, `The provider answered with ${turn.served}`, `Ember asked for ${task.model}. Which model really answers is decided by the provider.`);
       if (turn.usage) {
         const { input, output } = turn.usage;
+        // How long a token is differs between models and languages, so it is measured.
+        const ratio = (overhead() + JSON.stringify(messages.map((m) => ({ ...m.entry, native: undefined, images: undefined }))).length) / (input || 1);
+        if (input > 300 && ratio > 1.2 && ratio < 6 && !messages.some((m) => m.entry.role === 'user' && m.entry.pictures?.length)) this.perToken.set(target, Math.min(4.2, ratio * 0.95));
         task.usage = { input: (task.usage?.input ?? 0) + input, output: (task.usage?.output ?? 0) + output };
         meter?.stop(turn.usage);
         if (provider.kind === 'cloud') run.tokens += input + output;
@@ -479,12 +633,22 @@ export class Gloss {
       if (step) this.endStep(run, step, 'ok', step.kind === 'relay' ? { title: 'Got a reply through relay' } : {});
       return turn;
     } catch (err) {
+      heard();
+      if (!signal.aborted) this.waking.failed(target);
       if (step) this.endStep(run, step, signal.aborted ? 'cancelled' : 'failed');
-      if (run.next && !run.abort.signal.aborted) return 'switched'; // also when the old model failed just then
+      if (run.next && !run.abort.signal.aborted) return 'again'; // also when the old model failed just then
+      if (run.calm && turnAbort.signal.aborted && !run.abort.signal.aborted) { this.tell(run, 'calm', `${name} thought for very long, so Ember asked for the answer`, 'It had not begun to answer yet. Choose a higher thinking mode if it should think longer.'); return 'again'; }
+      const { tooBig, heavy } = err as { tooBig?: boolean; heavy?: boolean };
+      if ((tooBig || err instanceof TooMuch) && !run.abort.signal.aborted && run.squeeze < (heavy ? 1 : SQUEEZE.length - 1)) {
+        run.squeeze++;
+        run.cut = {};
+        this.step(run, 'note', `Trying again with a smaller request for ${name}`, 'ok', { output: `${errorText(err)}\n\nEmber shortens older parts and keeps what the task needs. Nothing is deleted from the chat.` });
+        return 'again';
+      }
       throw err;
     } finally {
       run.turn = undefined;
-      clearTimeout(loading);
+      heard();
       meter?.stop();
       onText.cancel();
       emit({ type: 'draft', taskId: task.id, text: draft ?? partial });
@@ -523,7 +687,8 @@ export class Gloss {
 
     const { guard, store } = this.deps;
     const memory: Memory = { grant: plan.grant, granted: this.grants.get(run.task.conversationId), script: plan.script };
-    let verdict = tool.internal ? undefined : guard.check(plan.ops, memory);
+    const inside = tool.internal || (plan.inside && !plan.ops.length);
+    let verdict = inside ? undefined : guard.check(plan.ops, memory);
     const step = this.step(run, tool.kind, plan.title, verdict?.decision === 'ask' ? 'waiting' : verdict?.decision === 'block' ? 'blocked' : 'running', { callId: call.id, doing: tool.doing, input: plan.input });
     const record = (decision: AuditEntry['decision'], outcome: AuditEntry['outcome'], reason = verdict!.reasons.join(' ')) => store.addAudit({
       id: call.id, at: Date.now(), conversationId: run.task.conversationId, taskId: run.task.id, tool: tool.name, title: step.title,
@@ -554,17 +719,17 @@ export class Gloss {
       const raw = await plan.run(signal, (text) => {
         step.output = clip(redact(text), LIMITS.storedChars);
         this.emitTask(run);
-      });
+      }, this.helper(run, step));
       signal.throwIfAborted();
       const { text, images, show }: ToolOutput = typeof raw === 'string' ? { text: raw } : raw;
       const result = redact(text);
       if (!tool.internal) run.used++;
-      if (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read'))) run.changes++;
+      if (plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read')))) run.changes++;
       run.failing = { tool: '', n: 0 };
       store.endAudit(call.id, 'ok');
       this.endStep(run, step, 'ok', { output: clip(result, LIMITS.storedChars), images: images ?? show });
       noteStep(run.task.notes!, step);
-      const told = clip(result, LIMITS.resultChars) || '(finished with no output)';
+      const told = (tool.fit ?? clip)(result, run.room) || '(finished with no output)';
       this.keepResult(run, signature(call), told);
       return { text: told, images };
     } catch (err) {
@@ -575,10 +740,46 @@ export class Gloss {
       this.endStep(run, step, 'failed', { output: clip(why, LIMITS.storedChars) });
       noteStep(run.task.notes!, step);
       this.failed(run, tool.name);
-      const told = clip(`Error: ${why}`, LIMITS.resultChars);
+      const told = clip(`Error: ${why}`, run.room);
       this.keepResult(run, signature(call), told);
       return { text: told };
     }
+  }
+
+  // For a tool that needs a text read. If the user changes the model meanwhile, the new one goes on.
+  private helper(run: Run, step: Step): Helper | undefined {
+    const target = () => run.next ?? run.task;
+    const now = () => this.requireProvider(target().provider);
+    if (now().kind === 'relay') return undefined;
+    return {
+      room: run.room,
+      reader: () => {
+        const { provider, model } = target();
+        const cloud = now().kind === 'cloud';
+        return { key: `${provider}/${model}`, room: now().contextChars(0, model, Math.min(3, this.perToken.get(`${provider}/${model}`) ?? 3)), most: cloud ? 48_000 : 16_000, together: cloud ? 3 : 1 };
+      },
+      enough: () => (now().kind === 'relay' ? 'The model was changed to one that only gets messages by hand.' : this.reachedLimit(run, 0)),
+      say: (text) => { step.note = text; this.emitTask(run); },
+      ask: async (system, text, signal) => {
+        const { provider: id, model } = target();
+        const provider = now();
+        if (provider.kind === 'relay') throw new Error('This model only gets messages by hand.');
+        const meter = provider.kind === 'local' ? this.deps.meter?.start(run.task, (await provider.status()).label) : undefined;
+        let usage: Usage | undefined;
+        try {
+          const turn = await provider.turn({
+            taskId: randomUUID(), conversationId: 'read', model, round: 1, system, skills: [], tools: [],
+            effort: applyDepth('none', await provider.effortsOf?.(model) ?? []).effort, messages: [{ seq: 1, entry: { role: 'user', content: redact(text) } }],
+          }, { signal: AbortSignal.any([signal, AbortSignal.timeout(300_000)]), onText() {}, onThinking() {}, onTokens: (n) => meter?.tokens(n), onRelay() {} });
+          usage = turn.usage;
+          return turn.text;
+        } finally {
+          meter?.stop(usage);
+          if (usage && id === run.task.provider && model === run.task.model) run.task.usage = { input: (run.task.usage?.input ?? 0) + usage.input, output: (run.task.usage?.output ?? 0) + usage.output };
+          if (usage && provider.kind === 'cloud') run.tokens += usage.input + usage.output;
+        }
+      },
+    };
   }
 
   private failed(run: Run, tool: string) { run.failing = { tool, n: run.failing.tool === tool ? run.failing.n + 1 : 1 }; }
@@ -697,6 +898,8 @@ export class Gloss {
 
 const note = (text: string) => `[Automatic note from Ember, not the user] ${text}`;
 const signature = (c: Pick<ToolCall, 'name' | 'args'>) => c.name + JSON.stringify(Object.entries(c.args).sort(([a], [b]) => (a < b ? -1 : 1)));
+// "openai/gpt-oss-120b" and "gpt-oss-120b-2026-01-01" are the same model. "qwen3" isn't "gpt".
+const sameModel = (asked: string, served: string) => { const [a, b] = [asked, served].map((x) => x.toLowerCase().replace(/^.*\//, '').replace(/[:@].*$/, '').replace(/[^a-z0-9]/g, '')); return a.includes(b) || b.includes(a); };
 const firstLine = (t: string) => { const l = t.split('\n')[0]; return l.length > 140 ? l.slice(0, 139) + '…' : l; };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

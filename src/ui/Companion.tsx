@@ -79,7 +79,7 @@ export function PandaOnSwing({ pose, mood = MOOD[pose] }: { pose: Pose; mood?: M
   return (
     <svg viewBox="0 0 160 250" className={`companion ${sit ? 'sit' : 'hang'} pose-${pose}`} role="img" aria-label={t(POSE_TEXT[pose])}>
       <g className="c-swing">
-        <path d="M34-40V104M126-40V104" stroke={ROPE} strokeWidth="2.6" />
+        <path d="M34-260V104M126-260V104" stroke={ROPE} strokeWidth="2.6" />
         <g className="c-torso">
           <g className="c-tail" fill="none" strokeLinecap="round">
             <path d="M84 97C108 104 119 116 115 140" stroke="#e8601c" strokeWidth="16" />

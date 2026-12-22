@@ -91,12 +91,20 @@ export class Library {
 
   // A better connected model for a task that went wrong: the strongest local one that fits and can
   // use tools, otherwise a website.
-  async suggest(current: Target, pictures = false): Promise<{ target: Target; label: string; why: string } | null> {
+  async suggest(current: Target, pictures = false, heavy = false): Promise<{ target: Target; label: string; why: string } | null> {
     const { cards } = await this.all();
     const now = cards.find((c) => c.provider === current.provider && c.model === current.model);
     if (pictures) {
       const sees = cards.filter((c) => c.ready && c.caps.vision && c.categories.includes('local') && c !== now).sort((a, b) => Number(b.caps.tools) - Number(a.caps.tools))[0];
       return sees ? { target: { provider: sees.provider, model: sees.model }, label: sees.label, why: 'It can see pictures, on this PC' } : null;
+    }
+    // The model was too much for this PC, or the request for the plan: something lighter, or a cloud model with a key.
+    if (heavy) {
+      const own = cards.filter((c) => c.ready && !c.lock && c.caps.tools && c !== now && c.provider !== 'relay');
+      const light = own.filter((c) => c.categories.includes('local') && c.fit?.level === 'good' && (!now?.categories.includes('local') || (c.sizeGb ?? 99) < (now.sizeGb ?? 0))).sort((a, b) => b.sizeGb! - a.sizeGb!)[0];
+      const away = own.find((c) => c.categories.includes('cloud'));
+      const other = light ?? away;
+      if (other) return { target: { provider: other.provider, model: other.model }, label: other.label, why: other === light ? 'A lighter model on this PC' : 'A model in the cloud, with your key' };
     }
     const local = cards.filter((c) => c.ready && c.categories.includes('local') && c.caps.tools && c !== now && c.fit && FIT_ORDER[c.fit.level] < 3 && (c.sizeGb ?? 0) > (now?.sizeGb ?? 0) * 1.2)
       .sort((a, b) => FIT_ORDER[a.fit!.level] - FIT_ORDER[b.fit!.level] || b.sizeGb! - a.sizeGb!)[0];

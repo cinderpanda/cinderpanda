@@ -7,6 +7,5 @@ const own = (name: string) => join(ROOT, 'System32', name);
 
 export const POWERSHELL = own('WindowsPowerShell\\v1.0\\powershell.exe');
 export const NVIDIA_SMI = own('nvidia-smi.exe');
-export const TASKKILL = own('taskkill.exe');
 export const TASKLIST = own('tasklist.exe');
 export const CMD = own('cmd.exe');

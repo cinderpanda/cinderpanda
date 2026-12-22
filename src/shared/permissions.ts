@@ -32,7 +32,8 @@ export const OPS = {
   'roblox.read': { group: 'Roblox Studio (MCP)', label: 'Look at the open place', note: 'Objects, scripts, the Output window, screenshots' },
   'roblox.edit': { group: 'Roblox Studio (MCP)', label: 'Change scripts', note: 'Studio\'s Undo can take it back' },
   'roblox.play': { group: 'Roblox Studio (MCP)', label: 'Start and stop playtests', note: '' },
-  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Run code, insert or upload things', note: 'Asks every time', always: true },
+  'roblox.build': { group: 'Roblox Studio (MCP)', label: 'Build and change things in the place', note: 'Ember checks the code first. Deleting asks' },
+  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Code Ember can\'t check, uploads and other places', note: 'Asks every time', always: true },
 } as const satisfies Record<string, { group: string; label: string; note: string; always?: boolean; binary?: boolean }>;
 export type Op = keyof typeof OPS;
 

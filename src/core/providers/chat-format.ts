@@ -63,6 +63,7 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
   let thought = 0;
   let finish: string | undefined;
   let usage: Usage | undefined;
+  let served: string | undefined;
   const calls: { name: string; args: string; extra?: Record<string, unknown> }[] = [];
   const fields: Record<string, unknown> = {};
   const details: unknown[] = [];
@@ -90,6 +91,7 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
     const u = chunk.usage ?? chunk.x_groq?.usage;
     if (u) usage = { input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0, thinking: u.completion_tokens_details?.reasoning_tokens };
     if (chunk.timings && usage) Object.assign(usage, { readMs: chunk.timings.prompt_ms, writeMs: chunk.timings.predicted_ms }); // llama.cpp
+    if (typeof chunk.model === 'string') served = chunk.model;
     const choice = chunk.choices?.[0];
     if (!choice) continue;
     const d = choice.delta ?? {};
@@ -126,6 +128,6 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
   if (chunks.some((c) => c.type === 'thinking')) fields.content = chunks;
   const extras = real.map((c) => c.extra);
   const native: ChatNative | undefined = Object.keys(fields).length || extras.some(Boolean) ? { fields, calls: extras } : undefined;
-  return { text, ...parsed, finish: finish === 'length' && !parsed.toolCalls.length ? 'length' : 'stop', usage, native };
+  return { text, ...parsed, finish: finish === 'length' && !parsed.toolCalls.length ? 'length' : 'stop', usage, native, served };
 }
 const addText = (chunks: any[], t: string) => { const last = chunks.at(-1); if (last?.type === 'text') last.text += t; else if (t) chunks.push({ type: 'text', text: t }); };

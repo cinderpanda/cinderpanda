@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { BrowserState } from '../shared/browser.ts';
 import type { CoreEvent, ImageRef } from '../shared/types.ts';
 
@@ -12,9 +12,11 @@ const bridge = {
   copyImage: (image: ImageRef) => ipcRenderer.invoke('ember:copy-image', image),
   notify: (title: string, body: string) => ipcRenderer.invoke('ember:notify', title, body),
   setWords: (words: object) => ipcRenderer.invoke('ember:words', words),
+  placeOf: (file: File) => webUtils.getPathForFile(file), // where a file the user attaches comes from
   pickFolder: () => ipcRenderer.invoke('ember:pick-folder'),
   browser: (action: string, value?: unknown) => ipcRenderer.invoke('ember:browser', action, value),
   exportChat: (conversationId: string) => ipcRenderer.invoke('ember:export', conversationId),
+  saveAs: (name: string, text: string) => ipcRenderer.invoke('ember:save-as', name, text),
   importFont: () => ipcRenderer.invoke('ember:import-font'),
   onEvent(fn: (e: CoreEvent | { type: 'relay-copied'; code: string } | { type: 'core-restarted' } | { type: 'browser'; state: BrowserState; reveal: boolean }) => void) {
     const listener = (_: unknown, e: CoreEvent) => fn(e);

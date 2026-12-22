@@ -48,7 +48,7 @@ export function Activity({ task, writing, reasoning }: { task: Task; writing: bo
   const blocked = actions.filter((s) => s.status === 'blocked').length;
   const time = clock((task.finishedAt ?? now) - task.startedAt);
   const label = live
-    ? (writing && (!current || current.kind === 'thinking') ? t('Writing') : !current ? t('Working') : current.title === 'Thinking' ? t('Thinking...') : titleOf(current))
+    ? (writing && (!current || current.kind === 'thinking') ? t('Writing') : !current ? t('Working') : current.title === 'Thinking' ? t('Thinking...') : `${titleOf(current)}${current.kind === 'files' && current.note ? ` · ${tc(current.note)}` : ''}`)
     : task.state === 'COMPLETED' ? t('Completed in {0}', time) : t('Stopped after {0}', time);
   const count = [actions.length && t('Steps: {0}', actions.length), failed && t('failed: {0}', failed), blocked && t('blocked: {0}', blocked)].filter(Boolean).join(', ');
   const tokens = task.usage && task.usage.input + task.usage.output;

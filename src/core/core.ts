@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, OPS, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
 import type { Api, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
@@ -9,9 +10,12 @@ import { Fonts } from './fonts.ts';
 import { Gloss } from './gloss.ts';
 import { Guard } from './guard/guard.ts';
 import type { Host } from './host.ts';
-import { Images, ocrLanguages } from './images.ts';
+import { Images } from './images.ts';
+import { ocrLanguages } from './ocr.ts';
+import { Scans } from './scans.ts';
 import { RobloxStudio } from './mcp/roblox.ts';
 import { Memories } from './memory.ts';
+import { fitAuto, gauge } from './gauge.ts';
 import { Library } from './models/library.ts';
 import { Monitor, sumUse, type Eyes } from './models/monitor.ts';
 import { Prompts } from './prompts.ts';
@@ -25,10 +29,18 @@ import { Skills } from './skills.ts';
 import { Store } from './store.ts';
 import { Toolbox } from './toolbox.ts';
 import { clipboardTools } from './tools/clipboard.ts';
+import { documentTools, peekAt } from './tools/documents.ts';
 import { fileTools } from './tools/files.ts';
 import { isBroad, isInside, resolvePath } from './tools/paths.ts';
+import { pictureTools } from './tools/pictures.ts';
+import { keepText, saver } from './tools/save.ts';
 import { runPowershellTool } from './tools/powershell.ts';
 import { systemTools } from './tools/system.ts';
+import { Moves } from './moves.ts';
+import { folderOverview, organizerTools } from './tools/organizer.ts';
+import { pcTools } from './tools/pc.ts';
+import { Viewer } from './viewer.ts';
+import { Workspace } from './workspace.ts';
 import { ToolError } from './tools/types.ts';
 
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<R> : never };
@@ -47,11 +59,12 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
   const cloud = new Connections(store, host, providers, () => send({ type: 'models' }));
   const monitor = new Monitor((load) => send({ type: 'load', load }), () => store.getSettings().monitor, eyes);
   const memories = new Memories(store, () => { recalled.clear(); send({ type: 'memories' }); });
-  const images = new Images(join(dataDir, 'images'));
+  const images = new Images(join(dataDir, 'images'), undefined, host.combine);
   // The guard can only read the settings. Nothing that belongs to a tool gets a way to write them.
   const guard = new Guard(() => store.getPermissions(), { dataDir, appDir });
   const keep = (name: string, data: Uint8Array) => images.save(name, data);
-  const roblox = given ?? new RobloxStudio({ enabled: () => store.getSettings().roblox, keep });
+  const backups = join(dataDir, 'backups');
+  const roblox = given ?? new RobloxStudio({ enabled: () => store.getSettings().roblox, keep, backup: (name, text) => keepText(backups, name, text) });
   if (store.getSettings().roblox) void roblox.status(); // joins in the background, so the first question finds it ready
   const skills = new Skills(skillsDir, join(dataDir, 'skills'), () => store.getOwnSkills());
   let browsing = ''; // the chat that steers the browser
@@ -59,8 +72,15 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     if (browsing !== id && gloss.isRunning(browsing)) throw new ToolError('Another chat is using the browser right now. Wait until it is done.');
     browsing = id;
   };
+  const workspace = new Workspace(store, (e) => send(e), saver(backups));
+  const moves = new Moves(join(dataDir, 'moves'));
+  const viewer = new Viewer((e) => send(e));
+  const scans = new Scans(join(dataDir, 'scans'));
+  const papers = new Attached(join(dataDir, 'attached'), peekAt(scans));
+  papers.sweep(new Set(store.docsOf().map((d) => d.id)));
+  const others = [runPowershellTool, ...clipboardTools(host, () => guard.rule('clipboard.read') !== 'off')];
   const toolbox = new Toolbox(
-    [...systemTools, ...fileTools(join(dataDir, 'backups')), runPowershellTool, ...clipboardTools(host, () => guard.rule('clipboard.read') !== 'off')], skills, roblox, {
+    (chat) => [...systemTools, ...fileTools(backups, { space: workspace, chat, avoid: dataDir }), ...others], skills, roblox, {
       host, claim, keep: (name, data) => images.save(name, data, !store.getSettings().keepScreenshots),
       maySend: () => { const r = guard.rule('pictures.send'); return r === 'allow' || r === 'off' ? r : 'ask'; },
       describer: async () => {
@@ -73,6 +93,10 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
         }
         return undefined;
       },
+    }, (list) => pictureTools(images, list), {
+      documents: (chat) => documentTools(saver(backups), { chat, viewer, scans, attached: papers.shelf(() => store.docsOf(chat)), print: host.print && ((html, options, signal) => host.print!(html, options, signal)) }),
+      files: () => organizerTools(moves, dataDir),
+      pc: () => [...pcTools, folderOverview(dataDir)],
     },
   );
   const testPage = join(appDir, 'assets', 'browser-test.html');
@@ -104,17 +128,26 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     pictures: (entries, sight) => images.forModel(entries, sight),
     trust: (script, reason) => { const { trusted } = store.getPermissions(); if (!trusted.some((t) => t.script === script)) setPermissions({ trusted: [...trusted, { script, reason, at: Date.now() }] }); },
     limits: () => store.getSettings().limits,
+    lift: (id, answer) => workspace.lift(id, answer),
+    files: (id, room) => workspace.contents(id, room),
+    fuller: (id, entries, room) => {
+      const docs = store.docsOf(id);
+      const newest = entries.findLast((e) => e.entry.role === 'user' && e.entry.content !== withoutDocuments(e.entry.content));
+      return !newest || !docs.length ? entries : entries.map((e) => (e === newest ? { ...e, entry: { ...e.entry, content: papers.fuller(e.entry.content, docs, room) } as typeof e.entry } : e));
+    },
     reasoning: () => store.getSettings().reasoning,
     meter: monitor,
-    async toolset(id, messages, depth, sight, taskId) {
-      const set = await toolbox.for(id, messages, depth, sight);
+    async toolset(id, messages, depth, sight, taskId, lean) {
+      const set = await toolbox.for(id, messages, depth, sight, lean);
       set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'))];
       const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
-      set.notes.push(`Models the user can switch to: ${others.slice(0, 40).join(', ')}`);
+      const files = workspace.note(id);
+      if (files) set.notes.push(files);
+      set.notes.push(`Models the user can switch to: ${others.slice(0, lean ? 8 : 40).join(', ')}`);
       return set;
     },
     modelName: (t) => library.nameOf(t),
-    systemPrompt: (p, task, notes) => prompts.system(p, library.nameOf(task), store.getSettings().customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: memoryFor(p, task) }),
+    systemPrompt: (p, task, notes, lean) => prompts.system(p, library.nameOf(task), store.getSettings().customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: memoryFor(p, task), lean }),
   });
 
   // Stops a message to a model the user's key can't use, before anything is sent or saved.
@@ -134,22 +167,27 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     }),
     conversations: ({ query }) => store.listConversations(query),
     messages: ({ conversationId }) => store.getMessages(conversationId),
-    async send({ conversationId, text, images: pictures = [], files = [], provider, model, depth }) {
+    async send({ conversationId, text, images: pictures = [], files = [], docs: given = [], provider, model, depth }) {
       const clean = text.trim();
-      if (!clean && !pictures.length && !files.length) throw new Error('Write a message first.');
+      if (!clean && !pictures.length && !files.length && !given.length) throw new Error('Write a message first.');
       const attached = pictures.slice(0, 10).map(({ id, name, mime, width, height }) => ({ id, name, mime, width, height }));
       for (const i of attached) await images.data(i).catch(() => { throw new Error(`The picture "${i.name}" is gone. Attach it again.`); });
       const parts = files.slice(0, 10).map((f) => ({ name: String(f.name).slice(0, 120), text: String(f.text).slice(0, 400_000) }));
       reachable({ provider, model });
-      const fitted = await realDepth({ provider, model }, isDepth(depth) ? depth : store.getSettings().depth);
+      const own = isDepth(depth) ? depth : store.getSettings().autoDepth ? undefined : store.getSettings().depth;
+      const before = own || !conversationId ? undefined : store.getMessages(conversationId).findLast((m) => m.task)?.task;
+      const work = own ? undefined : gauge(clean, { files: parts.length + given.length, before: before?.auto ? before : undefined });
+      const fitted = own ? await realDepth({ provider, model }, own) : fitAuto(work!, await providers.get(provider)?.effortsOf?.(model) ?? []);
       let id = conversationId;
       if (id && !store.getConversation(id)) throw new Error('This conversation no longer exists.');
+      const docs = await papers.take(given, id ? store.docsOf(id) : []);
       if (!id) {
         id = randomUUID();
-        const line = clean.split('\n')[0] || parts[0]?.name || attached[0]?.name || 'New chat';
+        const line = clean.split('\n')[0] || docs[0]?.name || parts[0]?.name || attached[0]?.name || 'New chat';
         store.createConversation({ id, provider, model, updatedAt: Date.now(), title: line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line });
       }
-      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, depth: fitted }, provider, model);
+      workspace.newRequest(id);
+      void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, ...(docs.length ? { docs, docText: papers.message(docs) } : {}), depth: fitted, ...(work ? { auto: true, work } : {}) }, provider, model);
       return { conversationId: id };
     },
     cancel: ({ taskId }) => { if (relay.stopTest(taskId)) emit({ type: 'relay-closed', taskId }); else gloss.cancel(taskId); },
@@ -158,8 +196,15 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
       if (t) reachable(t);
       void gloss.resume(taskId, target, isDepth(depth) ? t ? await realDepth(t, depth) : depth : undefined);
     },
-    switchModel: ({ taskId, target }) => { reachable(target); gloss.switchModel(taskId, target); },
-    suggestModel({ taskId }) { const t = store.getTask(taskId); return t ? library.suggest(t, t.steps.some((s) => s.kind === 'image' && s.title.includes('only got the text'))) : null; },
+    switchModel({ taskId, target }) {
+      reachable(target);
+      const t = store.getTask(taskId);
+      // It may have ended just now. Then the choice counts for what comes next.
+      if (t && !gloss.isRunning(t.conversationId)) store.setModel(t.conversationId, target.provider, target.model); else gloss.switchModel(taskId, target);
+      emit({ type: 'conversations' });
+    },
+    useModel({ conversationId, target }) { reachable(target); store.setModel(conversationId, target.provider, target.model); emit({ type: 'conversations' }); },
+    suggestModel({ taskId }) { const t = store.getTask(taskId); return t ? library.suggest(t, t.steps.some((s) => s.kind === 'image' && s.title.includes('only got the text')), t.state === 'FAILED' && /memory|could not be loaded|too long|too large|stopped responding|did not go on|could not run|limit/i.test(t.error ?? '')) : null; },
     decide: (d) => gloss.decide(d),
     relayReply: ({ taskId, text, manual }) => relay.reply(taskId, text, manual),
     relayPrompt: ({ taskId, fresh }) => relay.prompt(taskId, fresh),
@@ -170,6 +215,8 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     async remove({ conversationId }) {
       if (gloss.isRunning(conversationId)) throw new Error('Stop the task before deleting this conversation.');
       await images.remove(store.imagesOf(conversationId));
+      for (const d of viewer.list(conversationId)) viewer.close(d.id);
+      await papers.remove(store.docsOf(conversationId));
       store.deleteConversation(conversationId);
       emit({ type: 'conversations' });
     },
@@ -178,9 +225,24 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
       if (!c) throw new Error('This conversation no longer exists.');
       const body = store.getMessages(conversationId).map((m) => {
         const steps = m.task?.steps.filter((s) => s.kind !== 'thinking').map((s) => `- ${s.title} (${s.status})`).join('\n');
-        return [`## ${m.role === 'user' ? 'You' : `Ember${m.task ? ` (${library.nameOf(m.task)})` : ''}`}`, m.intro, steps, m.content].filter(Boolean).join('\n\n');
+        return [`## ${m.role === 'user' ? 'You' : `Ember${m.task ? ` (${library.nameOf(m.task)})` : ''}`}`, m.intro, steps, workspace.unfold(conversationId, m.content)].filter(Boolean).join('\n\n');
       });
       return { name: c.title.replace(/[<>:"/\\|?*\x00-\x1f…]/g, '').trim().slice(0, 60) || 'conversation', text: `# ${c.title}\n\n${body.join('\n\n')}\n` };
+    },
+    files: ({ conversationId }) => workspace.list(conversationId),
+    addFile: ({ conversationId, name }) => workspace.add(conversationId, String(name)),
+    saveFile: ({ id, text, base }) => workspace.save(id, String(text), base),
+    undoFile: ({ id }) => workspace.undo(id),
+    removeFile: ({ id }) => workspace.remove(id),
+    documents: ({ conversationId }) => viewer.list(conversationId),
+    documentPages: ({ id, pages, width }) => viewer.pictures(id, pages, width),
+    closeDocument: ({ id }) => viewer.close(id),
+    addDocument: ({ name, data, origin }) => papers.add(String(name), data, origin && String(origin)),
+    async showAttached({ conversationId, id }) {
+      const doc = store.docsOf(conversationId).find((d) => d.id === id && d.kind === 'pdf');
+      const file = doc && papers.file(doc.id);
+      if (!file) throw new Error('This document is not there any more.');
+      await viewer.open(conversationId, file, undefined);
     },
     providers: () => library.statuses(),
     library: () => library.all(),
@@ -201,7 +263,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
     saveSettings(patch) {
-      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'depth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
+      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
       if ('depth' in next && !isDepth(next.depth)) delete next.depth;
       if ('newChatDepth' in next && next.newChatDepth !== 'last' && !DEPTHS.includes(next.newChatDepth!)) delete next.newChatDepth;

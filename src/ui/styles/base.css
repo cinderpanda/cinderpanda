@@ -58,7 +58,7 @@ input[type=checkbox] { accent-color: var(--ember); width: 1.05rem; height: 1.05r
 .error-bar .link { color: inherit; }
 
 /* ---- frame ---- */
-.app { display: grid; grid-template-columns: 17.2rem minmax(0, 1fr); height: 100%; transition: grid-template-columns .22s ease; }
+.app { display: grid; grid-template: minmax(0, 1fr) / 17.2rem minmax(0, 1fr); height: 100%; transition: grid-template-columns .22s ease; }
 .app.narrow { grid-template-columns: 0 minmax(0, 1fr); }
 .sidebar { display: flex; flex-direction: column; gap: calc(.6rem * var(--d)); width: 17.2rem; padding: .75rem; background: var(--side); color: var(--on-side); border-right: 1px solid var(--line); overflow: hidden; transition: translate .22s ease; }
 .narrow .sidebar { translate: -100%; }

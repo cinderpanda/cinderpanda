@@ -93,11 +93,17 @@ function textOf(p: Element): string {
 export function readWord(data: Uint8Array): string {
   const o = open(data);
   const headings = new Map<string, number>(); // style id -> level
+  const based = new Map<string, string>(); // style id -> the style it builds on
   const s = partOf(o, 'styles');
   for (const x of s ? all(parseXml(o.parts[s]), 'style') : []) {
+    const id = attr(x, 'styleId') ?? '';
     const n = /^(heading|title)\s*(\d)?$/i.exec(attr(kid(x, 'name'), 'val') ?? '');
-    if (n) headings.set(attr(x, 'styleId') ?? '', Number(n[2] ?? 1));
+    // Templates have headings of their own, under any name. The level in the outline gives them away.
+    const level = attr(kid(kid(x, 'pPr'), 'outlineLvl'), 'val');
+    if (n) headings.set(id, Number(n[2] ?? 1)); else if (level !== undefined && level !== null && attr(x, 'type') !== 'character') headings.set(id, Number(level) < 9 ? Number(level) + 1 : 0);
+    based.set(id, attr(kid(x, 'basedOn'), 'val') ?? '');
   }
+  const levelOf = (id: string, deep = 0): number => headings.get(id) ?? (deep < 10 && based.get(id) ? levelOf(based.get(id)!, deep + 1) : 0);
   const out: string[] = [];
   let inList = false;
   const put = (text: string, item = false) => { if (item && inList) out[out.length - 1] += `\n${text}`; else out.push(text); inList = item; };
@@ -107,7 +113,8 @@ export function readWord(data: Uint8Array): string {
         const text = textOf(n).trim();
         if (!text) continue;
         const pr = kid(n, 'pPr');
-        const head = headings.get(attr(kid(pr, 'pStyle'), 'val') ?? '');
+        const own = attr(kid(pr, 'outlineLvl'), 'val');
+        const head = own ? (Number(own) < 9 ? Number(own) + 1 : 0) : levelOf(attr(kid(pr, 'pStyle'), 'val') ?? '');
         const list = kid(pr, 'numPr');
         if (head) put(`${'#'.repeat(Math.min(6, head))} ${text}`); else if (list) put(`${'  '.repeat(Number(attr(kid(list, 'ilvl'), 'val') ?? 0))}- ${text}`, true); else put(text);
         for (const box of all(n, 'txbxContent')) if (!within(box, 'Fallback', n)) walk(kids(box));

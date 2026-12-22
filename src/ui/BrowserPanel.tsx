@@ -6,10 +6,25 @@ import { useEffect, useRef, useState } from 'react';
 import type { BrowserState } from '../shared/browser.ts';
 import type { Task } from '../shared/types.ts';
 import { browser } from './bridge.ts';
+import { PanelSwitch, type View } from './CodePanel.tsx';
 
-interface Props { state: BrowserState; task?: Task; wide: boolean; onWide(v: boolean): void; onHide(): void; onStop(): void; onResize(percent: number, done: boolean): void; onError(e: unknown): void }
+// The edge between the chat and the panel, to make it wider or narrower.
+export function PanelEdge({ onResize, onDragging }: { onResize(percent: number, done: boolean): void; onDragging?(v: boolean): void }) {
+  const [dragging, setDragging] = useState(false);
+  const drag = (v: boolean) => { setDragging(v); onDragging?.(v); };
+  const percent = (x: number) => Math.round((100 * (innerWidth - x)) / innerWidth);
+  return (
+    <div className="browser-edge" role="separator" aria-orientation="vertical" aria-label={t('Width of the browser')} tabIndex={0}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(true); }}
+      onPointerMove={(e) => { if (dragging) onResize(percent(e.clientX), false); }}
+      onPointerUp={(e) => { if (dragging) onResize(percent(e.clientX), true); drag(false); }} onPointerCancel={() => drag(false)}
+      onKeyDown={(e) => { const by = { ArrowLeft: 4, ArrowRight: -4 }[e.key]; if (by) { e.preventDefault(); onResize(percent(e.currentTarget.getBoundingClientRect().x) + by, true); } }} />
+  );
+}
 
-export function BrowserPanel({ state, task, wide, onWide, onHide, onStop, onResize, onError }: Props) {
+interface Props { state: BrowserState; task?: Task; wide: boolean; onView(v: View): void; onWide(v: boolean): void; onHide(): void; onStop(): void; onResize(percent: number, done: boolean): void; onError(e: unknown): void }
+
+export function BrowserPanel({ state, task, wide, onView, onWide, onHide, onStop, onResize, onError }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState<string>();
   const [dragging, setDragging] = useState(false);
@@ -43,15 +58,11 @@ export function BrowserPanel({ state, task, wide, onWide, onHide, onStop, onResi
   useEffect(() => () => { void browser('layout').catch(() => {}); }, []);
 
   const step = task?.steps.findLast((s) => (s.status === 'running' || s.status === 'waiting') && s.kind === 'browser');
-  const percent = (x: number) => Math.round((100 * (innerWidth - x)) / innerWidth);
   return (
     <section className="browser" aria-label={t('Ember\'s browser')}>
-      <div className="browser-edge" role="separator" aria-orientation="vertical" aria-label={t('Width of the browser')} tabIndex={0}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDragging(true); }}
-        onPointerMove={(e) => { if (dragging) onResize(percent(e.clientX), false); }}
-        onPointerUp={(e) => { if (dragging) onResize(percent(e.clientX), true); setDragging(false); }} onPointerCancel={() => setDragging(false)}
-        onKeyDown={(e) => { const by = { ArrowLeft: 4, ArrowRight: -4 }[e.key]; if (by) { e.preventDefault(); onResize(percent(e.currentTarget.getBoundingClientRect().x) + by, true); } }} />
+      <PanelEdge onResize={onResize} onDragging={setDragging} />
       <div className="browser-tabs" role="tablist" aria-label={t('Tabs')}>
+        <PanelSwitch view="web" onView={onView} />
         {state.tabs.map((tab) => (
           <div key={tab.id} className={`browser-tab${tab.active ? ' on' : ''}`}>
             <button role="tab" aria-selected={tab.active} onClick={() => run(browser('select', tab.id))} title={tab.url}><span>{tab.url === 'about:blank' ? t('New tab') : tab.title}</span></button>

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
-import type { Conversation, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState } from '../shared/types.ts';
+import type { Conversation, DocRef, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState, WorkFile } from '../shared/types.ts';
 import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
 import type { CloudConnection } from '../shared/cloud.ts';
 import type { ModelMessage } from './providers/types.ts';
@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS audit (
   tool TEXT NOT NULL, title TEXT NOT NULL, risk TEXT NOT NULL, mode TEXT NOT NULL, decision TEXT NOT NULL,
   reason TEXT NOT NULL, targets TEXT NOT NULL, outcome TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS audit_by_time ON audit(at);
+-- Files in the code workspace of a chat. They go when the chat is deleted. Files on this PC stay.
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, path TEXT, text TEXT NOT NULL, original TEXT NOT NULL, previous TEXT,
+  made_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS files_by_conversation ON files(conversation_id, created_at);
 -- What Ember remembers across chats. No link to the chats on purpose, so neither takes the other along.
 CREATE TABLE IF NOT EXISTS memories (
   id TEXT PRIMARY KEY, text TEXT NOT NULL, kind TEXT NOT NULL, made_by TEXT NOT NULL, source TEXT,
@@ -47,11 +53,11 @@ CREATE TABLE IF NOT EXISTS memories (
 `;
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', depth: 'medium', newChatDepth: 'last', limits: DEFAULT_LIMITS,
+  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', depth: 'medium', autoDepth: true, newChatDepth: 'last', limits: DEFAULT_LIMITS,
   language: 'system', tour: { welcomed: false, again: false },
   appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
-  companion: { show: true, calm: false }, roblox: true, keepScreenshots: false, browserWidth: 45,
+  companion: { show: true, calm: false }, fadeText: true, roblox: true, keepScreenshots: false, browserWidth: 45,
   reasoning: false, monitor: true, memory: { on: true, auto: true, cloud: false, focus: '', never: '' },
 };
 
@@ -99,6 +105,12 @@ export class Store {
     this.db.prepare('UPDATE conversations SET updated_at = ?, provider = ?, model = ? WHERE id = ?')
       .run(Date.now(), provider, model, id);
   }
+  // Picking a model is no activity, so the chat keeps its place in the list.
+  setModel(id: string, provider: string, model: string) { this.db.prepare('UPDATE conversations SET provider = ?, model = ? WHERE id = ?').run(provider, model, id); }
+  // The models that answered in a chat, the newest last.
+  modelsOf(conversationId: string): { provider: string; model: string }[] {
+    return this.db.prepare('SELECT provider, model FROM tasks WHERE conversation_id = ? GROUP BY provider, model ORDER BY MAX(started_at)').all(conversationId) as { provider: string; model: string }[];
+  }
   renameConversation(id: string, title: string) {
     this.db.prepare('UPDATE conversations SET title = ? WHERE id = ?').run(title, id);
   }
@@ -108,7 +120,7 @@ export class Store {
 
   // ---- messages ----
   addMessage(m: Message) {
-    const extra = m.images?.length || m.files?.length ? JSON.stringify({ images: m.images, files: m.files }) : null;
+    const extra = m.images?.length || m.files?.length || m.docs?.length ? JSON.stringify({ images: m.images, files: m.files, docs: m.docs }) : null;
     this.db.prepare('INSERT INTO messages (id, conversation_id, role, intro, content, created_at, extra) VALUES (?,?,?,?,?,?,?)')
       .run(m.id, m.conversationId, m.role, m.intro ?? null, m.content, m.createdAt, extra);
   }
@@ -135,7 +147,7 @@ export class Store {
 
   // ---- tasks and steps ----
   saveTask(t: Task) {
-    const extra = JSON.stringify({ depth: t.depth, plan: t.plan, notes: t.notes, unfinished: t.unfinished, usage: t.usage, use: t.use, waited: t.waited });
+    const extra = JSON.stringify({ depth: t.depth, auto: t.auto, work: t.work, plan: t.plan, notes: t.notes, unfinished: t.unfinished, usage: t.usage, use: t.use, waited: t.waited });
     this.db.prepare(`INSERT INTO tasks (id, conversation_id, message_id, provider, model, state, error, started_at, finished_at, extra) VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET state = excluded.state, error = excluded.error,
         provider = excluded.provider, model = excluded.model, finished_at = excluded.finished_at, extra = excluded.extra`)
@@ -210,9 +222,24 @@ export class Store {
   clearAudit() { this.db.exec('DELETE FROM audit'); }
 
   // Every picture a chat uses, so they can be deleted with it.
+  // The documents attached in a chat, or in all of them.
+  docsOf(conversationId?: string): DocRef[] {
+    const rows = this.db.prepare(`SELECT extra FROM messages WHERE extra LIKE '%"docs":%' ${conversationId ? 'AND conversation_id = ?' : ''} ORDER BY created_at`).all(...(conversationId ? [conversationId] : [])) as Row[];
+    return rows.flatMap((r) => (JSON.parse(r.extra) as { docs?: DocRef[] }).docs ?? []);
+  }
   imagesOf(conversationId: string): ImageRef[] {
     return this.getMessages(conversationId).flatMap((m) => [...(m.images ?? []), ...(m.task?.steps.flatMap((s) => s.images ?? []) ?? [])]);
   }
+
+  // ---- code workspace ----
+  private toFile = (r: Row): WorkFile => ({ id: r.id, conversationId: r.conversation_id, name: r.name, path: opt(r.path), text: r.text, original: r.original, previous: opt(r.previous), by: r.made_by, createdAt: r.created_at, updatedAt: r.updated_at });
+  getFiles(conversationId: string): WorkFile[] { return (this.db.prepare('SELECT * FROM files WHERE conversation_id = ? ORDER BY created_at, rowid').all(conversationId) as Row[]).map(this.toFile); }
+  getFile(id: string): WorkFile | undefined { const r = this.db.prepare('SELECT * FROM files WHERE id = ?').get(id) as Row | undefined; return r && this.toFile(r); }
+  saveFile(f: WorkFile) {
+    this.db.prepare('INSERT INTO files VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET text = excluded.text, previous = excluded.previous, made_by = excluded.made_by, updated_at = excluded.updated_at')
+      .run(f.id, f.conversationId, f.name, f.path ?? null, f.text, f.original, f.previous ?? null, f.by, f.createdAt, f.updatedAt);
+  }
+  deleteFile(id: string) { this.db.prepare('DELETE FROM files WHERE id = ?').run(id); }
 
   // ---- memory ----
   getMemories(): Memory[] {

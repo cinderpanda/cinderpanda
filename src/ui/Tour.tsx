@@ -17,7 +17,7 @@ const STOPS: Stop[] = [
   { section: 'chats', at: 'new', title: m('A fresh start'), text: m('Start a new chat for each topic. That keeps my answers focused. Ctrl+N does the same.') },
   { section: 'chats', at: 'search', title: m('Find it again'), text: m('Searches through all messages, not only titles. Ctrl+K jumps here.') },
   { section: 'writing', at: 'composer', title: m('Talk to me'), text: m('Write what you want in your own words. Enter sends, Shift+Enter starts a new line. You can also drop files here.') },
-  { section: 'writing', at: 'attach', title: m('Pictures and files'), text: m('Attach pictures or text files, or just paste them. If the model can\'t see pictures, I read the text in them.') },
+  { section: 'writing', at: 'attach', title: m('Pictures and files'), text: m('Attach pictures, PDF, Word, Excel, PowerPoint or text files, or just paste them. If the model can\'t see pictures, I read the text in them.') },
   { section: 'writing', at: 'model', title: m('Which model answers'), text: m('Switch between models on this PC, your API keys and websites. You can even switch in the middle of a task.') },
   { section: 'writing', at: 'permissions', title: m('What I may do by myself'), text: m('In Automatic, harmless things just happen and risky ones ask you first. In Ask, I ask about everything. Some things are always blocked.') },
   { section: 'writing', at: 'think', title: m('How hard I think'), text: m('No Think answers at once. Medium is good for most things. Ultra and Max investigate for a long time. Below the modes I tell you what your model really supports.') },

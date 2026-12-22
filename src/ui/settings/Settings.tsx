@@ -72,6 +72,7 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
       <Switch label={t('Show how busy this PC is')} note={t('At the top of the chat while a model on this PC answers. Processor, graphics card, memory and speed')} checked={settings.monitor} onChange={(monitor) => onSave({ monitor })} />
       <Switch label={t('Show a model\'s reasoning')} note={t('A closed section under the status line, only when the model gives Ember something to show')} checked={settings.reasoning} onChange={(reasoning) => onSave({ reasoning })} />
       <ReasoningModels />
+      <Switch label={t('Fade in new words')} note={t('While Ember writes, each new word appears softly, from left to right')} checked={settings.fadeText} onChange={(fadeText) => onSave({ fadeText })} />
       <h3>{t('Introduction')}</h3>
       <Switch label={t('Show it again at the next start')} note={t('The welcome and the tour. Your chats, keys, models and settings stay as they are')} checked={settings.tour.again} onChange={(again) => onSave({ tour: { welcomed: true, again } })} />
       <div className="row"><button onClick={() => onIntro('welcome')}>{t('Show it now')}</button><button onClick={() => onIntro({})}>{t('Only the tour')}</button></div>
@@ -128,7 +129,7 @@ function Connections({ settings, onSave, onError }: PageProps) {
           {c.checks.length > 0 && <ol className="checks">{c.checks.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'bad'}><i>{k.ok ? <Check size={13} /> : <X size={13} />}</i><span>{k.ok ? tc(k.label) : t('Not yet: {0}', tc(k.label))}{k.help && <small>{tc(k.help)}</small>}</span></li>)}</ol>}
           {c.tools.length > 0 && (
             <details><summary>{t('{0} tools, from Roblox\'s own MCP server', c.tools.length)}</summary>
-              <ul className="tool-list">{[...c.tools].sort((a, b) => Number(a.asks) - Number(b.asks)).map((x) => <li key={x.name}><span>{x.title}</span><small>{x.asks ? t('Asks first') : t('Only reads')}</small></li>)}</ul>
+              <ul className="tool-list">{[...c.tools].sort((a, b) => Number(a.asks) - Number(b.asks)).map((x) => <li key={x.name}><span>{tc(x.title)}</span><small>{x.asks ? t('Asks first') : x.changes ? t('Runs after a check') : t('Only reads')}</small></li>)}</ul>
             </details>
           )}
         </section>

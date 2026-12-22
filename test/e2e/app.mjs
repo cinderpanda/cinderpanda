@@ -31,7 +31,7 @@ const idle = (ms = 240_000) => page.locator('.send.stop').waitFor({ state: 'deta
 try {
   await settle(page);
   await page.getByText('What are we working on?').waitFor();
-  await page.evaluate(() => window.ember.call('saveSettings', { theme: 'dark' }));
+  await page.evaluate(() => window.ember.call('saveSettings', { theme: 'dark', autoDepth: false }));
   await pose('idle');
   await shot('1-welcome-dark');
   await page.locator('[data-tour=model] .picker-button').click();

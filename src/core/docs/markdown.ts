@@ -82,7 +82,7 @@ const inline = (runs: Run[]) => runs.map((r) => {
   return r.link ? `<a href="${h(r.link)}">${x}</a>` : x;
 }).join('');
 
-export function toHtml(markdown: string, title: string): string {
+export function toHtml(markdown: string, title: string, css = ''): string {
   const counters = new Map<number, number>();
   const body = toBlocks(markdown).map((b) => {
     switch (b.type) {
@@ -99,7 +99,7 @@ export function toHtml(markdown: string, title: string): string {
       case 'table': return `<table>${b.rows.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`)).join('')}</tr>`).join('')}</table>`;
     }
   }).join('\n');
-  return `<!doctype html>\n<html><head><meta charset="utf-8"><title>${h(title)}</title><style>\n${CSS}\n</style></head><body>\n${body}\n</body></html>\n`;
+  return `<!doctype html>\n<html><head><meta charset="utf-8"><title>${h(title)}</title><style>\n${CSS}${css}\n</style></head><body>\n${body}\n</body></html>\n`;
 }
 const CSS = `body{font:11pt/1.5 "Segoe UI","Microsoft YaHei UI","Yu Gothic UI","Malgun Gothic",sans-serif;color:#1d1b1a;max-width:46em;margin:0 auto}
 h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.3em 0 .45em;break-after:avoid}h1{font-size:21pt;margin-top:0}h2{font-size:15pt}h3{font-size:12.5pt}h4,h5,h6{font-size:11pt}

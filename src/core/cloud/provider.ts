@@ -10,6 +10,7 @@ import { withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnR
 import { claudeTurn, type Less } from './anthropic.ts';
 import { authHeaders } from './models.ts';
 import { CloudError, explain, pinnedFetch, tidy, unreachable } from './net.ts';
+import { allowance, pauseFor, SHARE, type Allowance } from './pace.ts';
 import { responsesTurn } from './responses.ts';
 
 const IDLE_MS = 300_000; // deep thinking can be silent for minutes
@@ -21,6 +22,7 @@ export interface CloudDeps {
   key(): Promise<string>;
   learn(model: string, efforts: Effort[]): void; // the model turned out to accept other thinking levels
   access?(model: string, access: Access): void; // an answer or a refusal showed whether the key may use it
+  limit?(model: string, perMinute: number): void; // the provider said how many tokens a minute are allowed
   pause?: number; // shorter in tests
 }
 
@@ -33,7 +35,14 @@ export class CloudSource implements Provider {
   private model(id: string): CloudModel | undefined { return this.d.get().models.find((m) => m.id === id); }
   capsOf(id: string): Caps { const m = this.model(id); return { tools: m?.tools ?? true, vision: m?.vision ?? false, thinking: !!m?.efforts.length }; }
   effortsOf(id: string): Effort[] { return this.model(id)?.efforts ?? []; }
-  contextChars(overhead: number, id: string) { return Math.max(8000, Math.min((this.model(id)?.context ?? 32_000) * 0.7, MOST_TOKENS) * 3 - overhead); }
+  private left = new Map<string, Allowance>(); // by model, from its last answer
+  contextChars(overhead: number, id: string, perToken = 3) { const m = this.model(id); return Math.max(2500, Math.min((m?.context ?? 32_000) * 0.7, MOST_TOKENS, (m?.perMinute ?? Infinity) * SHARE) * perToken - overhead); }
+  private heard(id: string, h: Headers) {
+    const a = allowance(h);
+    if (!a) return;
+    this.left.set(id, a);
+    if (this.model(id)?.perMinute !== a.limit) this.d.limit?.(id, a.limit);
+  }
 
   // Which providers write a summary of the reasoning for people. Others send nothing like it, or the
   // raw thoughts, which are not meant to be shown.
@@ -61,6 +70,12 @@ export class CloudSource implements Provider {
     let { reasoning } = req;
     let less: Less = 0;
     let fails = 0;
+    const size = JSON.stringify(req.messages.map((m) => ({ ...m.entry, native: undefined, pictures: undefined }))).length + req.system.length + JSON.stringify([req.skills, req.tools]).length;
+    const rest = Math.min(70_000, pauseFor(this.left.get(req.model), size / 3)) * ((this.d.pause ?? 1000) / 1000);
+    if (rest > 1500 * ((this.d.pause ?? 1000) / 1000)) {
+      hooks.onNotice?.('pace', `Keeping to the limit of ${c.label}`, `Your plan allows ${this.left.get(req.model)!.limit} tokens a minute for this model. Ember waits ${Math.ceil(rest / 1000)} seconds, so the request isn't refused.`);
+      await wait(rest, undefined, { signal: hooks.signal });
+    }
     for (;;) {
       const idle = new AbortController();
       let timer = setTimeout(() => idle.abort(), IDLE_MS);
@@ -77,6 +92,7 @@ export class CloudSource implements Provider {
         let e = idle.signal.aborted ? new CloudError(`${c.label} stopped responding.`, 503) : unreachable(c.label, err);
         const code = Number((err as { code?: unknown }).code); // an error inside a reply that had begun
         if (!(e instanceof CloudError) && code >= 400) e = explain(c.label, code, (err as Error).message, key);
+        if (e instanceof CloudError && e.perMinute && this.model(req.model)?.perMinute !== e.perMinute) this.d.limit?.(req.model, e.perMinute);
         // The summary is an extra. If it is refused, the answer still comes.
         if (e instanceof CloudError && (e.status === 400 || e.status === 403 || e.status === 422) && reasoning && /summar|verif|include_thoughts|thinking_config|extra_body/i.test(e.raw)) { reasoning = false; hooks.onNotice?.('summary', `${c.label} gave no summary of the reasoning`, `${e.message} The answer itself is not affected.`); continue; }
         if (e instanceof CloudError && e.lock) { this.d.access?.(req.model, { open: false, at: Date.now(), kind: e.lock, said: e.raw || undefined }); throw e; }
@@ -137,6 +153,7 @@ export class CloudSource implements Provider {
         ...(c.provider === 'openrouter' && !this.model(req.model)?.free ? { max_tokens: Math.min(32_000, Math.floor((this.model(req.model)?.context ?? 64_000) / 2)) } : {}),
       }),
     });
+    this.heard(req.model, res.headers);
     if (!res.ok || !res.body) throw explain(c.label, res.status, await res.text().catch(() => ''), key, res.headers.get('retry-after'));
     return readChat(res.body, c.label, hooks, alive, !req.reasoning ? undefined : c.provider === 'gemini' ? 'inline' : c.provider === 'openrouter' ? 'details' : undefined);
   }

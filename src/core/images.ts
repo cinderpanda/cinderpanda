@@ -8,9 +8,10 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ImageRef } from '../shared/types.ts';
+import { worthCombining, type Sheet } from '../shared/sheet.ts';
 import { clip, type Entry } from './context.ts';
+import { recognize } from './ocr.ts';
 import { redact } from './redact.ts';
-import { runPowerShell } from './tools/shell.ts';
 import { ToolError } from './tools/types.ts';
 
 const MAX_BYTES = 20_000_000;
@@ -25,8 +26,10 @@ export class Images {
   private dir: string;
   private ocr: (file: string) => Promise<string>;
   private reading = new Map<string, Promise<string>>();
-  constructor(dir: string, ocr = readText) {
-    this.dir = dir; this.ocr = ocr; mkdirSync(dir, { recursive: true });
+  private draw?: (pictures: Uint8Array[], sheet: Sheet) => Promise<Uint8Array>;
+  private sheets = new Map<string, Promise<string>>(); // the newest combined pictures, by what is in them
+  constructor(dir: string, ocr = readText, draw?: Images['draw']) {
+    this.dir = dir; this.ocr = ocr; this.draw = draw; mkdirSync(dir, { recursive: true });
     for (const f of readdirSync(dir)) if (f.includes('.temp.')) rmSync(join(dir, f), { force: true }); // left over from a crash
   }
 
@@ -68,11 +71,41 @@ export class Images {
     return work;
   }
 
+  async combine(images: ImageRef[], sheet: Sheet): Promise<Uint8Array> {
+    if (!this.draw) throw new ToolError('Ember can\'t combine pictures here.');
+    return this.draw(await Promise.all(images.map((i) => this.data(i))), sheet);
+  }
+  // Pictures that belong together go out as one, if everything in them stays readable.
+  private async together(images: ImageRef[]): Promise<{ pictures: string[]; note?: string }> {
+    const sheet = this.draw && worthCombining(images);
+    if (sheet) {
+      const key = images.map((i) => i.id).join();
+      let made = this.sheets.get(key);
+      if (!made) {
+        made = this.combine(images, sheet).then((d) => Buffer.from(d).toString('base64'));
+        this.sheets.set(key, made);
+        if (this.sheets.size > 6) this.sheets.delete(this.sheets.keys().next().value!);
+      }
+      const one = await made.catch(() => { this.sheets.delete(key); return undefined; }); // then they simply go separately
+      if (one) return { pictures: [one], note: `[These ${images.length} pictures are shown as one, ${sheet.columns} x ${sheet.rows}, numbered from left to right and top to bottom: ${images.map((i, n) => `${n + 1} "${i.name}"`).join(', ')}.]` };
+    }
+    return { pictures: await this.base64(images) };
+  }
+
   // Turns stored entries into what this model gets.
   async forModel(entries: Entry[], sight: Sight): Promise<Shown> {
-    const all = entries.flatMap((e) => (e.entry.role === 'assistant' ? [] : e.entry.images ?? [])).filter((i) => this.exists(i));
     if (!entries.some((e) => e.entry.role !== 'assistant' && e.entry.images?.length)) return { entries, seen: [], read: [] };
-    const newest = new Set(all.slice(-NEWEST).map((i) => i.id));
+    // The newest stay attached. Pictures of one message belong together, so they all stay or all go.
+    const newest = new Set<string>();
+    let units = 0;
+    for (const e of entries.toReversed()) {
+      const mine = e.entry.role === 'assistant' ? [] : (e.entry.images ?? []).filter((i) => this.exists(i));
+      if (!mine.length) continue;
+      const takes = sight === 'see' && this.draw && worthCombining(mine) ? 1 : mine.length;
+      if (units && units + takes > NEWEST) break;
+      units += takes;
+      for (const i of mine) newest.add(i.id);
+    }
     const seen: ImageRef[] = [];
     const read: Shown['read'] = [];
     const out: Entry[] = [];
@@ -81,7 +114,9 @@ export class Images {
     const flush = async (seq: number) => {
       const { images, from } = waiting;
       waiting = { images: [], from: [] };
-      if (images.length) out.push({ seq, entry: { role: 'user', content: `[Automatic note from Ember, not the user] The ${images.length > 1 ? 'pictures' : 'picture'} from ${from.join(', ')}:`, images, pictures: await this.base64(images) } });
+      if (!images.length) return;
+      const { pictures, note } = await this.together(images);
+      out.push({ seq, entry: { role: 'user', content: `[Automatic note from Ember, not the user] The ${images.length > 1 ? 'pictures' : 'picture'} from ${from.join(', ')}:${note ? `\n${note}` : ''}`, images, pictures } });
     };
     for (const e of entries) {
       const m = e.entry;
@@ -96,11 +131,13 @@ export class Images {
           notes.push(describe(image, text, sight, m.role === 'tool'));
         }
       } else seen.push(...mine);
+      const group = sight === 'see' && m.role !== 'tool' && mine.length ? await this.together(mine) : undefined;
+      if (group?.note) notes.push(group.note);
       const content = [m.content, ...notes].filter(Boolean).join('\n\n');
       if (m.role === 'tool') {
         out.push({ seq: e.seq, entry: { ...m, content } });
         if (sight === 'see' && mine.length) { waiting.images.push(...mine); waiting.from.push(m.name); }
-      } else out.push({ seq: e.seq, entry: { ...m, content, pictures: sight === 'see' ? await this.base64(mine) : undefined } });
+      } else out.push({ seq: e.seq, entry: { ...m, content, pictures: sight === 'see' ? group?.pictures ?? [] : undefined } });
     }
     await flush(out.at(-1)?.seq ?? 0);
     return { entries: out, seen, read };
@@ -131,41 +168,8 @@ function jpegSize(b: Buffer) {
   return undefined;
 }
 
-// Windows' built-in text recognition, the one behind "Text actions" in Snipping Tool. It runs on
-// this PC and reads the languages installed in Windows. The language that finds the most wins.
-const OCR = String.raw`
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$as = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*1' } | Select-Object -First 1
-function Await($op, $type) { $t = $as.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait() | Out-Null; $t.Result }
-[void][Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
-[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
-[void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
-$langs = @([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages)
-if (-not $langs.Count) { throw 'Windows has no language installed for reading text in pictures.' }
-$f = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($file)) ([Windows.Storage.StorageFile])
-$s = Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
-$d = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder])
-$max = [Math]::Max($d.PixelWidth, $d.PixelHeight)
-$scale = if ($max -lt 1600) { 2 } else { [Math]::Min(1, [Windows.Media.Ocr.OcrEngine]::MaxImageDimension / $max) }
-$t = New-Object Windows.Graphics.Imaging.BitmapTransform
-$t.ScaledWidth = [uint32]($d.PixelWidth * $scale); $t.ScaledHeight = [uint32]($d.PixelHeight * $scale); $t.InterpolationMode = 'Fant'
-$b = Await ($d.GetSoftwareBitmapAsync('Bgra8', 'Premultiplied', $t, 'IgnoreExifOrientation', 'DoNotColorManage')) ([Windows.Graphics.Imaging.SoftwareBitmap])
-$best = ''
-foreach ($l in ($langs | Select-Object -First 4)) {
-  $r = Await ([Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($l).RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult])
-  $text = ($r.Lines | ForEach-Object { $_.Text }) -join [char]10
-  if (($text -replace '\W').Length -gt ($best -replace '\W').Length) { $best = $text }
-}
-$s.Dispose()
-'<<<' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($best)) + '>>>'
-`;
 export async function readText(file: string): Promise<string> {
-  const out = await runPowerShell(`$file = '${file.replace(/'/g, "''")}'\n${OCR}`, { timeoutMs: 45_000, signal: AbortSignal.timeout(50_000) });
-  const data = /<<<([A-Za-z0-9+/=\s]*)>>>/.exec(out);
-  if (!data) throw new ToolError(`Windows could not read this picture. ${out.slice(-200)}`);
-  return Buffer.from(data[1], 'base64').toString('utf8');
-}
-export async function ocrLanguages(): Promise<string[]> {
-  const out = await runPowerShell('[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]\n[Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object { $_.DisplayName }', { timeoutMs: 20_000, signal: AbortSignal.timeout(25_000) });
-  return out.split(/\r?\n/).filter(Boolean);
+  const [found] = await recognize([file], { signal: AbortSignal.timeout(50_000) });
+  if (!found) throw new ToolError('Windows could not read this picture.');
+  return found.lines.map((l) => l.map((w) => w.text).join(' ')).join('\n');
 }

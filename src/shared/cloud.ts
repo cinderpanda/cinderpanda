@@ -99,5 +99,6 @@ export interface CloudModel {
   created?: number;
   learned?: boolean; // its thinking levels were corrected after it refused one
   access?: Access;
+  perMinute?: number; // tokens a minute the key may use for it, as the provider said
 }
 export interface NewConnection { provider: string; label?: string; base?: string; protocol?: Protocol; local?: boolean }

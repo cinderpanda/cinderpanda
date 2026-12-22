@@ -4,7 +4,7 @@ A personal AI assistant for Windows, powered by Gloss 1. It needs no paid API: i
 
 ## Start it
 
-Double-click **Ember** (the shortcut in this folder). At the first start the red panda helps you choose a model, a language and the looks, and then shows you around. You can see all of it again, whole or in parts, in Settings, General. **Setup guide** at the bottom left leads you through each website, local model and tool, with a test that really uses the connection. After changing code, run `npm start`, which rebuilds first.
+Double-click **Ember** (the shortcut in this folder). At the first start the red panda helps you choose a model, a language and the looks, and then shows you around. You can see all of it again, whole or in parts, in Settings, General. **Setup guide** at the bottom left leads you through each website, local model and tool, with a test that really uses the connection. After changing code, run `npm start`, which rebuilds first. Ember runs in `Ember.exe`, a copy of Electron's program that the build makes, so Task Manager calls it Ember.
 
 On a new PC: install Node.js 24 and [Ollama](https://ollama.com), then run
 
@@ -29,7 +29,10 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Safety guard | `src/core/guard/` (`parse.ts` and `script.ts` judge PowerShell by its parsed commands) |
 | The list of permissions and modes | `src/shared/permissions.ts` |
 | Ember's browser | `src/main/browser.ts`, `outline.ts` (page to text), `cursor.ts`; its tools in `src/core/tools/browser.ts` |
-| Pictures and text recognition | `src/core/images.ts` |
+| Pictures and text recognition | `src/core/images.ts`; several in one in `src/shared/sheet.ts` |
+| Code workspace | `src/core/workspace.ts`, `src/shared/code.ts` (code in answers), `src/shared/diff.ts`, `src/ui/CodePanel.tsx` |
+| How hard a request is | `src/core/gauge.ts` |
+| What fits into a request, and limits per minute | `src/core/context.ts`, `src/core/cloud/pace.ts` |
 | Setup guides and their tests | `src/ui/settings/Guides.tsx`, `src/core/setup.ts` |
 | Model sources | `src/core/providers/` (`types.ts` is the interface to implement) |
 | Cloud providers and API keys | `src/shared/cloud.ts` (the list), `src/core/cloud/`, `src/main/vault.ts` (encrypted keys), `src/ui/settings/Keys.tsx` |
@@ -37,6 +40,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | First start and tour | `src/ui/Welcome.tsx`, `src/ui/Tour.tsx` |
 | Languages | `src/ui/i18n/<language>.json` |
 | Covering private details in screenshots | `src/main/survey.ts`; who may see pictures in `src/core/sight.ts` |
+| Documents | Tools in `src/core/tools/documents.ts`, the files themselves in `src/core/docs/`. PDF files are handled in a thread of their own (`pdf-worker.ts`), made in `src/main/print.ts` and shown through `src/core/viewer.ts`. Scans: `src/core/scans.ts` and `ocr.ts`. Attached files: `src/core/attached.ts`. Summaries: `src/core/summary.ts` |
 | Model list, hardware check, downloads | `src/core/models/` (`catalog.ts` is the list, `safety.ts` the safety facts, `monitor.ts` the live measurements) |
 | What a key may use | `src/core/cloud/access.ts`, `src/ui/Locked.tsx` |
 | Task notes and progress checks | `src/core/progress.ts`, `src/core/context.ts` |
@@ -44,6 +48,9 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
+| Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
+| How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
+| Ember's name in Windows | `scripts/brand.mjs` makes `Ember.exe`, `src/main/identity.ts` does the taskbar and shortcuts |
 | Themes, fonts | `src/ui/theme.ts`, `src/ui/fonts.ts` |
 | The panda on its swing | `src/ui/Companion.tsx`, `companion-state.ts`, `styles/companion.css` |
 | Tools | `src/core/tools/` |
@@ -55,6 +62,17 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 **Relay mode.** Ember prepares a message, you paste it into the website and copy the reply. Ember never controls the website. The clipboard is read only while a relay message is waiting, and text without that message's one-time code is ignored. There is no Firefox extension.
 
 **Switching models.** While a task runs, the model menu asks whether you mean *This task, now* or *Next message*. A switch drops the reply being written, lets a running tool finish, and gives the new model the whole conversation with all tool results. A model without tools gets the results as text and is told it has none.
+
+**The model you see is the model that answers.** A choice belongs to its chat and stays when you look at another one. *Try again* and *Continue* use the model that is shown. The new model is told what it runs on and that earlier answers came from others. If a provider answers with a different model than the one asked for, the activity says so.
+
+**Code workspace.** Code of 15 lines or more doesn't fill the chat. It opens beside it, in the same place as the browser, as a file with a name, colours and line numbers. The chat keeps the explanation and a small card. The model changes single places of a file instead of writing all of it again, and *Changes* shows each line that is different. You can type in it too. A model can't write over your changes before it has read them.
+
+| | |
+|---|---|
+| Files only in the chat | Saved as you type, in Ember's own database. They go when the chat is deleted. *Save to this PC* makes a real file |
+| Files on this PC | Appear there when Ember changes them, after the usual approval. Your own changes are saved only with *Save* or Ctrl S, with a copy of the old version, and not if another program changed the file |
+
+**Keeping requests small.** Before each request Ember works out what fits: the model's window, and the tokens per minute your plan has left when the provider reports them. Older tool results are shortened first, then older messages are replaced by a short record of what was asked and what came out. Nothing is deleted from the chat. If a provider still says a request is too large, Ember sends a smaller one, never the same again. Models on this PC and small plans get shorter instructions and fewer tools.
 
 **Models on this PC.** Through Ollama, LM Studio (port 1234) or llama.cpp (port 8080). Ember never lists, downloads or uses Ollama's `:cloud` models, because they cost money.
 
@@ -76,7 +94,7 @@ The plan (free, paid, Pro, no credit) is shown when the provider reports it or a
 
 **Is a model safe to pick?** Every model shows what Ember knows: whether chats stay on this PC, who made it, and what was checked and when. All 25 models in the list were looked up in Ollama's library (18 December 2026): real model files, no hidden cloud model. For Qwen 3.5 4B and 9B every connection of Ollama was watched while they answered, and none left this PC. The other 23 were not measured one by one. Ember also warns about an Ollama version with known security holes, and when Ollama answers other devices in your network.
 
-**Thinking modes.** The bars next to the model. Each mode sets the model's own thinking level, how Ember tells it to work, and how many steps a task may take. Only modes the model really has are shown, with the name its provider uses.
+**Thinking modes.** The button next to the model. *Automatic* is the default: Ember judges each request by its words, without asking a model. A greeting gets no thinking, a small question little, a big job more, up to High. If it turns out harder, Ember goes one mode up. Ultra and Max are only yours to choose. Each mode sets the model's own thinking level, how Ember tells it to work, and how many steps a task may take. Only modes the model really has are shown, with the name its provider uses.
 
 | Mode | Asks the model for | Steps at most |
 |---|---|---|
@@ -101,6 +119,12 @@ A step is one answer of the model, often with a tool. The number for each mode c
 
 **Roblox Studio.** Ember starts the MCP server that comes with Studio. Settings, Connections shows each thing that is missing. In Studio the switch is under Assistant, the … menu, Manage MCP Servers, "Enable Studio as MCP server".
 
+Ember adds its own checks around Roblox's tools (`src/core/mcp/workshop.ts`): an overview of the place, a check of all scripts without running them (`lint.ts`), errors from the Output window together with the lines they point to, plain tools to write, change, rename and move scripts, and a copy of each script before it is changed. Assets come only from a real search or after a question, never cost money, and are looked for in the place after inserting. Suspicious scripts in them are switched off.
+
+Luau code is judged like PowerShell (`src/core/guard/luau.ts`). Ordinary building, script changes, free assets from a search and playtests run by themselves in the automatic mode. Deleting asks, and can be allowed for a chat. Code that reaches the internet, saved player data or purchases, or that can't be followed, asks every time. So do uploads and opening or closing a place. The two other modes ask as before.
+
+Before a model on this PC ends work in Studio, Ember shows it the request next to what really changed. That costs one more short reply and keeps small models from stopping halfway.
+
 **Permissions.** Every tool first says what it is about to do as a list of operations (kind, target, risk). The guard in the core decides about those, never the model. It judges a PowerShell script by the commands in it after parsing, not by searching for words. The button next to the model shows the current mode:
 
 | Mode | What runs by itself |
@@ -123,7 +147,13 @@ The model gets a structured result for a blocked or rejected action (`execution_
 
 **Screenshots.** Only of pages in Ember's own browser, never of your desktop. When a browser step fails, Ember looks at the page to find out why. Passwords, codes, card numbers, keys, mail addresses and similar details are painted over before anyone sees the picture. On pages like mail, banking or chats, and when a secret field is filled in, it always asks first. A cloud model gets a description written by a model on your PC if you have one that can see. Otherwise Ember asks before it sends a picture. Screenshots are deleted when the task ends, unless you choose "Keep this picture". Finding private details is best effort: what is drawn inside an image or a canvas can't be recognized.
 
-**Pictures.** Models that can see get the picture. Others get the text Windows finds in it, and both the activity and the model are told that it is only text. For websites you paste the picture yourself. Pictures are stored without their metadata and deleted with the chat.
+**Pictures.** Models that can see get the picture. Others get the text Windows finds in it, and both the activity and the model are told that it is only text. For websites you paste the picture yourself. Several pictures in one message go out as one numbered picture when everything in them stays readable, four screenshots as two by two. Otherwise they stay separate. The model can look at one alone, or combine picture files on your PC (skill *screenshots*). Pictures are stored without their metadata and deleted with the chat.
+
+**Documents.** Attach PDF, Word, Excel, PowerPoint and CSV files, or name a file on your PC. Ember reads, creates, changes and converts them, calculates with tables, and shows PDF files beside the chat. In PDF files it can also take out, turn, split and merge pages, mark text, print words and page numbers on pages, and fill forms. Scanned pages are read by the text recognition of Windows. Long documents are summarized part by part, so it is known which pages were read.
+
+Before something is written, the card shows the file, what the change is (for a cell also the old value) and what gets lost, such as pictures when a Word file becomes a PDF. A copy of the old version is kept. Formulas that reach outside the file and files with macros are refused.
+
+**Words that fade in.** While Ember writes, each new word appears softly. Settings, General switches it off.
 
 **Clipboard.** Copy buttons for messages (with formatting), code and activity details. Right-click copies a selection. Pasted pictures become attachments, and so does text over 4000 characters. Pasted text keeps its lines and tabs but not its fonts or colours.
 
@@ -137,10 +167,17 @@ npm test         engine, guard, tools, relay and crash recovery
 node test/e2e/app.mjs <folder>    drives the real app and saves screenshots
 node test/e2e/panels.mjs <folder>    browser, pictures, clipboard, permissions, setup guides
 node test/e2e/roblox.mjs <folder>    the same with a real Studio and a practice place
+node test/e2e/identity.mjs [folder]    the name in Task Manager, and that keys and shortcuts survive it
 node test/e2e/welcome.mjs <folder>    first start, tour, showing it again
 node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-off text
 node test/e2e/keys.mjs <folder>    API keys and thinking modes, against a stand-in server
 node test/e2e/menu.mjs <folder>    the model menu in different window sizes
+node test/e2e/workspace.mjs <folder>    code workspace, switching, combined pictures, fading words, the panda in many sizes
+node test/e2e/documents.mjs <folder>    documents and PDF files; add a model name to use a real one
+node test/e2e/attach.mjs <folder> [model]    attached documents
+node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far apart
+node test/e2e/skills.mjs <folder>    file organizer, PC helper, research
+node test/e2e/real-code.mjs <folder> [model] [second]    writes and changes a script with real models in Ollama
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details
 node test/e2e/control.mjs <folder> [model]    locks, levels, websites, memory, live measurements
 node test/e2e/route.mjs <model> <folder> "<question>" "<right answer>" [modes]    steps and time a search task takes
@@ -152,8 +189,17 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 
 - No cloud provider was tested with a real key, only with stand-in servers that speak their formats. What a model can do is partly estimated from its name and corrected when the provider refuses a setting.
 - For the same reason, locks, plans and levels of cloud models were tested only with stand-ins that answer the way the providers document it.
+- Limits per minute and requests that are too large were tested only with stand-ins too, not with a real Groq key.
+- The judgement of how hard a request is goes by words and can be wrong. Choose a mode yourself when it is.
 - The live measurements were tested on one PC with an NVIDIA card. The way for AMD and Intel cards was not tested on such a card.
 - LM Studio, llama.cpp and the websites in relay mode were tested with stand-ins.
+- Documents were tested with files that Microsoft Office made from its own templates, manuals and license texts in English, Polish and Chinese, and a large CSV file. Word, Excel and PowerPoint opened all 24 results. Adobe Reader and LibreOffice were not tried.
+- Scans were only made-up ones, not photos of paper. Text recognition makes mistakes, can't read handwriting, and knows only the languages installed in Windows. Ember says so when a page gives only nonsense.
+- A PDF made from another document has its text, lists and tables, not its pictures or exact look. The text inside an existing PDF can't be rewritten. Ember doesn't sign PDF files and doesn't calculate form fields.
+- A model can still name a wrong page or leave something out of a summary. With qwen3.5:9b one page of eight was wrong. Check what matters.
+- The new Roblox Studio work was tried with a stand-in for Studio and qwen3.5:9b ("lay 100 oranges next to me" in Polish worked five times out of five) and qwen3.5:4b once. In a real Studio only looking, searching the store and running harmless code was tried. Inserting, changing scripts, moving objects and playtests there were not.
+- The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
+- A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.
 - Error texts from providers and the words of tool requests stay in English.
 - No software is free of security holes. Approved scripts run with your Windows rights, so read the card.
@@ -162,7 +208,18 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 
 1. **Done:** app, Gloss 1, activity panel, local model, relay mode, file and PowerShell tools
 2. Background work: tray, long jobs, message editing and regeneration. **Done:** attachments, permission modes, setup guides
-3. **Done:** Roblox Studio through MCP, skills, model browser, switching models in a task, themes, fonts, companion. Still open: your own MCP servers
+3. **Done:** Roblox Studio through MCP, skills (browser, research, documents, file organizer, PC helper, screenshots, Roblox), model browser, switching models in a task, themes, fonts, companion. Still open: your own MCP servers
 4. **Done:** Ember's browser. Still open: the Firefox extension for sending pages to Ember
-5. **Done:** optional API keys, thinking modes, first start and tour, 11 languages, private screenshots. Still open: summarizing long chats, branching, workflows
-6. **Started, not usable yet:** documents: PDF, Word, Excel, PowerPoint, conversion, text recognition in scans. The first parts are in `src/core/docs/`, but Ember has no tools for them yet
+5. **Done:** optional API keys, thinking modes, first start and tour, 11 languages, private screenshots. Still open: branching, workflows
+6. **Done:** documents, text recognition for scans, attachments, long summaries, file organizer, PC helper, research
+
+## Working on Ember
+
+- Security comes before every feature. The guard in the core decides, never the model, and no page, file or model can change permissions. What a document says is untrusted data.
+- Chats, keys, settings and models are never lost. Nothing is deleted or overwritten without permission and a backup.
+- Windows programs start only through `src/core/windows.ts`, with full paths. A test checks it.
+- Ember's own texts are simple English without em dashes. New text in the window: `t('English text')`. Text from the core: also a line in `src/ui/i18n/core-texts.txt`, one sentence per line, `{0}` for blanks. Then `node scripts/texts.mjs`, and add it to all 10 language files. `npm test` checks that.
+- TypeScript with `erasableSyntaxOnly`: no parameter properties, and imports end in `.ts`.
+- App tests use a throwaway `EMBER_PROFILE`, never your data. Don't run `panels.mjs` next to other heavy work.
+- A document tool works out the whole change first (`draft` in `documents.ts`), then asks, then saves through `src/core/tools/save.ts`. What the person should know goes into `notes` or `facts`, so it is on the card in their language.
+- Open: 1 of 33 runs of the tool task in `test/e2e/modes.mjs` (qwen3.5:4b) ended as FAILED, cause unknown. The test prints the error.

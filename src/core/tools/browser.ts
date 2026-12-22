@@ -13,7 +13,7 @@ export interface BrowserContext {
   host: Host;
   claim(conversationId: string): void; // two chats can't steer one browser at the same time
   conversationId: string;
-  said: string; // everything the user wrote in this chat
+  said: string; // everything the user typed in this chat, without what they attached
   seen: Set<string>; // addresses found on pages read in this chat
   keep(name: string, data: Uint8Array): Promise<ImageRef>; // only until the task ends, unless the user wants more
   // Where a picture would go. here: a model on this PC sees it. cloud: it would leave this PC.

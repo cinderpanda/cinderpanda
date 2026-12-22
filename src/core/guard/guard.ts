@@ -78,7 +78,8 @@ export class Guard {
     const op = place?.op ?? o.op;
     const risk = worst([o.risk ?? 'read-only', place?.risk ?? 'read-only']);
     const why = [place && level(place.risk) >= level(o.risk ?? 'read-only') ? place.why : o.why ?? place?.why, o.unclear && !o.why ? 'Ember can\'t work out what this affects.' : ''].filter(Boolean).join(' ');
-    const rule = p.rules[op] ?? 'mode';
+    // Building in Roblox Studio was once part of running anything there. Who switched that off meant both.
+    const rule = p.rules[op] ?? (op === 'roblox.build' ? p.rules['roblox.run'] : undefined) ?? 'mode';
     const label = OPS[op].label.toLowerCase();
 
     if (risk === 'blocked') return { decision: 'block', risk, reason: why || 'Ember\'s safety policy never allows this.' };

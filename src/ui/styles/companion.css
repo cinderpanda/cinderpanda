@@ -73,8 +73,15 @@
 @keyframes blink { 0%, 95%, 100% { scale: 1; } 97.5% { scale: 1 .08; } }
 @keyframes flame { from { scale: 1; } to { scale: .94 1.08; } }
 
-/* Messages stay clear of the companion when the window gets narrow, and it leaves when there is no room. */
+/* In a chat it hangs on a longer rope, so it is always below the buttons and the display at the top.
+   Messages stay clear of it. In a narrow window it gets smaller instead of going away. */
+.perch:not(.home) { top: 3.5rem; }
+.perch:not(.home) .c-swing { transform-origin: 80px -140px; }
+.perch:not(.home) .c-swing { animation-name: c-swing-long; } .perch:not(.home) .pose-completed .c-swing { animation-name: c-cheer-long; }
+@keyframes c-swing-long { from { rotate: 1.2deg; } to { rotate: -1.2deg; } }
+@keyframes c-cheer-long { 0%, 100% { rotate: 0deg; } 25% { rotate: 3deg; } 75% { rotate: -3deg; } }
 @container main (max-width: 64rem) { .has-perch .column { margin-right: 8.4rem; } }
 @container main (min-width: 55.4rem) and (max-width: 64rem) { .has-perch .column { margin-left: calc((100% - 47rem - 8.4rem) / 2); margin-right: auto; } }
-@container main (max-width: 46rem) { .perch:not(.home) { opacity: 0; } .has-perch .column { margin-right: auto; } }
+@container main (max-width: 46rem) { .perch:not(.home) { width: 4.4rem; left: calc(100% - 5.2rem); } .has-perch .column { margin-right: 5rem; } }
+@container main (max-width: 30rem) { .perch:not(.home) { width: 3.3rem; left: calc(100% - 4rem); } .has-perch .column { margin-right: 3.7rem; } }
 @media (max-height: 700px) { .perch.home { width: 7.4rem; left: calc(50% - 3.7rem); } .has-perch .welcome { padding-top: 9.6rem; } }

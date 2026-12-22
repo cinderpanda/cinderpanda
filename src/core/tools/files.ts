@@ -1,13 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { folderGrant, isSensitive, resolvePath } from './paths.ts';
+import { LEFT_OUT } from '../context.ts';
+import { inWorkspace, workName, type Workspace } from '../workspace.ts';
+import { folderGrant, isInside, isSensitive, resolvePath } from './paths.ts';
+import { kb, readText, saver } from './save.ts';
 import { ToolError, type Plan, type Tool } from './types.ts';
 
-const MAX_READ = 5_000_000;
 const SKIP = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information']);
-
-const kb = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 const reading = (path: string, folder: string): Pick<Plan, 'ops' | 'show' | 'grant'> => ({
   ops: [{ op: 'files.read', path }],
@@ -22,18 +21,6 @@ const writing = (path: string, preview: string, previewKind: 'text' | 'diff', ex
   },
   grant: folderGrant('write', dirname(path)),
 });
-
-async function readText(path: string): Promise<string> {
-  const info = await stat(path).catch(() => { throw new ToolError(`Not found: ${path}`); });
-  if (info.isDirectory()) throw new ToolError(`${path} is a folder. Use list_directory.`);
-  if (info.size > MAX_READ) throw new ToolError(`The file is ${kb(info.size)}, which is too large to read.`);
-  const data = await readFile(path);
-  if (data[0] === 0xff && data[1] === 0xfe) return data.toString('utf16le').slice(1);
-  if (data.subarray(0, 8000).includes(0)) throw new ToolError('This is not a text file.');
-  return data.toString('utf8');
-}
-
-const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 
 // Looks for the exact text first. People and models often search with several words that don't stand
 // next to each other anywhere, so the files with most of these words are kept as a second choice.
@@ -73,32 +60,41 @@ function finder(text: string) {
 // Long lines, such as in packed files, are cut to the part that matters.
 const around = (line: string, what: string) => { const at = line.toLowerCase().indexOf(what); return at > 120 ? `…${line.slice(at - 60)}` : line; };
 
-export function fileTools(backupDir: string): Tool[] {
-  // Replaces a file in one move, after keeping a copy of the old version. `before` is what the
-  // user saw when approving; if the file changed since then, nothing is written.
-  async function save(path: string, text: string, before: string | undefined): Promise<string> {
-    const now = await readText(path).catch((e) => { if (before === undefined) return undefined; throw e; });
-    if ((now === undefined) !== (before === undefined) || (now !== undefined && hash(now) !== hash(before!))) {
-      throw new ToolError('The file changed after this was prepared, so nothing was written. Read it again first.');
-    }
-    let note = '';
-    if (before !== undefined) {
-      await mkdir(backupDir, { recursive: true });
-      const backup = join(backupDir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}-${basename(path)}`);
-      await copyFile(path, backup);
-      note = ` The previous version is saved at ${backup}`;
-    }
-    await mkdir(dirname(path), { recursive: true });
-    const temp = `${path}.${randomUUID().slice(0, 8)}.tmp`;
-    try { await writeFile(temp, text, 'utf8'); await rename(temp, path); } finally { await rm(temp, { force: true }); }
-    return `Saved ${path} (${kb(Buffer.byteLength(text))}).${note}`;
-  }
+// The part of a file that fits, and where to go on reading. A hole in the middle would be missed.
+export function fitLines(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const m = /, lines (\d+)-\d+ of (\d+)\n/.exec(text);
+  const cut = text.lastIndexOf('\n', max);
+  if (!m || cut <= m.index + m[0].length) return `${text.slice(0, max)}\n[The rest is left out.]`;
+  const kept = text.slice(0, cut);
+  const last = Number(m[1]) + kept.split('\n').length - 2;
+  return `${kept}\n[Shown up to line ${last} of ${m[2]}. Read on with start_line ${last + 1} if you need more.]`;
+}
+// Replaces the one place where `find` stands, or says what is in the way.
+function replaceOnce(before: string, find: string, replace: string): { text: string; problem?: undefined } | { problem: string } {
+  const fix = (t: string) => (before.includes('\r\n') ? t.replace(/\r?\n/g, '\r\n') : t);
+  const count = find ? before.split(fix(find)).length - 1 : 0;
+  if (count === 1) return { text: before.replace(fix(find), () => fix(replace)) };
+  return { problem: count ? `That text appears ${count} times. Include more around it.` : 'That text is not in the file. Read the file and copy it exactly.' };
+}
+const wholeOnly = (text: string) => { if (LEFT_OUT.test(text)) throw new ToolError('This text has a note in it that something was left out. The note is from Ember and not part of the file. Read the file, then change only the part you mean with edit_file.'); };
+
+// `work` is the code workspace of one chat. Paths that begin with workspace/ stay inside it and never
+// touch the PC, so there is nothing to approve.
+export function fileTools(backupDir: string, work?: { space: Workspace; chat: string; avoid?: string }): Tool[] {
+  const write = saver(backupDir);
+  const save = async (path: string, text: string, before: string | undefined) => { const said = await write(path, text, before); work?.space.track(work.chat, path, before, text); return said; };
+  const mine = (path: unknown) => (work && inWorkspace(path) ? work : undefined);
+  const inside = { ops: [], inside: true as const, show: { note: '', preview: '', previewKind: 'text' as const } };
+  const told = (f: { name: string; text: string }) => `Saved workspace/${f.name} (${f.text.split('\n').length} lines). The user sees it in the code workspace, so don't repeat the code in your answer.`;
 
   return [
     {
       name: 'list_directory', kind: 'files', doing: 'searching', description: 'List the files and folders inside a folder.',
       params: { path: { type: 'string', required: true, description: 'Folder path. ~ is the home folder' } },
       async plan({ path }) {
+        const own = mine(path);
+        if (own) return { title: 'Looking in the code workspace', ...inside, run: async () => own.space.list(own.chat).map((f) => `${f.path ?? `workspace/${f.name}`}  ${f.text.split('\n').length} lines${f.by === 'user' ? ', changed by the user' : ''}`).join('\n') || '(no files yet)' };
         const dir = await resolvePath(path);
         return {
           title: `Looking in ${basename(dir) || dir}`, input: dir, ...reading(dir, dir),
@@ -119,18 +115,21 @@ export function fileTools(backupDir: string): Tool[] {
       },
     },
     {
-      name: 'read_file', kind: 'files', doing: 'reading', description: 'Read a text file.',
+      name: 'read_file', kind: 'files', doing: 'reading', description: 'Read a text file.', fit: fitLines,
       params: {
         path: { type: 'string', required: true, description: 'File path' },
         start_line: { type: 'integer', description: 'First line to read, from 1' },
         line_count: { type: 'integer', description: 'How many lines, default 400' },
       },
       async plan({ path, start_line = 1, line_count = 400 }) {
-        const file = await resolvePath(path);
+        const own = mine(path);
+        const f = own?.space.mustFind(own.chat, path);
+        const file = f ? `workspace/${f.name}` : await resolvePath(path);
         return {
-          title: `Reading ${basename(file)}`, input: file, ...reading(file, dirname(file)),
+          title: `Reading ${basename(file)}`, input: file, ...(f ? inside : reading(file, dirname(file))),
           async run() {
-            const lines = (await readText(file)).split(/\r?\n/);
+            if (f) own!.space.seen(f);
+            const lines = (f ? f.text : await readText(file)).split(/\r?\n/);
             const from = Math.max(1, start_line);
             const part = lines.slice(from - 1, from - 1 + Math.max(1, line_count));
             return `${file}, lines ${from}-${from + part.length - 1} of ${lines.length}\n${part.join('\n')}`;
@@ -147,6 +146,17 @@ export function fileTools(backupDir: string): Tool[] {
       },
       async plan({ folder, name, text }) {
         if (!name && !text) throw new ToolError('Give a name, some text, or both.');
+        const own = mine(folder);
+        if (own) return {
+          title: 'Searching the code workspace', ...inside,
+          async run() {
+            const list = own.space.own(own.chat).filter((f) => !name || f.name.toLowerCase().includes(String(name).toLowerCase().replaceAll('*', '')));
+            if (!text) return list.map((f) => `workspace/${f.name}`).join('\n') || 'No matches.';
+            const find = finder(text);
+            for (const f of list) find.look(`workspace/${f.name}`, f.text);
+            return find.result();
+          },
+        };
         const root = await resolvePath(folder);
         const what = [name && `named "${name}"`, text && `containing "${text}"`].filter(Boolean).join(' ');
         const pattern = name && new RegExp(name.split(/\s*,\s*/).filter(Boolean).map((part: string) => part.split('*').map((s: string) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')).join('|'), 'i');
@@ -165,7 +175,7 @@ export function fileTools(backupDir: string): Tool[] {
               const dir = queue.shift()!;
               for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
                 const full = join(dir, e.name);
-                if (e.isDirectory()) { if (!SKIP.has(e.name.toLowerCase()) && !isSensitive(full)) queue.push(full); continue; }
+                if (e.isDirectory()) { if (!SKIP.has(e.name.toLowerCase()) && !isSensitive(full) && !(work?.avoid && isInside(full, work.avoid))) queue.push(full); continue; }
                 if (!e.isFile() || isSensitive(full) || (pattern && !pattern.test(e.name))) continue;
                 if (!text) { hits.push(full); continue; }
                 find.look(full, await readText(full).catch(() => ''));
@@ -178,12 +188,19 @@ export function fileTools(backupDir: string): Tool[] {
       },
     },
     {
-      name: 'write_file', kind: 'files', doing: 'coding', description: 'Create a text file or replace all of it. For small changes to an existing file use edit_file.',
+      name: 'write_file', kind: 'files', doing: 'coding', description: 'Create a text file or replace all of it. Code made for this chat goes to a path like workspace/name.lua, which the user sees beside the chat. For small changes to an existing file use edit_file.',
       params: {
         path: { type: 'string', required: true, description: 'File path' },
         content: { type: 'string', required: true, description: 'The complete new content' },
       },
       async plan({ path, content }) {
+        wholeOnly(content);
+        const own = mine(path);
+        if (own) {
+          const old = own.space.find(own.chat, path);
+          const name = workName(path)!;
+          return { title: `${old ? 'Replacing' : 'Creating'} ${basename(name)}`, input: `workspace/${name}`, ...inside, changes: true, run: async () => { const f = own.space.write(own.chat, path, content); return told(f) + own.space.wrote(f); } };
+        }
         const file = await resolvePath(path);
         const exists = await stat(file).then(() => true, () => false);
         const before = exists ? await readText(file) : undefined;
@@ -202,21 +219,25 @@ export function fileTools(backupDir: string): Tool[] {
         replace: { type: 'string', required: true, description: 'The new text' },
       },
       async plan({ path, find, replace }) {
+        wholeOnly(replace);
+        const own = mine(path);
+        if (own) {
+          const f = own.space.mustFind(own.chat, path);
+          const next = replaceOnce(f.text, find, replace);
+          if (next.problem !== undefined) throw new ToolError(next.problem);
+          return { title: `Editing ${basename(f.name)}`, input: `workspace/${f.name}`, ...inside, changes: true, run: async () => told(own.space.edit(f, next.text)) };
+        }
         const file = await resolvePath(path);
         const before = await readText(file);
-        const crlf = before.includes('\r\n');
-        const fix = (t: string) => (crlf ? t.replace(/\r?\n/g, '\r\n') : t);
-        const count = before.split(fix(find)).length - 1;
-        const problem = count === 1 ? '' : count ? `That text appears ${count} times. Include more around it.`
-          : 'That text is not in the file. Read the file and copy it exactly.';
+        const next = replaceOnce(before, find, replace);
         // Saying whether text is in a file tells something about the file, so that needs the same
         // permission as reading it.
-        if (problem) return { title: `Checking ${basename(file)}`, input: file, ...reading(file, dirname(file)), run: async () => { throw new ToolError(problem); } };
+        if (next.problem !== undefined) return { title: `Checking ${basename(file)}`, input: file, ...reading(file, dirname(file)), run: async () => { throw new ToolError(next.problem); } };
         const mark = (t: string, sign: string) => t.split(/\r?\n/).map((l) => `${sign} ${l}`).join('\n');
         return {
           title: `Editing ${basename(file)}`, input: file,
           ...writing(file, `${file}\n${mark(find, '-')}\n${mark(replace, '+')}`, 'diff', true),
-          run: () => save(file, before.replace(fix(find), () => fix(replace)), before),
+          run: () => save(file, next.text, before),
         };
       },
     },

@@ -1,6 +1,7 @@
 import type { Effort } from '../../shared/thinking.ts';
 import type { Caps, ImageRef, ProviderStatus, ReasoningKind, RelayRequest } from '../../shared/types.ts';
 import type { ToolSpec } from '../tools/types.ts';
+import type { Presence } from '../waking.ts';
 
 export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
 
@@ -23,6 +24,7 @@ export interface TurnRequest {
   messages: { seq: number; entry: ModelMessage }[];
   tools: ToolSpec[];
   effort?: Effort; // how much to think, already fitted to this model. Missing: it has no such setting
+  tight?: boolean; // the last try was too much for the model, so it should take as little memory as it can
   reasoning?: boolean; // the user wants to see what the provider offers about the model's reasoning
 }
 
@@ -38,7 +40,10 @@ export interface TurnResult {
   malformed?: string;
   usage?: Usage;
   native?: unknown; // see ModelMessage
+  served?: string; // the model the provider says it used
 }
+// A failure that a smaller request can solve. heavy: the model was too much for this PC.
+export class TooMuch extends Error { heavy: boolean; constructor(message: string, heavy = false) { super(message); this.heavy = heavy; } }
 export interface Usage { input: number; output: number; thinking?: number; readMs?: number; writeMs?: number } // in tokens, and the program's own times
 
 export interface TurnHooks {
@@ -50,6 +55,7 @@ export interface TurnHooks {
   onReasoning?(full: string): void;
   onTokens?(pieces: number): void; // pieces of text so far. Local programs send about one token in each
   onProgress?(note: string): void; // a short update the model wrote for the user
+  onQuiet?(): void; // it works, but sends nothing until a longer tool request is complete
   onNotice?(key: string, title: string, detail: string): void; // something the user should know
   onRelay(r: Omit<RelayRequest, 'stepId'>): void;
 }
@@ -63,8 +69,10 @@ export interface Provider {
   capsOf(model: string): Caps | Promise<Caps>;
   effortsOf?(model: string): Effort[] | Promise<Effort[]>; // which thinking levels the model accepts
   showsReasoning?(model: string): ReasoningKind | undefined | Promise<ReasoningKind | undefined>;
+  presence?(model: string): Promise<Presence>; // whether a model on this PC is in memory right now
   lockOf?(model: string): string | undefined; // why the user's key can't use this model
   // How much conversation fits, in characters, next to `overhead` characters of instructions and tools.
-  contextChars(overhead: number, model: string): number;
+  // `perToken` is how many characters a token of this model had so far.
+  contextChars(overhead: number, model: string, perToken?: number): number;
   turn(req: TurnRequest, hooks: TurnHooks): Promise<TurnResult>;
 }

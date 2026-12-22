@@ -21,9 +21,12 @@ export const copyImage = (image: ImageRef) => unwrap<void>(ember.copyImage(image
 // Shown by Windows, and only while Ember's window is in the background.
 export const notify = (title: string, body: string) => { ember.notify(title, body).catch(() => {}); };
 export const setWords = (words: object) => { ember.setWords(words).catch(() => {}); };
+export const placeOf = (file: File): string => ember.placeOf(file);
 export const pickFolder = () => unwrap<string | null>(ember.pickFolder());
 export const browser = <T = void>(action: 'state' | 'layout' | 'visit' | 'go' | 'new' | 'select' | 'close' | 'forget', value?: unknown) => unwrap<T>(ember.browser(action, value));
 export const browserState = () => browser<BrowserState>('state');
 export const exportChat = (id: string) => unwrap<boolean>(ember.exportChat(id));
+// Asks with the dialog of Windows where the file should go.
+export const saveAs = (name: string, text: string) => unwrap<boolean>(ember.saveAs(name, text));
 export const importFont = () => unwrap<CustomFont | null>(ember.importFont());
 export const onEvent = ember.onEvent;

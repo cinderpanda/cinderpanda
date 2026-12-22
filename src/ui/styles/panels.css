@@ -47,6 +47,10 @@
 .attached .picture { height: 4rem; } .attached .picture img { max-width: 8rem; }
 .attached .remove { position: absolute; top: -.4rem; right: -.4rem; width: 1.35rem; min-height: 1.35rem; border: 1px solid var(--line); border-radius: 50%; background: var(--raised); }
 .file-chip { display: flex; align-items: center; gap: .55rem; padding: .45rem 1.1rem .45rem .7rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--sunken); line-height: 1.25; }
+.file-chip svg { flex: none; }
+.file-chip > span { min-width: 0; max-width: 18rem; overflow-wrap: anywhere; text-align: left; }
+.user-docs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.doc-open { padding: 0; border: 0; background: none; border-radius: var(--r); cursor: pointer; } .doc-open:hover .file-chip { border-color: var(--accent); }
 .file-chip small { display: block; color: var(--soft); }
 .composer-note { padding: 0 .5rem .4rem; color: var(--soft); font-size: .9rem; } .composer-note.problem { color: var(--bad); }
 .composer-note .link { margin-left: .4rem; }
@@ -195,3 +199,43 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
 /* The panda hangs behind the buttons of the header. They stay readable in front of it. */
 .has-perch .top .icon, .has-perch .meter-button.live { background: var(--chat); } .has-perch .top button:hover { background: var(--hover); }
 .menu-group [role=menuitemradio] > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .45rem; } .menu-group [role=menuitemradio] > span small { margin: 0; white-space: nowrap; }
+
+/* ---- code workspace ---- */
+.panel-switch { display: flex; flex: none; margin-right: .35rem; padding: 2px; background: var(--side-hover); border-radius: var(--r); }
+.browser .panel-switch button { min-height: 1.7rem; width: 1.9rem; padding: 0; border: 0; background: none; color: var(--side-soft); }
+.browser .panel-switch [aria-checked=true] { background: var(--raised); color: var(--text); }
+.code-panel { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.file-tabs { display: flex; gap: .15rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.file-tabs button { flex: none; max-width: 13rem; min-height: 2rem; gap: .4rem; padding: 0 .65rem; border: 0; background: none; font-size: .9rem; font-weight: var(--w); } .file-tabs button.on { background: var(--side-hover); }
+.file-tabs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .file-tabs .dot { width: .42rem; height: .42rem; margin: 0; } .file-tabs svg { color: var(--side-soft); flex: none; }
+.code-head { display: flex; align-items: center; gap: .15rem; min-height: 2.6rem; padding: 0 .6rem .55rem; }
+.code-head .primary { min-height: 1.9rem; margin-right: .3rem; } .browser .code-head .primary { color: var(--on-ember, #fff); }
+.code-name { display: flex; flex: 1; gap: .4rem; } .code-name input { flex: 1; min-width: 0; padding: .3rem .7rem; background: var(--raised); } .code-name button { min-height: 1.95rem; }
+.code-views { display: flex; gap: .15rem; } .code-views button { min-height: 1.9rem; gap: .5rem; padding: 0 .7rem; border: 0; background: none; font-size: .9rem; font-weight: var(--w); } .code-views :is([aria-selected=true], [aria-checked=true]) { background: var(--side-hover); font-weight: 600; }
+.changed { display: inline-flex; gap: .35rem; font-size: .84rem; font-weight: var(--w); font-variant-numeric: tabular-nums; } .changed ins { color: var(--good); text-decoration: none; } .changed del { color: var(--bad); text-decoration: none; }
+.code-body { display: flex; flex-direction: column; min-height: 0; background: var(--chat); color: var(--text); border-block: 1px solid var(--line); }
+.code-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .55rem .8rem; background: var(--sunken); border-bottom: 1px solid var(--line); font-size: .92rem; } .code-note span { flex: 1 1 12rem; } .browser .code-note button { color: var(--text); min-height: 1.9rem; } .browser .code-note .danger { color: var(--bad); }
+.editor { flex: 1; min-height: 0; display: flex; overflow: auto; font: var(--code-size)/1.6 var(--mono); tab-size: 4; }
+.editor pre, .editor textarea { margin: 0; padding: .75rem .9rem; border: 0; font: inherit; letter-spacing: inherit; white-space: pre; tab-size: inherit; }
+.editor .numbers { position: sticky; left: 0; z-index: 1; flex: none; align-self: flex-start; min-height: 100%; padding-right: .7rem; background: var(--chat); color: var(--faint); text-align: right; user-select: none; }
+.editor-code { position: relative; flex: 1 0 auto; } .editor-code pre { min-width: 100%; width: max-content; }
+.editor-code textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding-left: .9rem; overflow: hidden; resize: none; background: none; color: transparent; caret-color: var(--text); outline: 0; border-radius: 0; } .editor-code textarea::selection { background: color-mix(in srgb, var(--ember) 32%, transparent); }
+.changes { flex: 1; min-height: 0; overflow: auto; } .changes .code-views { position: sticky; left: 0; padding: .5rem .6rem; } .browser .changes button { color: var(--text); } .changes .none { padding: 1.2rem; color: var(--soft); }
+.diff { min-width: 100%; width: max-content; padding-bottom: .8rem; font: var(--code-size)/1.6 var(--mono); tab-size: 4; }
+.diff > div { display: flex; } .diff i { flex: none; width: 3.2em; padding-right: .7em; color: var(--faint); font-style: normal; text-align: right; user-select: none; } .diff b { flex: none; width: 1.4em; font-weight: 400; user-select: none; } .diff code { padding-right: 1rem; white-space: pre; }
+.diff .add { background: color-mix(in srgb, var(--good) 15%, transparent); } .diff .del { background: color-mix(in srgb, var(--bad) 14%, transparent); } .diff .add b { color: var(--good); } .diff .del b { color: var(--bad); }
+.diff .skip { margin: .3rem 0; padding: .1rem 1rem; background: var(--sunken); color: var(--faint); font-family: var(--ui); font-size: .84rem; }
+.browser-area p svg { display: block; margin: 0 auto .6rem; } .browser-foot small { flex: none; }
+.file-cards { display: grid; gap: .5rem; }
+.file-card { display: flex; width: 100%; justify-content: flex-start; gap: .75rem; padding: .6rem .85rem; background: var(--raised); text-align: left; font-family: var(--ui); } .file-card:disabled { opacity: 1; }
+.file-card > svg { flex: none; color: var(--ember); } .file-card > span:nth-child(2) { display: grid; flex: 1; min-width: 0; } .file-card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .96rem; } .file-card small { color: var(--faint); font-weight: var(--w); } .file-card em { font-style: normal; color: var(--soft); font-size: .9rem; }
+@media (prefers-reduced-motion: no-preference) { .shimmer-card > svg { animation: card-pulse 1.1s ease-in-out infinite alternate; } } @keyframes card-pulse { to { opacity: .35; } }
+
+/* New words of an answer. Only where they come from is animated, so without it nothing is missing. */
+.word { animation: word-in .42s ease-out backwards; } @keyframes word-in { from { opacity: 0; } }
+
+/* ---- documents beside the chat ---- */
+.doc-bar > span:first-child { font-size: .9rem; color: var(--side-soft); font-variant-numeric: tabular-nums; }
+.browser .doc-bar .doc-zoom { width: auto; padding: 0 .45rem; font-size: .88rem; font-weight: var(--w); font-variant-numeric: tabular-nums; }
+.doc-pages { display: block; overflow: auto; padding: 1rem; overflow-anchor: none; outline-offset: -2px; }
+.doc-page { margin: 0 auto .9rem; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .18); } .doc-page img { display: block; width: 100%; height: 100%; }

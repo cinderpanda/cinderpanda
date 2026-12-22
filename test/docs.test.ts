@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { strFromU8, strToU8 } from 'fflate';
 import { editSheets, makeCsv, makeSheets, readCsv, readSheets, typed } from '../src/core/docs/sheets.ts';
 import { editSlides, makeSlides, readSlides } from '../src/core/docs/slides.ts';
 import { analyze } from '../src/core/docs/table.ts';
 import { editWord, makeWord, readWord } from '../src/core/docs/word.ts';
+import { unzip, zip } from '../src/core/docs/zip.ts';
 
 const MD = '# Zażółć gęślą\n\nFirst **bold** text.\n\n- one\n- two\n\n| A | B |\n| --- | --- |\n| x | 1 |\n';
 
@@ -52,4 +54,18 @@ test('sums, groups and filters are exact', () => {
   assert.match(analyze(rows, { group_by: 'Who' }), /\| Ala \| 2 \| 1234\.75 \|/);
   assert.match(analyze(rows, { where: [{ column: 'Paid', is: '>', value: 5 }] }), /^2 rows of 3/);
   assert.throws(() => analyze(rows, { group_by: 'Nope' }), /no column called/);
+});
+
+test('headings of a template count by their level, whatever they are called', () => {
+  const parts = unzip(makeWord('# Report\n\nText.\n\n## Part\n\nMore.', 'Report'));
+  const styles = strFromU8(parts['word/styles.xml']!).replace(/<w:name w:val="heading (\d)"\/>/g, (_, n) => `<w:name w:val="nag\u0142\u00f3wek ${n}"/>`);
+  for (const n of [1, 2]) assert.match(styles, new RegExp(`w:styleId="Heading${n}"[\\s\\S]*?w:outlineLvl w:val="${n - 1}"`));
+  parts['word/styles.xml'] = strToU8(styles);
+  assert.equal(readWord(zip(parts)).trim(), '# Report\n\nText.\n\n## Part\n\nMore.');
+});
+
+test('a very wide table with mostly empty cells can be read', () => {
+  const rows = readCsv(new TextEncoder().encode(Array.from({ length: 300 }, (_, i) => `${i},x${','.repeat(5000)}`).join('\n')));
+  assert.equal(rows.length, 300);
+  assert.equal(rows[299]![1], 'x');
 });

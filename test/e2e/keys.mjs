@@ -88,9 +88,9 @@ try {
 
   const think = page.locator('.think-button');
   await think.click();
-  assert.deepEqual(await page.locator('.think-menu [role=radio] b').allInnerTexts(), ['Simple', 'Medium', 'High'], 'only what this model has');
+  assert.deepEqual(await page.locator('.think-menu [role=radio] b').allInnerTexts(), ['Automatic', 'Simple', 'Medium', 'High'], 'only what this model has');
   await page.keyboard.press('Escape');
-  for (const [name, effort] of [['Simple', 'low'], ['Medium', 'medium'], ['High', 'high']]) {
+  for (const [name, effort] of [['Automatic', 'low'], ['Simple', 'low'], ['Medium', 'medium'], ['High', 'high']]) {
     await think.click();
     await page.locator('.think-menu').getByRole('radio', { name: new RegExp(`^${name}`) }).click();
     if (name === 'High') { await page.waitForTimeout(200); await shot(page, '5-think-menu'); }

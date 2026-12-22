@@ -1,12 +1,12 @@
 import { ArrowUp, FileText, Paperclip, Square, X } from 'lucide-react';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { KEY_IN_TEXT } from '../shared/cloud.ts';
-import type { ImageRef, ProviderStatus, Target, Task, TextPart } from '../shared/types.ts';
+import type { DocRef, ImageRef, ProviderStatus, Target, Task, TextPart } from '../shared/types.ts';
 import { language, t, tc } from './i18n/index.ts';
 import { labelOf } from './ModelMenu.tsx';
-import { attach, LONG_PASTE, Picture, type Attachment } from './pictures.tsx';
+import { attach, DocChip, LONG_PASTE, nameOf, Picture, type Attachment } from './pictures.tsx';
 
-export interface Draft { text: string; images: ImageRef[]; files: TextPart[] }
+export interface Draft { text: string; images: ImageRef[]; files: TextPart[]; docs: DocRef[] }
 export interface ComposerHandle { add(files: File[]): void }
 interface Props { running?: Task; providers: ProviderStatus[]; target: Target; handle: Ref<ComposerHandle>; onSend(d: Draft): Promise<boolean>; onStop(): void; onUse(t: Target): void; onKeys(): void; children: ReactNode }
 
@@ -50,7 +50,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
     if ((!text.trim() && !items.length) || running || busy) return;
     const before = { text, items };
     setText(''); setItems([]); setProblem('');
-    const ok = await onSend({ text, images: items.flatMap((i) => ('image' in i ? [i.image] : [])), files: items.flatMap((i) => ('file' in i ? [i.file] : [])) });
+    const ok = await onSend({ text, images: items.flatMap((i) => ('image' in i ? [i.image] : [])), files: items.flatMap((i) => ('file' in i ? [i.file] : [])), docs: items.flatMap((i) => ('doc' in i ? [i.doc] : [])) });
     if (!ok) { setText(before.text); setItems(before.items); }
   };
 
@@ -68,9 +68,9 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
         <ul className="attached" aria-label={t('Attached')}>
           {items.map((i) => (
             <li key={i.key}>
-              {'image' in i ? <Picture image={i.image} /> : <span className="file-chip"><FileText size={15} /><span>{tc(i.file.name)}<small>{t('{0} lines', i.file.text.split('\n').length.toLocaleString(language()))}</small></span></span>}
+              {'image' in i ? <Picture image={i.image} /> : 'doc' in i ? <DocChip doc={i.doc} /> : <span className="file-chip"><FileText size={15} /><span>{tc(i.file.name)}<small>{t('{0} lines', i.file.text.split('\n').length.toLocaleString(language()))}</small></span></span>}
               {'file' in i && i.file.name === 'Pasted text' && i.file.text.length < 20_000 && <button type="button" className="link" onClick={() => { setText((t) => `${t}${i.file.text}`); setItems((l) => l.filter((x) => x !== i)); }}>{t('Put in message')}</button>}
-              <button type="button" className="icon remove" onClick={() => setItems((l) => l.filter((x) => x !== i))} aria-label={t('Remove {0}', 'image' in i ? i.image.name : i.file.name)}><X size={13} /></button>
+              <button type="button" className="icon remove" onClick={() => setItems((l) => l.filter((x) => x !== i))} aria-label={t('Remove {0}', nameOf(i))}><X size={13} /></button>
             </li>
           ))}
           {busy > 0 && <li className="hint">{t('Adding')}</li>}
@@ -84,7 +84,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
         onChange={(e) => setText(e.target.value)} onPaste={paste}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }} />
       <div className="composer-row">
-        <button type="button" className="icon" data-tour="attach" onClick={() => picker.current?.click()} aria-label={t('Attach pictures or text files')} title={t('Attach pictures or text files')}><Paperclip size={17} /></button>
+        <button type="button" className="icon" data-tour="attach" onClick={() => picker.current?.click()} aria-label={t('Attach pictures, documents or text files')} title={t('Attach pictures, documents or text files')}><Paperclip size={17} /></button>
         <input ref={picker} type="file" multiple hidden onChange={(e) => { void add([...e.target.files ?? []]); e.target.value = ''; }} />
         {children}
         {running

@@ -5,6 +5,7 @@
 import type { Access, CloudConnection, CloudModel, Tier } from '../../shared/cloud.ts';
 import { authHeaders, getJson } from './models.ts';
 import { CloudError, explain, pinnedFetch, unreachable } from './net.ts';
+import { allowance } from './pace.ts';
 
 export const MOST_CHECKS = 12; // models tried out in one go
 export const AT_ONCE = 3;
@@ -53,7 +54,7 @@ export function applyAccount(c: CloudConnection, a: Account | undefined, models:
   const at = Date.now();
   return models.map((m) => (m.access && !m.access.open ? m : { ...m, access: a.credit || m.free ? { open: true, at } : { open: false, at, kind: 'credit' as const } }));
 }
-export interface Probe { access?: Access; freePlan?: boolean; failed?: CloudError }
+export interface Probe { access?: Access; perMinute?: number; freePlan?: boolean; failed?: CloudError }
 // One request of a few tokens. No answer, or an unclear one, leaves the model as it was.
 export async function probe(c: CloudConnection, key: string, model: string, signal = AbortSignal.timeout(20_000)): Promise<Probe> {
   const base = c.base.replace(/\/+$/, '');
@@ -64,7 +65,7 @@ export async function probe(c: CloudConnection, key: string, model: string, sign
   try {
     const res = await pinnedFetch(c)(base + path, { method: 'POST', signal, headers: { ...authHeaders(c, key), 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const text = await res.text();
-    if (res.ok) return { access: { open: true, at: Date.now() } };
+    if (res.ok) return { access: { open: true, at: Date.now() }, perMinute: allowance(res.headers)?.limit };
     return judge(explain(c.label, res.status, text, key));
   } catch (e) { const failed = unreachable(c.label, e); return { failed: failed instanceof CloudError ? failed : new CloudError(failed.message) }; }
 }

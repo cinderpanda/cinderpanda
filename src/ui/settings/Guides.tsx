@@ -175,7 +175,7 @@ export function Guides({ relays, copied, onUse, onPage, onClose, onError }: Prop
             </Steps>
             <h4>{t('Connection test')}</h4>{tester('roblox', t('Connects to Studio and asks it one real question. It changes nothing.'))}
             <h4>{t('What works')}</h4><p>{t('Reading scripts and objects, changing scripts, playtests, the Output window, and pictures of the Studio window. Mention Roblox Studio in a chat and Ember loads what it needs.')}</p>
-            <h4>{t('Limits')}</h4><p>{t('Ember can do what Roblox\'s server offers, and nothing more. Running code asks you every time.')}</p>
+            <h4>{t('Limits')}</h4><p>{t('Ember can do what Roblox\'s server offers, and nothing more. Ordinary building runs by itself after a safety check. Code that Ember can\'t check asks you every time.')}</p>
             <Trouble rows={[[t('"Studio has joined the MCP server" stays red'), t('Wait a few seconds after opening a place, then test again. If it stays, close all Studio windows and open the place again.')], [t('The switch is missing in Studio'), t('Restart Studio, so it can update itself.')]]} />
           </>
         )}

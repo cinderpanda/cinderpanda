@@ -27,6 +27,9 @@ export type Doing = 'searching' | 'reading' | 'coding' | 'executing';
 export interface ImageRef { id: string; name: string; mime: 'image/png' | 'image/jpeg'; width: number; height: number; temp?: boolean } // temp: deleted when the task ends
 // A long paste or a text file, kept apart from what the user typed.
 export interface TextPart { name: string; text: string }
+// A document the user attached. Ember keeps a copy; `count` is its pages, sheets or slides.
+export type DocKind = 'pdf' | 'word' | 'sheet' | 'slides' | 'csv';
+export interface DocRef { id: string; name: string; kind: DocKind; size: number; count?: number; scan?: boolean }
 
 export interface Step {
   id: string;
@@ -89,6 +92,8 @@ export interface Task {
   state: TaskState;
   error?: string;
   depth?: Depth; // missing in tasks from before the six modes
+  auto?: boolean; // Ember chose the mode and may raise it
+  work?: Depth; // how thoroughly to work, where the model has no thinking level for it
   plan?: PlanItem[];
   notes?: TaskNotes;
   unfinished?: string; // it ended with an answer, but at a limit. Says which one
@@ -108,8 +113,18 @@ export interface Message {
   content: string;
   images?: ImageRef[];
   files?: TextPart[];
+  docs?: DocRef[];
   createdAt: number;
   task?: Task;
+}
+
+// A file in the code workspace of a chat. path: it is a real file on this PC. Without it, the file
+// exists only in the chat. original: what it was when the chat first touched it.
+export interface WorkFile {
+  id: string; conversationId: string; name: string; path?: string;
+  text: string; original: string; previous?: string; // previous: before the last change
+  by: 'ember' | 'user'; // who changed it last
+  createdAt: number; updatedAt: number;
 }
 
 export interface Conversation {
@@ -131,6 +146,7 @@ export interface Approval {
   note: string; // one sentence about what is being asked
   preview: string;
   previewKind: 'script' | 'text' | 'diff';
+  facts?: string[]; // what to know before saying yes, such as what gets lost
   caution?: string;
   // Worked out by the guard, not by the model.
   mode: Mode;
@@ -222,7 +238,7 @@ export interface ConnectionStatus {
   state: ConnectionState;
   detail: string;
   checks: { label: string; ok: boolean; help?: string }[];
-  tools: { name: string; title: string; asks: boolean; core: boolean }[];
+  tools: { name: string; title: string; asks: boolean; changes?: boolean; core: boolean }[];
   places: { id: string; name: string }[];
 }
 // on: models can use it. A skill the user added starts switched off. text: only for those, so it can be read first.
@@ -278,6 +294,7 @@ export interface Settings {
   model: string;
   customInstructions: string;
   depth: Depth; // the thinking mode chosen in the message box
+  autoDepth: boolean; // Ember fits the thinking mode to each message
   newChatDepth: Depth | 'last'; // what a new chat starts with
   limits: ThinkingLimits;
   language: string; // 'system' or a language Ember has
@@ -285,6 +302,7 @@ export interface Settings {
   appearance: Appearance;
   typography: Typography;
   companion: { show: boolean; calm: boolean };
+  fadeText: boolean; // words of an answer fade in while it is written
   roblox: boolean;
   keepScreenshots: boolean; // of Ember's browser, in the chat
   reasoning: boolean; // show what providers offer about a model's reasoning
@@ -295,6 +313,10 @@ export interface Settings {
 
 // The result of really trying a connection out, not of looking at settings.
 export interface SetupTest { at: number; ok: boolean; summary: string; checks: { label: string; ok: boolean; help?: string }[] }
+
+// A PDF beside the chat. The window only knows its name and gets pictures of its pages.
+export interface OpenDocument { id: string; conversationId: string; name: string; pages: number; version: number }
+export interface PagePicture { page: number; width: number; height: number; data: Uint8Array }
 
 export type CoreEvent =
   | { type: 'permissions'; permissions: Permissions }
@@ -309,7 +331,10 @@ export type CoreEvent =
   | { type: 'relay-closed'; taskId: string }
   | { type: 'download'; download: Download; done: boolean }
   | { type: 'models' }
+  | { type: 'document'; document: OpenDocument; show: boolean; page?: number } // show: the user asked to see it
   | { type: 'load'; load: Load | null } // null: no local model is working any more
+  | { type: 'file'; file: WorkFile }
+  | { type: 'file-gone'; id: string; conversationId: string }
   | { type: 'memories' };
 
 export interface Decision { approvalId: string; choice: 'once' | 'conversation' | 'always' | 'deny' }
@@ -319,11 +344,12 @@ export interface Api {
   bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[] };
   conversations(p: { query?: string }): Conversation[];
   messages(p: { conversationId: string }): Message[];
-  send(p: { conversationId?: string; text: string; images?: ImageRef[]; files?: TextPart[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
+  send(p: { conversationId?: string; text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
   cancel(p: { taskId: string }): void;
   resume(p: { taskId: string; target?: Target; depth?: Depth }): void;
   // Changes the model in charge of a running task. The next message's model is separate.
   switchModel(p: { taskId: string; target: Target }): void;
+  useModel(p: { conversationId: string; target: Target }): void; // the model for the next message of a chat
   suggestModel(p: { taskId: string }): { target: Target; label: string; why: string } | null;
   decide(p: Decision): void;
   relayReply(p: { taskId: string; text: string; manual: boolean }): { accepted: boolean; reason?: string };
@@ -331,6 +357,17 @@ export interface Api {
   rename(p: { conversationId: string; title: string }): void;
   remove(p: { conversationId: string }): void;
   exportMarkdown(p: { conversationId: string }): { name: string; text: string };
+  // The code workspace. Only the user's own changes come this way. base: the text they started from.
+  files(p: { conversationId: string }): WorkFile[];
+  addFile(p: { conversationId: string; name: string }): WorkFile;
+  saveFile(p: { id: string; text: string; base?: string }): WorkFile;
+  undoFile(p: { id: string }): WorkFile;
+  removeFile(p: { id: string }): void;
+  documents(p: { conversationId: string }): OpenDocument[];
+  documentPages(p: { id: string; pages: number[]; width: number }): PagePicture[];
+  closeDocument(p: { id: string }): void;
+  addDocument(p: { name: string; data: Uint8Array; origin?: string }): DocRef;
+  showAttached(p: { conversationId: string; id: string }): void; // opens an attached PDF beside the chat
   providers(): ProviderStatus[];
   library(): ModelLibrary;
   lookUpModel(p: { model: string }): ModelFound;

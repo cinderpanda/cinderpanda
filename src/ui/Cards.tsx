@@ -33,9 +33,10 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
             : a.preview}
         </pre>
       </div>
+      {a.facts?.map((f) => <p key={f} className="card-small">{tc(f)}</p>)}
       <dl className="facts">
         <dt>{t('Why it asks')}</dt><dd>{a.reasons.length ? a.reasons.map((r) => <p key={r}>{tc(r)}</p>) : t('You want to be asked about this.')}</dd>
-        {a.targets.length > 0 && <><dt>{t('Affects')}</dt><dd>{a.targets.map((x) => <code key={x}>{x}</code>)}</dd></>}
+        {a.targets.length > 0 && <><dt>{t('Affects')}</dt><dd>{a.targets.slice(0, a.targets.length > 8 ? 3 : 8).map((x) => <code key={x}>{x}</code>)}{a.targets.length > 8 && <details><summary>{t('{0} more', a.targets.length - 3)}</summary>{a.targets.slice(3).map((x) => <code key={x}>{x}</code>)}</details>}</dd></>}
         <dt>{t('Undo')}</dt><dd>{a.undo ? t(UNDO[a.undo]) : a.risk === 'read-only' || restricted ? t('It changes nothing.') : t('Ember can\'t tell whether this can be undone.')}</dd>
       </dl>
       {a.caution && <p className="card-small">{tc(a.caution)}</p>}

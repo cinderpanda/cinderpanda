@@ -9,6 +9,7 @@ import { ToolError } from './types.ts';
 export async function resolvePath(input: string): Promise<string> {
   let p = input.trim().replace(/^["']|["']$/g, '');
   if (!p) throw new ToolError('The path is empty.');
+  if (/^attached[\\/]/i.test(p)) throw new ToolError('Nothing with this name was attached in this chat, or this tool can\'t open it. What the user attached is opened with the document tools, such as read_document. To save something, give another path.');
   if (/^[\\/]{2}/.test(p)) throw new ToolError('Network and device paths are not supported.');
   p = p.replace(/^~(?=$|[\\/])/, () => homedir())
     .replace(/%([^%]+)%/g, (m, name) => process.env[name] ?? m);
