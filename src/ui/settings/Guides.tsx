@@ -1,11 +1,13 @@
 // Step-by-step setup, and tests that really use the connection.
 import { language, m, t, tc } from '../i18n/index.ts';
 import { Check, ExternalLink, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type { ProviderStatus, RelayRequest, SetupTest, Target } from '../../shared/types.ts';
 import { api, onEvent } from '../bridge.ts';
 import { RelayCard } from '../Cards.tsx';
+import { Needs, Steps, Trouble } from './GuideParts.tsx';
 import type { Page } from './Settings.tsx';
+import { CreateSkill, SubmitSkill } from './SkillGuides.tsx';
 
 interface Site { id: string; name: string; url: string; account: string; signIn: string; more?: string; trouble?: [string, string][] }
 // Only what the official pages say. Prices, limits and buttons change, so the website has the last word.
@@ -24,6 +26,7 @@ const SITES: Site[] = [
 
 const LOCAL = [['ollama', 'Ollama'], ['lmstudio', 'LM Studio'], ['llamacpp', 'llama.cpp']] as const;
 const EXTRA = [['roblox', 'Roblox Studio'], ['browser', m('Ember\'s browser')], ['pictures', m('Text in pictures')]] as const;
+const SKILLS = [['skill', m('Create a skill')], ['submit', m('Submit a skill')]] as const;
 
 interface Props { relays: RelayRequest[]; copied: string[]; onUse(t: Target): void; onPage(p: Page): void; onClose(): void; onError(e: unknown): void }
 
@@ -63,8 +66,11 @@ export function Guides({ relays, copied, onUse, onPage, onClose, onError }: Prop
         <h4>{t('Websites')}</h4>{SITES.map((s) => item([s.id, s.name]))}
         <h4>{t('On this PC')}</h4>{LOCAL.map(item)}
         <h4>{t('Tools')}</h4>{EXTRA.map(item)}
+        <h4>{t('Your own skills')}</h4>{SKILLS.map(item)}
       </nav>
       <article key={id}>
+        {id === 'skill' && <CreateSkill onConnections={() => onPage('connections')} onSubmit={() => setId('submit')} />}
+        {id === 'submit' && <SubmitSkill />}
         {id === 'start' && (
           <>
             <h3>{t('Three ways to use Ember')}</h3>
@@ -209,10 +215,6 @@ export function Guides({ relays, copied, onUse, onPage, onClose, onError }: Prop
     </div>
   );
 }
-
-const Needs = ({ rows }: { rows: [string, string][] }) => <dl className="needs">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-const Steps = ({ children }: { children: ReactNode }) => <ol className="guide-steps">{children}</ol>;
-const Trouble = ({ rows }: { rows: [string, string][] }) => <><h4>{t('If something goes wrong')}</h4><div className="trouble">{rows.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></>;
 
 function Tester({ test, busy, disabled, what, wait, onRun }: { test?: SetupTest; busy: boolean; disabled: boolean; what: string; wait?: string; onRun(): void }) {
   return (

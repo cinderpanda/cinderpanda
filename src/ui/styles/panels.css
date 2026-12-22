@@ -114,10 +114,13 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
 .mark { display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; flex: none; background: var(--sunken); border: 1px solid var(--line); }
 .mark.ok { background: var(--good); border-color: transparent; color: var(--bg); } .mark.bad { background: var(--bad-wash); border-color: transparent; color: var(--on-bad-wash); }
 .needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem 1.2rem; width: 100%; padding: .85rem 0; border-block: 1px solid var(--line); }
+.needs dd { overflow-wrap: anywhere; } .needs.long { grid-template-columns: minmax(0, 1fr); } .needs.long > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .2rem 1.2rem; }
 .guide-steps { display: grid; gap: 1rem; counter-reset: s; }
 .guide-steps li { position: relative; display: grid; justify-items: start; gap: .55rem; padding-left: 2.4rem; counter-increment: s; }
 .guide-steps li::before { content: counter(s); position: absolute; left: 0; top: -.05rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--ember-wash); color: var(--on-wash); font-size: .86rem; font-weight: 600; }
 .guide-steps pre { margin: 0; padding: .6rem .8rem; background: var(--sunken); border-radius: var(--r); font-size: var(--code-size); white-space: pre-wrap; }
+.sample { position: relative; justify-self: stretch; } .sample pre { padding-right: 3rem; } .sample > button { position: absolute; top: .3rem; right: .3rem; }
+.guides .tree { margin: 0; padding: .6rem .8rem; background: var(--sunken); border-radius: var(--r); font-size: var(--code-size); }
 .tester { display: grid; gap: .8rem; padding: .95rem 1.05rem; background: var(--sunken); border-radius: var(--r); width: 100%; }
 .tester .checks i { background: var(--raised); }
 .verdict { font-weight: 600; } .verdict.ok { color: var(--good); } .verdict.bad { color: var(--bad); } .verdict small { margin-left: .6rem; font-weight: var(--w); color: var(--soft); }

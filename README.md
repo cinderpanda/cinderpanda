@@ -46,7 +46,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Task notes and progress checks | `src/core/progress.ts`, `src/core/context.ts` |
 | Memory across chats | `src/core/memory.ts`, `src/ui/settings/Memory.tsx` |
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
-| Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes |
+| Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
 | Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
 | How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
@@ -179,6 +179,7 @@ node test/e2e/workspace.mjs <folder>    code workspace, switching, combined pict
 node test/e2e/documents.mjs <folder>    documents and PDF files; add a model name to use a real one
 node test/e2e/attach.mjs <folder> [model]    attached documents
 node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far apart
+node test/e2e/skill-guide.mjs <folder>    follows the guide for own skills, both pages in all languages
 node test/e2e/skills.mjs <folder>    file organizer, PC helper, research
 node test/e2e/real-code.mjs <folder> [model] [second]    writes and changes a script with real models in Ollama
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details
@@ -203,6 +204,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The new Roblox Studio work was tried with a stand-in for Studio and qwen3.5:9b ("lay 100 oranges next to me" in Polish worked five times out of five) and qwen3.5:4b once. In a real Studio only looking, searching the store and running harmless code was tried. Inserting, changing scripts, moving objects and playtests there were not.
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
+- Skills can't be submitted yet. The guide page about submission and review describes a plan. Whether it will run through GitHub or a website is not decided.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.
 - Error texts from providers and the words of tool requests stay in English.
 - No software is free of security holes. Approved scripts run with your Windows rights, so read the card.

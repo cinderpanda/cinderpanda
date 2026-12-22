@@ -6,13 +6,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { MAX_SKILL_TEXT } from '../shared/skills.ts';
 import type { SkillInfo } from '../shared/types.ts';
 import { withoutDocuments } from './attached.ts';
 import type { ModelMessage } from './providers/types.ts';
 
 export interface Skill extends SkillInfo { triggers: string[]; text: string; mark: string }
-
-const MAX_TEXT = 12_000;
 
 export class Skills {
   private dirs: { path: string; custom: boolean }[];
@@ -56,6 +55,6 @@ export function parseSkill(raw: string, custom: boolean): Skill | undefined {
   if (!/^[a-z0-9-]{1,64}$/.test(head.name ?? '') || !head.description) return undefined;
   return {
     name: head.name, description: head.description, custom, on: !custom, mark: createHash('sha256').update(raw).digest('hex'), connection: head.connection || undefined,
-    triggers: (head.triggers ?? '').split(',').map((t) => t.trim()).filter(Boolean), text: m[2].trim().slice(0, MAX_TEXT),
+    triggers: (head.triggers ?? '').split(',').map((t) => t.trim()).filter(Boolean), text: m[2].trim().slice(0, MAX_SKILL_TEXT),
   };
 }
