@@ -69,7 +69,7 @@ export function SubmitSkill() {
       <h4>{t('Prepare your skill')}</h4>
       <Steps>
         <li><p>{t('Test it in several new chats. Also try messages it should not react to.')}</p></li>
-        <li><p>{t('Add these lines to the settings in SKILL.md, with your own details. Ember doesn\'t use them yet.')}</p><Sample text={'version: 1.0.0\nauthor: Your name\nlicense: MIT'} /></li>
+        <li><p>{t('Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.')}</p><Sample text={'version: 1.0.0\nauthor: Your name\nlicense: MIT'} /></li>
         <li><p>{t('Write a README.md: what the skill does, how to use it, and which tool group it needs and why.')}</p></li>
         <li><p>{t('Add a file named LICENSE with the terms under which others may use your skill. Submit only what you wrote yourself or may pass on.')}</p></li>
         <li><p>{t('Remove everything private: passwords, keys, names, and folders or addresses of your own PC.')}</p></li>
@@ -79,7 +79,7 @@ export function SubmitSkill() {
       <pre className="tree">{`${EXAMPLE_NAME}\n├ SKILL.md\n├ README.md\n├ LICENSE\n└ preview.png`}</pre>
       <Needs long rows={[
         [t('Required files'), 'SKILL.md, README.md, LICENSE'],
-        [t('Optional'), t('A preview picture and a link to a short video')],
+        [t('Optional'), t('A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo')],
         [t('Information'), t('Name, version, developer, what the skill is for, and the tool group it needs with the reason')],
         [t('Contact'), t('A way to reach you. Choose one that others may see')],
       ]} />

@@ -28,10 +28,10 @@ const LOCAL = [['ollama', 'Ollama'], ['lmstudio', 'LM Studio'], ['llamacpp', 'll
 const EXTRA = [['roblox', 'Roblox Studio'], ['browser', m('Ember\'s browser')], ['pictures', m('Text in pictures')]] as const;
 const SKILLS = [['skill', m('Create a skill')], ['submit', m('Submit a skill')]] as const;
 
-interface Props { relays: RelayRequest[]; copied: string[]; onUse(t: Target): void; onPage(p: Page): void; onClose(): void; onError(e: unknown): void }
+interface Props { relays: RelayRequest[]; copied: string[]; first?: string; onUse(t: Target): void; onPage(p: Page): void; onClose(): void; onError(e: unknown): void }
 
-export function Guides({ relays, copied, onUse, onPage, onClose, onError }: Props) {
-  const [id, setId] = useState('start');
+export function Guides({ relays, copied, first, onUse, onPage, onClose, onError }: Props) {
+  const [id, setId] = useState(first ?? 'start');
   const [data, setData] = useState<{ tests: Record<string, SetupTest>; ocr: string[] }>();
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [busy, setBusy] = useState('');

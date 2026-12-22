@@ -1,0 +1,3 @@
+# Reviewed skills are pinned by a fingerprint of each file, so Git must not change their line endings.
+market/** -text
+test/fixtures/market/** -text

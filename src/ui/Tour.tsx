@@ -29,6 +29,7 @@ const STOPS: Stop[] = [
   { section: 'settings', at: 'page-keys', page: 'keys', title: m('API keys'), text: m('Optional. Paste a key and I find out whose it is, test it and list its models. Keys are stored encrypted.') },
   { section: 'settings', at: 'page-permissions', page: 'permissions', title: m('Permissions'), text: m('Decide per folder and per kind of action what I may do. Below is a list of everything I did.') },
   { section: 'settings', at: 'page-connections', page: 'connections', title: m('Connections and skills'), text: m('Roblox Studio connects here through MCP, a standard way for programs to offer tools. Skills are know-how that I load when a task needs it.') },
+  { section: 'settings', at: 'page-market', page: 'market', title: m('Marketplace'), text: m('Skills that a person has read and tested. Installing one only copies it. You decide when I use it.') },
   { section: 'settings', at: 'page-theme', page: 'theme', title: m('Themes'), text: m('Choose a theme or make your own. Every colour, the spacing and the corners can be changed.') },
   { section: 'settings', at: 'page-fonts', page: 'fonts', title: m('Fonts'), text: m('Separate fonts and sizes for the interface, messages and code.') },
   { section: 'settings', at: 'page-guides', page: 'guides', title: m('Setup guide'), text: m('Step-by-step help for everything that can be connected, with a real test for each.') },

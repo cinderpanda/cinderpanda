@@ -25,6 +25,7 @@ import { RelayProvider } from './providers/relay.ts';
 import type { Provider } from './providers/types.ts';
 import { testBrowser, testLocal, testPictures, testRoblox } from './setup.ts';
 import { describePage } from './sight.ts';
+import { Market } from './market.ts';
 import { Skills } from './skills.ts';
 import { Store } from './store.ts';
 import { Toolbox } from './toolbox.ts';
@@ -45,9 +46,9 @@ import { ToolError } from './tools/types.ts';
 
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<R> : never };
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'ember.db'));
   store.markInterrupted();
@@ -67,6 +68,10 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
   const roblox = given ?? new RobloxStudio({ enabled: () => store.getSettings().roblox, keep, backup: (name, text) => keepText(backups, name, text) });
   if (store.getSettings().roblox) void roblox.status(); // joins in the background, so the first question finds it ready
   const skills = new Skills(skillsDir, join(dataDir, 'skills'), () => store.getOwnSkills());
+  const market = new Market({ market: marketDir, dataDir }, () => skills.all(), {
+    get: () => store.getMarket(), save: (list) => store.saveMarket(list),
+    distrust: (name) => { const { [name]: _off, ...rest } = store.getOwnSkills(); store.saveOwnSkills(rest); },
+  });
   let browsing = ''; // the chat that steers the browser
   const claim = (id: string) => {
     if (browsing !== id && gloss.isRunning(browsing)) throw new ToolError('Another chat is using the browser right now. Wait until it is done.');
@@ -251,8 +256,11 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     cancelDownload: ({ model }) => library.cancel(model),
     async deleteModel({ model }) { await ollama.remove(model); send({ type: 'models' }); },
     async connections({ retry }) {
-      return { connections: [await roblox.status(retry)], skills: skills.all().map(({ name, description, custom, on, text, connection }) => ({ name, description, custom, on, connection, ...(custom ? { text } : {}) })) };
+      return { connections: [await roblox.status(retry)], skills: skills.all().map(({ name, description, custom, on, text, connection, mark }) => ({ name, description, custom, on, connection, ...(custom ? { text, ...market.standing(name, mark) } : {}) })) };
     },
+    market: () => market.list(),
+    installSkill({ name }) { market.install(String(name)); return market.list(); },
+    removeSkill({ name }) { market.remove(String(name)); return market.list(); },
     useOwnSkill({ name, on }) {
       const skill = skills.all().find((s) => s.custom && s.name === name);
       const { [name]: _old, ...rest } = store.getOwnSkills();

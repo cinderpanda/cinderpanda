@@ -47,6 +47,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Memory across chats | `src/core/memory.ts`, `src/ui/settings/Memory.tsx` |
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
+| Skill marketplace | `src/core/market.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
 | Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
 | How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
@@ -161,6 +162,20 @@ Before something is written, the card shows the file, what the change is (for a 
 
 Your data is in `%APPDATA%\Ember`.
 
+## Skill marketplace
+
+`market/catalog.json` lists the approved skills with a SHA-256 of every file. The skills are in `market/skills/` and come with Ember, so nothing is loaded from the internet. If a file differs from the one that was approved, the skill is not listed. Installing copies the files and leaves the skill off. Removed and replaced versions go to `backups/skills` in the profile.
+
+Approving a skill is work for a person. Look at the folder first, then add it:
+
+```
+node scripts/approve-skill.mjs <folder>                             checks the files and shows all of the text
+node scripts/approve-skill.mjs <folder> --approve ["review note"]   lists it, or a new version of it
+node scripts/approve-skill.mjs --remove <name>                      takes it off the list
+```
+
+The check only says that the files are complete and well formed, never that a skill is safe. A changed skill needs a new version number.
+
 ## Checks
 
 ```
@@ -180,6 +195,7 @@ node test/e2e/documents.mjs <folder>    documents and PDF files; add a model nam
 node test/e2e/attach.mjs <folder> [model]    attached documents
 node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far apart
 node test/e2e/skill-guide.mjs <folder>    follows the guide for own skills, both pages in all languages
+node test/e2e/market.mjs <folder>    the marketplace: look, install, switch on, repair, remove, all languages
 node test/e2e/skills.mjs <folder>    file organizer, PC helper, research
 node test/e2e/real-code.mjs <folder> [model] [second]    writes and changes a script with real models in Ollama
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details
@@ -204,6 +220,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The new Roblox Studio work was tried with a stand-in for Studio and qwen3.5:9b ("lay 100 oranges next to me" in Polish worked five times out of five) and qwen3.5:4b once. In a real Studio only looking, searching the store and running harmless code was tried. Inserting, changing scripts, moving objects and playtests there were not.
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
+- The marketplace is empty until the first skill is reviewed and approved. New skills arrive only with a new version of Ember.
 - Skills can't be submitted yet. The guide page about submission and review describes a plan. Whether it will run through GitHub or a website is not decided.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.
 - Error texts from providers and the words of tool requests stay in English.

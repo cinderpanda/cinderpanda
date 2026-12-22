@@ -78,7 +78,7 @@ try {
   await page.reload();
   await page.locator('.composer').waitFor();
   await page.locator('.sidebar').getByText('How much memory is free?').first().click();
-  const pages = ['general', 'guides', 'permissions', 'models', 'keys', 'connections', 'theme', 'fonts'];
+  const pages = ['general', 'guides', 'permissions', 'models', 'keys', 'connections', 'market', 'theme', 'fonts'];
   for (const id of ids) {
     const w = words[id];
     if (!await page.locator('dialog.settings').count()) await page.locator('[data-tour=settings]').click();

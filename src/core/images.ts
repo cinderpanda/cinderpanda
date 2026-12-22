@@ -153,11 +153,11 @@ function describe(i: ImageRef, text: string, sight: Sight, tool: boolean): strin
   return `[Picture "${i.name}", ${i.width} x ${i.height}, ${tool ? 'made by this tool' : 'attached by the user'}. ${found}\n${limit}]`;
 }
 
-function pngSize(b: Buffer) {
+export function pngSize(b: Buffer) {
   if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.toString('latin1', 12, 16) !== 'IHDR') return undefined;
   return { mime: 'image/png' as const, width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
 }
-function jpegSize(b: Buffer) {
+export function jpegSize(b: Buffer) {
   if (b.length < 4 || b.readUInt16BE(0) !== 0xffd8) return undefined;
   for (let at = 2; at + 9 < b.length;) {
     if (b[at] !== 0xff) return undefined;

@@ -1,0 +1,201 @@
+// The marketplace of reviewed skills.
+//
+// catalog.json names each approved skill with a fingerprint of every file, taken when a person
+// approved it. Everything shown comes from those files, so it always belongs to the version that was
+// reviewed. If one byte differs, the skill is not listed. Nothing in a skill is ever run: a package
+// may hold only a few plain files, they are read as text, and the picture is checked to be one.
+//
+// Looking, installing and using are separate steps. Installing copies the files and leaves the skill
+// off. Only the user switches it on, the same way as a skill of their own (skills.ts).
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type SkillConnection } from '../shared/skills.ts';
+import type { MarketInfo, SkillListing } from '../shared/types.ts';
+import { jpegSize, pngSize } from './images.ts';
+import { headOf, parseSkill, type Skill } from './skills.ts';
+
+export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
+export const PICTURES = ['preview.png', 'preview.jpg'];
+const MAX_TEXT_FILE = 64_000;
+const MAX_PICTURE = 1_000_000;
+const VIDEO_SITES = ['www.youtube.com', 'youtube.com', 'youtu.be', 'vimeo.com'];
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/; // names Windows keeps for itself
+// Letters nobody sees, or that turn the direction of the text: a way to hide orders from a reader.
+const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
+
+export type Package = Map<string, Buffer>;
+export type Contents = Pick<SkillListing, 'name' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
+export interface Approval { name: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
+export interface Installed { version: string; mark: string; at: number }
+
+export const markOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+
+// Looks whether a package is complete and well formed. That says nothing about whether it is safe.
+export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()): { contents?: Contents; problems: string[] } {
+  const problems: string[] = [];
+  for (const f of REQUIRED) if (!files.get(f)?.length) problems.push(`${f} is missing or empty.`);
+  for (const [f, data] of files) {
+    if (REQUIRED.includes(f)) {
+      if (data.length > MAX_TEXT_FILE) problems.push(`${f} is larger than ${MAX_TEXT_FILE / 1000} KB.`);
+      let text = '';
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch { problems.push(`${f} is not a text file in UTF-8.`); }
+      if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) problems.push(`${f} contains characters that don't belong in a text.`);
+      if (HIDDEN.test(text)) problems.push(`${f} contains invisible characters. They can hide something from a reader.`);
+    } else if (PICTURES.includes(f)) {
+      const size = f.endsWith('.png') ? pngSize(data) : jpegSize(data);
+      if (!size || data.length > MAX_PICTURE || size.width > 4000 || size.height > 4000) problems.push(`${f} is not a picture Ember can show. It takes real PNG and JPEG files up to 1 MB.`);
+    } else problems.push(`${f.slice(0, 80)} doesn't belong in a skill. Allowed are ${[...REQUIRED, ...PICTURES].join(', ')}.`);
+  }
+  if (PICTURES.every((f) => files.has(f))) problems.push('There may be only one preview picture.');
+  const raw = files.get('SKILL.md')?.toString('utf8') ?? '';
+  const head = headOf(raw);
+  if (raw && !head) problems.push('SKILL.md has no settings between two lines of three hyphens at its start.');
+  if (!head) return { problems };
+  if (!/^[a-z0-9-]{1,64}$/.test(head.name ?? '') || RESERVED.test(head.name!)) problems.push('name in SKILL.md is missing or not allowed. Use a to z in lower case, numbers and hyphens, at most 64 characters.');
+  else if (builtIn.has(head.name!)) problems.push(`Ember has a skill called ${head.name} itself. Choose another name.`);
+  if (!head.description || head.description.length > 300) problems.push('description in SKILL.md is missing or longer than 300 characters.');
+  if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(head.version ?? '')) problems.push('version in SKILL.md is missing or not three numbers such as 1.0.0.');
+  if (!head.author || head.author.length > 80) problems.push('author in SKILL.md is missing or longer than 80 characters.');
+  if (!head.license || head.license.length > 60) problems.push('license in SKILL.md is missing or longer than 60 characters.');
+  if (head.connection && !(SKILL_CONNECTIONS as readonly string[]).includes(head.connection)) problems.push(`connection in SKILL.md has to be one of these: ${SKILL_CONNECTIONS.join(', ')}.`);
+  if (head.video && !videoLink(head.video)) problems.push('video in SKILL.md has to be an https link to YouTube or Vimeo.');
+  const body = raw.replace(/^\ufeff?---[\s\S]*?\n---\r?\n/, '').trim();
+  if (!body) problems.push('SKILL.md has no instructions.');
+  if (body.length > MAX_SKILL_TEXT) problems.push(`The instructions in SKILL.md are longer than ${MAX_SKILL_TEXT} characters.`);
+  if (problems.length) return { problems };
+  const skill = parseSkill(raw, true);
+  if (!skill) return { problems: ['Ember can\'t read SKILL.md.'] };
+  const picture = PICTURES.find((f) => files.has(f));
+  const sizes = [...files.values()].map((d) => d.length);
+  return {
+    problems,
+    contents: {
+      name: skill.name, description: skill.description, version: head.version!, developer: head.author!, license: head.license!,
+      connection: skill.connection, ops: skill.connection ? [...CONNECTION_OPS[skill.connection as SkillConnection]] : [],
+      text: skill.text, readme: files.get('README.md')!.toString('utf8').replace(/^\ufeff/, ''),
+      preview: picture && `data:image/${picture.endsWith('.png') ? 'png' : 'jpeg'};base64,${files.get(picture)!.toString('base64')}`,
+      video: videoLink(head.video), size: sizes.reduce((a, b) => a + b, 0), disk: sizes.reduce((a, b) => a + Math.ceil(b / 4096) * 4096, 0),
+    },
+  };
+}
+
+// The window opens it in the user's own browser. It is never loaded inside Ember.
+function videoLink(link = ''): string | undefined {
+  if (!URL.canParse(link)) return undefined;
+  const u = new URL(link);
+  return u.protocol === 'https:' && !u.username && !u.password && !u.port && VIDEO_SITES.includes(u.hostname) ? u.href : undefined;
+}
+
+// Only plain files directly in the folder. Folders and links in it are named, so inspect() refuses them.
+export function readPackage(dir: string): Package {
+  const files: Package = new Map();
+  const names = readdirSync(dir);
+  if (names.length > 20) throw new Error('There are too many files in this skill.');
+  for (const name of names) {
+    const info = lstatSync(join(dir, name));
+    files.set(info.isFile() ? name : `${name}/`, info.isFile() && info.size <= MAX_PICTURE * 2 ? readFileSync(join(dir, name)) : Buffer.alloc(0));
+  }
+  return files;
+}
+
+interface Places { market: string; dataDir: string }
+interface Records { get(): Record<string, Installed>; save(list: Record<string, Installed>): void; distrust(name: string): void }
+
+export class Market {
+  private at: Places;
+  private skills: () => Skill[];
+  private records: Records;
+  constructor(at: Places, skills: () => Skill[], records: Records) { this.at = at; this.skills = skills; this.records = records; }
+
+  private approvals(): Approval[] {
+    const file = join(this.at.market, 'catalog.json');
+    if (!existsSync(file)) return [];
+    let data: { format?: number; skills?: Approval[] };
+    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('Ember could not read the list of reviewed skills.'); }
+    if (data.format !== 1 || !Array.isArray(data.skills)) throw new Error('This list of reviewed skills needs a newer version of Ember.');
+    return data.skills;
+  }
+
+  // The files of an approved skill, or nothing if they are not exactly the ones that were reviewed.
+  private approved(a: Approval): { files: Package; contents: Contents } | undefined {
+    try {
+      if (!/^[a-z0-9-]{1,64}$/.test(a.name) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
+      const files = readPackage(join(this.at.market, 'skills', a.name));
+      if (files.size !== Object.keys(a.files).length || ![...files].every(([f, data]) => Object.hasOwn(a.files, f) && a.files[f] === markOf(data))) return undefined;
+      const { contents } = inspect(files, new Set(this.skills().filter((s) => !s.custom).map((s) => s.name)));
+      return contents?.name === a.name && contents.version === a.version ? { files, contents } : undefined;
+    } catch { return undefined; }
+  }
+
+  private folder(name: string) { return join(this.at.dataDir, 'skills', name); }
+  private markHere(name: string): string | undefined { try { return markOf(readFileSync(join(this.folder(name), 'SKILL.md'))); } catch { return undefined; } }
+
+  list(): MarketInfo {
+    const records = this.records.get();
+    const own = this.skills().filter((s) => s.custom);
+    const listings: SkillListing[] = [];
+    let left = 0;
+    for (const a of this.approvals()) {
+      const found = this.approved(a);
+      if (!found || listings.some((l) => l.name === a.name)) { left++; continue; }
+      const mark = this.markHere(a.name);
+      const record = Object.hasOwn(records, a.name) ? records[a.name] : undefined;
+      const state = !record || !mark ? 'new' : mark === a.files['SKILL.md'] ? 'installed' : mark === record.mark ? 'update' : 'changed';
+      listings.push({
+        ...found.contents, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
+        on: state !== 'new' && own.some((s) => s.name === a.name && s.on), installedVersion: state === 'new' ? undefined : record!.version,
+      });
+    }
+    return { listings, left };
+  }
+
+  // reviewed: the version, while the skill is exactly what the marketplace gave out and is still listed.
+  // withdrawn: it was installed from here, and has been taken off the list since.
+  standing(name: string, mark: string): { reviewed?: string; withdrawn?: boolean } {
+    const r = this.records.get();
+    if (!Object.hasOwn(r, name)) return {};
+    let listed: boolean;
+    try { listed = this.approvals().some((a) => a?.name === name); } catch { return {}; }
+    return !listed ? { withdrawn: true } : r[name]!.mark === mark ? { reviewed: r[name]!.version } : {};
+  }
+
+  install(name: string): void {
+    const a = this.approvals().find((x) => x?.name === name);
+    const found = a && this.approved(a);
+    if (!found) throw new Error('This skill is not in the marketplace, or its files are not the ones that were reviewed.');
+    const target = this.folder(name);
+    const known = Object.hasOwn(this.records.get(), name);
+    if ((existsSync(target) && !known) || (!existsSync(target) && this.skills().some((s) => s.custom && s.name === name))) throw new Error(`You already have a skill of your own called ${name}. Rename it first, so nothing of yours is replaced.`);
+    const temp = join(this.at.dataDir, `skill-${randomUUID()}.new`); // beside the skills folder, so a half-finished copy is never seen as a skill
+    try {
+      mkdirSync(temp, { recursive: true });
+      for (const [f, data] of found.files) writeFileSync(join(temp, f), data);
+      mkdirSync(join(this.at.dataDir, 'skills'), { recursive: true });
+      const old = this.putAside(name);
+      try { renameSync(temp, target); } catch (e) { if (old) renameSync(old, target); throw e; }
+    } finally { rmSync(temp, { recursive: true, force: true }); }
+    this.records.distrust(name); // installed is not switched on
+    this.records.save({ ...this.records.get(), [name]: { version: a!.version, mark: a!.files['SKILL.md']!, at: Date.now() } });
+  }
+
+  remove(name: string): void {
+    const all = this.records.get();
+    if (!Object.hasOwn(all, name) || !/^[a-z0-9-]{1,64}$/.test(name)) throw new Error('This skill did not come from the marketplace.');
+    this.putAside(name);
+    this.records.distrust(name);
+    const { [name]: _gone, ...rest } = all;
+    this.records.save(rest);
+  }
+
+  // The user may have changed it, so it goes to the backups instead of being deleted.
+  private putAside(name: string): string | undefined {
+    const from = this.folder(name);
+    if (!existsSync(from)) return undefined;
+    const dir = join(this.at.dataDir, 'backups', 'skills');
+    mkdirSync(dir, { recursive: true });
+    const to = join(dir, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}`);
+    renameSync(from, to);
+    return to;
+  }
+}

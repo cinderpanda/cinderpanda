@@ -8,7 +8,7 @@ const parent = (process as any).parentPort as {
   postMessage(m: unknown): void;
 };
 const core = createCore({
-  dataDir: process.env.EMBER_DATA!, promptsDir: process.env.EMBER_PROMPTS!, skillsDir: process.env.EMBER_SKILLS!, ollamaUrl: process.env.EMBER_OLLAMA,
+  dataDir: process.env.EMBER_DATA!, promptsDir: process.env.EMBER_PROMPTS!, skillsDir: process.env.EMBER_SKILLS!, marketDir: process.env.EMBER_MARKET!, ollamaUrl: process.env.EMBER_OLLAMA,
   appDir: process.env.EMBER_APP!, host: connectHost(parent), emit: (event: CoreEvent) => parent.postMessage({ event }),
 });
 

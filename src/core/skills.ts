@@ -48,13 +48,19 @@ export class Skills {
   }
 }
 
+const PARTS = /^\ufeff?---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
+// The settings at the start of a SKILL.md.
+export function headOf(raw: string): Record<string, string | undefined> | undefined {
+  const m = PARTS.exec(raw);
+  return m ? Object.fromEntries(m[1].split(/\r?\n/).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; })) : undefined;
+}
+
 export function parseSkill(raw: string, custom: boolean): Skill | undefined {
-  const m = /^\ufeff?---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(raw);
-  if (!m) return undefined;
-  const head = Object.fromEntries(m[1].split(/\r?\n/).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
-  if (!/^[a-z0-9-]{1,64}$/.test(head.name ?? '') || !head.description) return undefined;
+  const head = headOf(raw);
+  if (!head) return undefined;
+  if (!head.name || !/^[a-z0-9-]{1,64}$/.test(head.name) || !head.description) return undefined;
   return {
     name: head.name, description: head.description, custom, on: !custom, mark: createHash('sha256').update(raw).digest('hex'), connection: head.connection || undefined,
-    triggers: (head.triggers ?? '').split(',').map((t) => t.trim()).filter(Boolean), text: m[2].trim().slice(0, MAX_SKILL_TEXT),
+    triggers: (head.triggers ?? '').split(',').map((t) => t.trim()).filter(Boolean), text: PARTS.exec(raw)![2].trim().slice(0, MAX_SKILL_TEXT),
   };
 }

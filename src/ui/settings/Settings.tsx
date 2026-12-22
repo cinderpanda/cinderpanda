@@ -1,4 +1,4 @@
-import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
+import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { standing, type Permissions } from '../../shared/permissions.ts';
 import type { ConnectionStatus, ProviderStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
@@ -9,13 +9,14 @@ import { SECTIONS, type Section } from '../Tour.tsx';
 import { Guides } from './Guides.tsx';
 import { FontPage, ThemePage } from './Looks.tsx';
 import { KeysPage } from './Keys.tsx';
+import { Market } from './Market.tsx';
 import { MemoryPage } from './Memory.tsx';
 import { Models } from './Models.tsx';
 import { PermissionsPage } from './Permissions.tsx';
 import { Switch } from './Switch.tsx';
 
-export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections';
-const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
+export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections' | 'market';
+const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['market', m('Marketplace'), Store], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
 
 interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; site?: string; onPage(p: Page, site?: string): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onIntro(what: 'welcome' | { tour?: Section }): void }
 
@@ -38,12 +39,13 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         <header><h2>{t(PAGES.find(([id]) => id === page)![1])}</h2><button className="icon" onClick={close} aria-label={t('Close settings')}><X size={18} /></button></header>
         {error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>}
         {page === 'general' && <General {...props} onIntro={onIntro} />}
-        {page === 'guides' && <Guides relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
+        {page === 'guides' && <Guides first={site} relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
         {page === 'permissions' && <PermissionsPage value={permissions} onChange={onPermissions} onError={fail} />}
         {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
-        {page === 'connections' && <Connections permissions={permissions} {...props} />}
+        {page === 'connections' && <Connections permissions={permissions} onMarket={() => onPage('market')} {...props} />}
+        {page === 'market' && <Market permissions={permissions} onGuide={() => onPage('guides', 'skill')} onError={fail} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
       </div>
@@ -111,7 +113,7 @@ function ReasoningModels() {
 const STATE: Record<ConnectionStatus['state'], string> = { 'not-installed': m('Not installed'), off: m('Off'), connecting: m('Connecting'), waiting: m('Not connected'), connected: m('Connected'), error: m('Problem') };
 
 const ORDER = ['alone', 'checked', 'asks', 'never'];
-function Connections({ settings, permissions, onSave, onError }: PageProps & { permissions: Permissions }) {
+function Connections({ settings, permissions, onMarket, onSave, onError }: PageProps & { permissions: Permissions; onMarket(): void }) {
   const [data, setData] = useState<{ connections: ConnectionStatus[]; skills: SkillInfo[] }>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (retry: boolean) => { setBusy(retry); try { setData(await api('connections', { retry })); } catch (e) { onError(e); } finally { setBusy(false); } }, [onError]);
@@ -137,12 +139,13 @@ function Connections({ settings, permissions, onSave, onError }: PageProps & { p
       ))}
       <h3>{t('Skills')}</h3>
       <p className="hint">{t('A skill is written know-how that Ember loads when a chat needs it. The connection above provides the tools.')}</p>
+      <div className="row"><button onClick={onMarket}><Store size={15} />{t('Open the marketplace')}</button></div>
       <ul className="skills">{data.skills.map((s) => (
         <li key={`${s.name} ${s.custom}`}>
           <b>{s.name}</b><p>{s.custom ? s.description : tc(s.description)}</p>
           {s.custom && (
             <>
-              <Switch label={t('Use this skill')} note={t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
+              <Switch label={t('Use this skill')} note={s.withdrawn ? t('From the marketplace, but taken off the list since. Better switch it off') : s.reviewed ? t('From the marketplace, verified version {0}. It switches off when its file changes', s.reviewed) : t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
               <details><summary>{t('What it says')}</summary><pre>{s.text}</pre></details>
             </>
           )}

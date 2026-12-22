@@ -69,11 +69,11 @@ try {
   await shot(page, '6-end');
   await next();
   await page.locator('.tour-card').waitFor();
-  await walk('tour', 20, true);
+  await walk('tour', 21, true);
   await page.keyboard.press('ArrowLeft');
-  await page.locator('.tour-step').getByText('19 of 20').waitFor();
+  await page.locator('.tour-step').getByText('20 of 21').waitFor();
   await page.getByRole('button', { name: 'Start the tour again' }).click();
-  await page.locator('.tour-step').getByText('1 of 20').waitFor();
+  await page.locator('.tour-step').getByText('1 of 21').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.tour').waitFor({ state: 'detached' });
   assert.equal(await page.locator('dialog.settings[open]').count(), 0, 'the settings close with the tour');

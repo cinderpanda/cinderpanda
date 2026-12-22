@@ -3,6 +3,7 @@ import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../share
 import type { Conversation, DocRef, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState, WorkFile } from '../shared/types.ts';
 import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
 import type { CloudConnection } from '../shared/cloud.ts';
+import type { Installed } from './market.ts';
 import type { ModelMessage } from './providers/types.ts';
 
 const SCHEMA = `
@@ -270,6 +271,8 @@ export class Store {
   saveConnections(list: CloudConnection[]) { this.keep('connections', list); }
   getOwnSkills(): Record<string, string> { return this.value('skills') ?? {}; }
   saveOwnSkills(list: Record<string, string>) { this.keep('skills', list); }
+  getMarket(): Record<string, Installed> { return this.value('market') ?? {}; }
+  saveMarket(list: Record<string, Installed>) { this.keep('market', list); }
   getTests(): Record<string, SetupTest> { return this.value('tests') ?? {}; }
   saveTest(id: string, test: SetupTest) { this.keep('tests', { ...this.getTests(), [id]: test }); }
   getSettings(): Settings {
