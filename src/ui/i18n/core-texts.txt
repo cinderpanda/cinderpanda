@@ -651,3 +651,9 @@ Your chats, keys and settings could not be copied from the Ember folder. Nothing
 Read and accept the terms first.
 The terms were updated just now. Please read the new ones.
 This message is not in the chat any more.
+Looking at job {0}
+Waiting for job {0}
+Stopping job {0}
+Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.
+It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.
+{0} background jobs are running already. Wait until one ends, or run this without background.

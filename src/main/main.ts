@@ -12,6 +12,7 @@ import { withoutSecrets } from '../core/redact.ts';
 import { paint, type Sheet } from '../shared/sheet.ts';
 import { CinderpandaBrowser } from './browser.ts';
 import { Vault } from './vault.ts';
+import { Background } from './background.ts';
 import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
 import { print } from './print.ts';
 import { bringOver } from './move.ts';
@@ -74,6 +75,7 @@ function startCore() {
     calls.clear();
     relays.clear();
     if (quitting) return;
+    background.now({ tasks: [], jobs: [] });
     startCore();
     void ready.then(() => toWindow({ type: 'core-restarted' }));
   });
@@ -136,6 +138,7 @@ let watcher: NodeJS.Timeout | undefined;
 let checking = false;
 
 function onCoreEvent(e: CoreEvent) {
+  if (e.type === 'working') background.now(e.working);
   if (e.type === 'permissions') permissions = e.permissions;
   if (e.type === 'relay') void onRelay(e.relay);
   if (e.type === 'relay-closed') relays.delete(e.taskId);
@@ -181,13 +184,21 @@ async function copyRelay(taskId: string, fresh: boolean): Promise<string> {
 }
 
 // The few texts this process shows itself. The interface sends them in the chosen language.
-const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your clipboard. Paste it into the same chat.', folder: 'Choose a folder', font: 'Choose a font', fonts: 'Fonts', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all' };
+const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your clipboard. Paste it into the same chat.', folder: 'Choose a folder', font: 'Choose a font', fonts: 'Fonts', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all',
+  trayOpen: 'Open Cinderpanda', trayBusy: 'Working', trayIdle: 'Nothing is running', trayStop: 'Stop all work', trayQuit: 'Quit', trayQuitBusy: 'Stop all work and quit',
+  trayHidden: 'Cinderpanda goes on here', trayHiddenBody: 'You find it next to the clock. Click the panda to open the window again.' };
 export type Words = typeof words;
+
+const background = new Background({
+  icon: iconOf(root), words, window: () => win, quitting: () => quitting, notify,
+  stop: () => { callCore('stopWork').catch(console.error); }, quit: () => app.quit(),
+});
+if (testing) Object.assign(globalThis, { cinderpandaBackground: background });
 
 function notify(title: string, body: string) {
   if (!win || win.isFocused() || !Notification.isSupported() || testing) return;
   const n = new Notification({ title, body, icon: join(root, 'assets', 'icon.png'), silent: true });
-  n.on('click', () => { win?.show(); win?.focus(); });
+  n.on('click', () => background.open());
   n.on('show', () => { setTimeout(() => mendShortcut(root), 1000); }); // Electron has just written its own again
   n.show();
 }
@@ -203,7 +214,8 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
 handle('cinderpanda:call', async (method: string, params) => {
   if (['importFont', 'connectCloud', 'removeCloud'].includes(method)) throw new Error('Not allowed'); // these have their own way in, below
   const result = await callCore(method, params);
-  if (method === 'bootstrap') permissions = result.permissions;
+  if (method === 'bootstrap') { permissions = result.permissions; background.now(result.working); }
+  if (method === 'saveSettings' || method === 'bootstrap') background.settings(method === 'bootstrap' ? result.settings : result);
   if (method === 'saveSettings' || method === 'bootstrap') nativeTheme.themeSource = (method === 'bootstrap' ? result.settings : result).theme;
   return result;
 });
@@ -242,7 +254,7 @@ handle('cinderpanda:copy-image', async (image: { id: string; mime: string }) => 
   await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
 });
 handle('cinderpanda:notify', (title: string, body: string) => notify(String(title).slice(0, 100), String(body).slice(0, 200)));
-handle('cinderpanda:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); });
+handle('cinderpanda:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); background.update(); });
 handle('cinderpanda:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: words.folder, properties: ['openDirectory'] })).filePaths[0] ?? null);
 handle('cinderpanda:browser', async (action: string, value?: any) => {
   switch (action) {
@@ -292,6 +304,7 @@ function createWindow() {
   });
   win.removeMenu();
   dress(win, root);
+  background.attach(win);
   win.once('ready-to-show', () => win?.show());
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {
@@ -309,7 +322,7 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   if (!process.env.CINDERPANDA_PROFILE) comeOver(); // now, because Electron opens its own files in the folder right after this script
-  app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
+  app.on('second-instance', () => background.open());
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
@@ -324,7 +337,7 @@ else {
     e.preventDefault();
     quitting = true;
     clearInterval(watcher);
-    const force = setTimeout(() => core?.kill(), 4000);
+    const force = setTimeout(() => core?.kill(), 9000); // ending a script and all it started takes a moment
     core.once('exit', () => { clearTimeout(force); app.quit(); });
     core.postMessage({ close: true });
   });

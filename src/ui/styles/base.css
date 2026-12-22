@@ -78,6 +78,9 @@ input[type=checkbox] { accent-color: var(--cinder); width: 1.05rem; height: 1.05
 .chat.on .chat-open { font-weight: max(var(--w), 550); }
 .chat-open span, .chat-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-open small { color: var(--side-soft); font-weight: var(--w); }
+.chat-open .working { position: absolute; right: .6rem; top: calc(50% - .22rem); width: .44rem; height: .44rem; border-radius: 50%; background: var(--cinder); animation: working 1.6s ease-in-out infinite; }
+.chat:has(.working) .chat-open { padding-right: 1.5rem; } .chat:hover .working, .chat:focus-within .working { display: none; }
+@keyframes working { 50% { opacity: .3; } }
 .chat .icon { display: none; width: 1.8rem; min-height: 1.8rem; }
 .chat:hover .icon, .chat:focus-within .icon { display: inline-flex; }
 .dot { width: .5rem; height: .5rem; margin: 0 .6rem; border-radius: 50%; background: var(--cinder); flex: none; }

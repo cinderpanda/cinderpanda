@@ -312,7 +312,21 @@ export interface ChatUse { local?: LocalUse; cloud?: { replies: number; input: n
 export const PROMPT_MODES = ['full', 'skills', 'none'] as const;
 export type PromptMode = (typeof PROMPT_MODES)[number];
 
+// A script that runs beside the chat.
+export interface Job {
+  id: string; conversationId: string; number: number; title: string; script: string;
+  state: 'running' | 'done' | 'failed' | 'stopped' | 'interrupted'; // interrupted: Cinderpanda closed
+  output: string; // the end of it
+  startedAt: number; endedAt?: number;
+  told?: boolean; // the model knows how it ended
+  dismissed?: boolean; // the user has seen it
+}
+export interface Working { tasks: string[]; jobs: string[] } // the chats where something runs right now
+export const CLOSING = ['busy', 'always', 'never'] as const;
+
 export interface Settings {
+  closing: (typeof CLOSING)[number]; // when closing the window leaves Cinderpanda in the tray
+  awake: boolean; // keep this PC from sleeping while something runs
   theme: 'system' | 'light' | 'dark';
   provider: string;
   model: string;
@@ -346,6 +360,8 @@ export interface PagePicture { page: number; width: number; height: number; data
 export type CoreEvent =
   | { type: 'permissions'; permissions: Permissions }
   | { type: 'replaced'; conversationId: string; ids: string[] } // messages that now belong to an earlier version
+  | { type: 'job'; job: Job }
+  | { type: 'working'; working: Working }
   | { type: 'terms' } // newer ones arrived from the website
   | { type: 'setup-test'; id: string; test: SetupTest }
   | { type: 'conversations' }
@@ -368,7 +384,7 @@ export interface Decision { approvalId: string; choice: 'once' | 'conversation' 
 
 // Everything the interface may ask the core to do.
 export interface Api {
-  bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[] };
+  bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[]; working: Working };
   conversations(p: { query?: string }): Conversation[];
   messages(p: { conversationId: string }): Message[];
   // replaces: the question in this chat that the text takes the place of. Its attachments stay, and the old version is kept.
@@ -383,6 +399,10 @@ export interface Api {
   relayReply(p: { taskId: string; text: string; manual: boolean }): { accepted: boolean; reason?: string };
   relayPrompt(p: { taskId: string; fresh?: boolean }): { text: string; url: string };
   rename(p: { conversationId: string; title: string }): void;
+  jobs(p: { conversationId: string }): Job[];
+  stopJob(p: { id: string }): void;
+  dismissJob(p: { id: string }): void;
+  stopWork(): void; // every task and every background job
   showVersion(p: { messageId: string }): Message[]; // goes to another version of a question, and returns the chat as it is then
   remove(p: { conversationId: string }): void;
   exportMarkdown(p: { conversationId: string }): { name: string; text: string };

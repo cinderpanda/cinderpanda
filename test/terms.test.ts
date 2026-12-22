@@ -24,7 +24,7 @@ test('the core does no work before the terms are accepted', async () => {
   const dataDir = tempDir();
   const make = () => createCore({ dataDir, promptsDir: 'prompts', skillsDir: 'skills', appDir: join(tempDir(), 'app'), host: fakeHost(), emit() {}, ollamaUrl: 'http://127.0.0.1:9' });
   let core = make();
-  const open = ['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel'];
+  const open = ['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork'];
   for (const [name, run] of Object.entries(core.api)) if (!open.includes(name)) assert.throws(() => (run as (p: object) => unknown)({}), /accept the terms first/, name);
   assert.equal((await core.api.terms()).due, true);
   await core.api.saveSettings({ language: 'de' });

@@ -475,7 +475,8 @@ export class CinderpandaBrowser {
   private async screenshot({ whole, url }: any) {
     const t = this.tab();
     if (url) this.still(t, url);
-    if (this.hooks.window()?.isMinimized()) throw new Error('Cinderpanda\'s window is minimized, so there is nothing to take a picture of. Ask the user to bring it back.');
+    const win = this.hooks.window();
+    if (win?.isMinimized() || win?.isVisible() === false) throw new Error('Cinderpanda\'s window is minimized or closed, so there is nothing to take a picture of. Ask the user to bring it back.');
     this.tell(true);
     try {
       const size = await this.own(t, '({ x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, full: document.documentElement.scrollHeight })');

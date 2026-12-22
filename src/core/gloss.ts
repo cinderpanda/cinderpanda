@@ -50,6 +50,8 @@ interface Deps {
   files?(conversationId: string, room: number): string | undefined; // the workspace, for a model that has no tools to read it
   meter?: { start(task: Task, engine: string): { tokens(n: number): void; stop(usage?: Usage): void } }; // watches the PC while a local model works
   modelName(target: Target): string;
+  jobs?(conversationId: string): string | undefined; // what the model hasn't heard yet about background jobs
+  changed?(): void; // a task began or ended
   emit(event: CoreEvent): void;
 }
 
@@ -206,6 +208,8 @@ export class Gloss {
     run.turn?.abort();
   }
 
+  chats(): string[] { return [...new Set([...this.runs.values()].map((r) => r.task.conversationId))]; }
+  cancelAll() { for (const run of this.runs.values()) run.abort.abort(); }
   cancel(taskId: string) { this.runs.get(taskId)?.abort.abort(); }
   isRunning(conversationId: string) { return [...this.runs.values()].some((r) => r.task.conversationId === conversationId); }
   pendingApprovals() { return [...this.approvals.values()].map((a) => a.approval); }
@@ -230,6 +234,7 @@ export class Gloss {
     const run: Run = { task, message, abort: new AbortController(), next, tools: [], told: new Set(), startedAt: Date.now(), waitedBefore: task.waited ?? 0, tokens: 0, used: 0, work: depthOf(task), cut: {}, squeeze: 0, room: LIMITS.resultChars, seen: new Map(), changes: 0, failing: { tool: '', n: 0 } };
     this.recallRequests(run);
     this.runs.set(task.id, run);
+    this.deps.changed?.();
     try {
       const answer = await this.loop(run);
       this.verifyComplete(run, answer);
@@ -277,6 +282,8 @@ export class Gloss {
         this.systemNote(run, `You have reached the limit for this task: ${reached} Don't use any more tools. Give the user the best final answer you can from what you know, and say plainly what is done, what is unfinished and what was not checked. Never call it finished if it isn't.\n\n${stateText(task)}`);
       }
       if (limit && ++ending > LIMITS.ending) throw new Error(`Stopped without a final answer. ${limit} Choose Continue to give it more.`);
+      const news = draft === undefined && !partial ? this.deps.jobs?.(task.conversationId) : undefined;
+      if (news) this.systemNote(run, news);
       const turn = await this.askModel(run, round, partial, draft);
       if (turn === 'again') { round--; continue; } // another model, or a smaller request. Costs no round
       if (limit && turn.toolCalls.length) { this.systemNote(run, 'No more tools. Write the final answer as plain text now.'); continue; }
@@ -852,6 +859,7 @@ export class Gloss {
     for (const s of task.steps) if (s.status === 'running' || s.status === 'waiting') this.endStep(run, s, 'cancelled');
     clearTimeout(run.emitTimer);
     this.runs.delete(task.id);
+    this.deps.changed?.();
     this.deps.forget(task.steps.flatMap((s) => s.images ?? []).filter((i) => i.temp));
     task.state = state;
     task.error = error;

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
-import type { Conversation, DocRef, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState, WorkFile } from '../shared/types.ts';
+import type { Conversation, DocRef, ImageRef, Job, Memory, Message, Settings, SetupTest, Step, Task, TaskState, WorkFile } from '../shared/types.ts';
 import { FIRST_THEMES } from '../shared/first-name.ts';
 import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
 import type { CloudConnection } from '../shared/cloud.ts';
@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS turns (
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   previous TEXT NOT NULL, chosen INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS turns_by_conversation ON turns(conversation_id);
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  state TEXT NOT NULL, started_at INTEGER NOT NULL, job TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS jobs_by_conversation ON jobs(conversation_id, started_at);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- Every decision of the guard, and what came of it. Not tied to chats, so it outlives them.
 CREATE TABLE IF NOT EXISTS audit (
@@ -65,7 +69,7 @@ CREATE TABLE IF NOT EXISTS memories (
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', systemPrompt: 'full', depth: 'medium', autoDepth: true, newChatDepth: 'last', limits: DEFAULT_LIMITS,
-  language: 'system', tour: { welcomed: false, again: false },
+  language: 'system', closing: 'busy', awake: false, tour: { welcomed: false, again: false },
   appearance: { light: 'cinder-day', dark: 'cinder-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
   companion: { show: true, calm: false }, fadeText: true, roblox: true, keepScreenshots: false, browserWidth: 45,
@@ -258,6 +262,16 @@ export class Store {
   }
   // After a crash nothing is really running. Actions that had started get status "unknown":
   // they may have finished, so they are never run again automatically.
+  // ---- background jobs ----
+  saveJob(j: Job) { this.db.prepare('INSERT INTO jobs VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, job = excluded.job').run(j.id, j.conversationId, j.state, j.startedAt, JSON.stringify(j)); }
+  getJob(id: string): Job | undefined { const r = this.db.prepare('SELECT job FROM jobs WHERE id = ?').get(id) as Row | undefined; return r && JSON.parse(r.job); }
+  getJobs(conversationId: string): Job[] { return (this.db.prepare('SELECT job FROM jobs WHERE conversation_id = ? ORDER BY started_at, rowid').all(conversationId) as Row[]).map((r) => JSON.parse(r.job)); }
+  interruptJobs(): Job[] {
+    const lost = (this.db.prepare("SELECT job FROM jobs WHERE state = 'running'").all() as Row[]).map((r): Job => ({ ...JSON.parse(r.job), state: 'interrupted', endedAt: Date.now() }));
+    for (const j of lost) this.saveJob(j);
+    return lost;
+  }
+
   markInterrupted(): number {
     const now = Date.now();
     const open = `(SELECT id FROM tasks WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED','INTERRUPTED'))`;

@@ -1,6 +1,7 @@
 import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { standing, type Permissions } from '../../shared/permissions.ts';
+import { CLOSING } from '../../shared/types.ts';
 import type { ConnectionStatus, ProviderStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
 import { api } from '../bridge.ts';
 import { PandaOnSwing } from '../Companion.tsx';
@@ -56,6 +57,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
 
 interface PageProps { settings: Settings; onSave(p: Partial<Settings>): void; onError(e: unknown): void }
 
+const CLOSES: Record<Settings['closing'], string> = { busy: m('Stay in the tray while something runs'), always: m('Always stay in the tray'), never: m('Always quit') };
 function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro'>) {
   const [custom, setCustom] = useState(settings.customInstructions);
   const c = settings.companion;
@@ -77,6 +79,13 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
       <Switch label={t('Show a model\'s reasoning')} note={t('A closed section under the status line, only when the model gives Cinderpanda something to show')} checked={settings.reasoning} onChange={(reasoning) => onSave({ reasoning })} />
       <ReasoningModels />
       <Switch label={t('Fade in new words')} note={t('While Cinderpanda writes, each new word appears softly, from left to right')} checked={settings.fadeText} onChange={(fadeText) => onSave({ fadeText })} />
+      <h3>{t('In the background')}</h3>
+      <label className="field"><span>{t('When I close the window')}<small>{t('In the tray, tasks and background jobs go on. If Cinderpanda quits, they stop')}</small></span>
+        <select value={settings.closing} onChange={(e) => onSave({ closing: e.target.value as Settings['closing'] })} aria-label={t('When I close the window')}>
+          {CLOSING.map((c) => <option key={c} value={c}>{t(CLOSES[c])}</option>)}
+        </select>
+      </label>
+      <Switch label={t('Keep this PC awake while something runs')} note={t('The screen may still turn off. Uses more battery on a laptop')} checked={settings.awake} onChange={(awake) => onSave({ awake })} />
       <h3>{t('Introduction')}</h3>
       <Switch label={t('Show it again at the next start')} note={t('The welcome and the tour. Your chats, keys, models and settings stay as they are')} checked={settings.tour.again} onChange={(again) => onSave({ tour: { welcomed: true, again } })} />
       <div className="row"><button onClick={() => onIntro('welcome')}>{t('Show it now')}</button><button onClick={() => onIntro({})}>{t('Only the tour')}</button></div>

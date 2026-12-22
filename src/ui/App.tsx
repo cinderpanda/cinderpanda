@@ -2,12 +2,13 @@ import { BookOpen, Code, Download, Globe, PanelLeft, Pencil, Plus, Search, Setti
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserState } from '../shared/browser.ts';
 import { MODES, type Permissions } from '../shared/permissions.ts';
-import { isFinal, type Approval, type Conversation, type Load, type Message, type OpenDocument, type ProviderStatus, type RelayRequest, type Settings, type Target, type WorkFile } from '../shared/types.ts';
+import { isFinal, type Approval, type Conversation, type Job, type Load, type Message, type OpenDocument, type ProviderStatus, type RelayRequest, type Settings, type Target, type WorkFile, type Working } from '../shared/types.ts';
 import { api, browser, browserState, exportChat, notify, onEvent, setWords } from './bridge.ts';
 import { BrowserPanel } from './BrowserPanel.tsx';
 import { ApprovalCard, RelayCard } from './Cards.tsx';
 import { CodePanel, type View } from './CodePanel.tsx';
 import { Companion } from './Companion.tsx';
+import { JobList } from './Jobs.tsx';
 import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
 import { DocPanel } from './DocPanel.tsx';
 import { applyLook } from './look.ts';
@@ -51,6 +52,8 @@ export function App() {
   const [view, setView] = useState<View>('web'); // what the panel shows
   const [files, setFiles] = useState<WorkFile[]>([]); // the code workspace of the open chat
   const [file, setFile] = useState<string>();
+  const [jobs, setJobs] = useState<Job[]>([]); // scripts that run beside the open chat
+  const [working, setWorking] = useState<Working>({ tasks: [], jobs: [] });
   const [docs, setDocs] = useState<OpenDocument[]>([]); // PDF files open beside this chat
   const [docAt, setDocAt] = useState<{ id: string; page?: number }>();
   const [wide, setWide] = useState(false);
@@ -77,6 +80,7 @@ export function App() {
   const refreshProviders = useCallback(() => { api('providers').then(setProviders).catch(fail); }, [fail]);
   const loadMessages = useCallback((id: string) => {
     api('files', { conversationId: id }).then((f) => { if (currentRef.current === id) setFiles(f); }).catch(fail);
+    api('jobs', { conversationId: id }).then((j) => { if (currentRef.current === id) setJobs(j); }).catch(fail);
     api('documents', { conversationId: id }).then((d) => { if (currentRef.current === id) setDocs(d); }).catch(fail);
     api('messages', { conversationId: id }).then((m) => { if (currentRef.current === id) setMessages(m); }).catch(fail);
   }, [fail]);
@@ -89,6 +93,7 @@ export function App() {
     setConversations(b.conversations);
     setApprovals(b.approvals);
     setRelays(b.relays);
+    setWorking(b.working);
     return b;
   }, []);
 
@@ -118,6 +123,13 @@ export function App() {
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
         case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
         case 'replaced': return setMessages((l) => l.filter((x) => !e.ids.includes(x.id)));
+        case 'working': return setWorking(e.working);
+        case 'job': {
+          const j = e.job;
+          if ((j.state === 'done' || j.state === 'failed') && !j.told && !j.dismissed) notify(j.state === 'done' ? t('A background job has finished') : t('A background job did not work'), j.title);
+          if (j.conversationId !== currentRef.current) return;
+          return setJobs((l) => (l.some((x) => x.id === j.id) ? l.map((x) => (x.id === j.id ? j : x)) : [...l, j]));
+        }
         case 'file':
           putFile(e.file);
           // What Cinderpanda is working on is shown, unless the user closed the panel or is busy elsewhere.
@@ -157,6 +169,8 @@ export function App() {
   useEffect(() => { if (wanted) setLanguage(wanted).then(() => setWords({
     ready: t('Ready for {0}'), readyBody: t('The next message is on your clipboard. Paste it into the same chat.'), folder: t('Choose a folder'), font: t('Choose a font'), fonts: t('Fonts'),
     cut: t('Cut'), copy: t('Copy'), paste: t('Paste'), all: t('Select all'),
+    trayOpen: t('Open Cinderpanda'), trayBusy: t('Working'), trayIdle: t('Nothing is running'), trayStop: t('Stop all work'), trayQuit: t('Quit'), trayQuitBusy: t('Stop all work and quit'),
+    trayHidden: t('Cinderpanda goes on here'), trayHiddenBody: t('You find it next to the clock. Click the panda to open the window again.'),
   })).catch(fail); }, [wanted, fail]);
   const ready = !!settings;
   useEffect(() => {
@@ -175,6 +189,7 @@ export function App() {
     setCurrent(c?.id);
     setMessages([]);
     setFiles([]);
+    setJobs([]);
     setFile(undefined);
     setDocs([]);
     setError('');
@@ -220,6 +235,7 @@ export function App() {
   const hidePanel = () => { setPanel(false); setWide(false); hiddenDuring.current = running?.id; };
   const openPanel = (what: View) => { hiddenDuring.current = undefined; setView(what); setPanel(true); if (what === 'web' && !web.open) browser('new').catch(fail); };
   const chatFiles = useMemo(() => ({ files, open: (id: string) => { hiddenDuring.current = undefined; setFile(id); setView('code'); setPanel(true); } }), [files]);
+  const busy = new Set([...working.tasks, ...working.jobs]);
   const attention = new Set([...approvals, ...relays].map((x) => x.conversationId));
   // The chat itself remembers the choice too, so it is the same after looking at another chat.
   const use = (t: Target) => { setChoice(t); void save(t); if (current) api('useModel', { conversationId: current, target: t }).catch(fail); };
@@ -256,7 +272,7 @@ export function App() {
             <div key={day} className="day">
               <h2>{day}</h2>
               {list.map((c) => (
-                <ChatRow key={c.id} chat={c} on={c.id === current} attention={attention.has(c.id)} onOpen={() => open(c)} onDelete={() => setDeleting(c)}
+                <ChatRow key={c.id} chat={c} on={c.id === current} attention={attention.has(c.id)} working={busy.has(c.id)} onOpen={() => open(c)} onDelete={() => setDeleting(c)}
                   onRename={(title) => { api('rename', { conversationId: c.id, title }).catch(fail); }} />
               ))}
             </div>
@@ -293,7 +309,7 @@ export function App() {
                 </>
               )}
             </Thread>
-            <div className="dock">{errorBar}{composer}</div>
+            <div className="dock">{errorBar}<JobList jobs={jobs} busy={!!running} onError={fail} onGoOn={(j) => { void send({ text: t('The background job "{0}" has ended. Go on with its result.', j.title), images: [], files: [], docs: [] }); }} />{composer}</div>
           </FilesOfChat>
         ) : (
           <div className="welcome">
@@ -343,9 +359,9 @@ function groupByDay(list: Conversation[]): [string, Conversation[]][] {
   return [...groups];
 }
 
-interface ChatRowProps { chat: Conversation; on: boolean; attention: boolean; onOpen(): void; onDelete(): void; onRename(title: string): void }
+interface ChatRowProps { chat: Conversation; on: boolean; attention: boolean; working: boolean; onOpen(): void; onDelete(): void; onRename(title: string): void }
 
-function ChatRow({ chat, on, attention, onOpen, onDelete, onRename }: ChatRowProps) {
+function ChatRow({ chat, on, attention, working, onOpen, onDelete, onRename }: ChatRowProps) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -359,7 +375,7 @@ function ChatRow({ chat, on, attention, onOpen, onDelete, onRename }: ChatRowPro
   }
   return (
     <div className={`chat${on ? ' on' : ''}`}>
-      <button className="chat-open" onClick={onOpen} aria-current={on || undefined}><span>{chat.title}</span>{chat.snippet && <small>{chat.snippet}</small>}</button>
+      <button className="chat-open" onClick={onOpen} aria-current={on || undefined}><span>{chat.title}</span>{working && !attention && <i className="working" role="img" aria-label={t('Something is running here')} title={t('Something is running here')} />}{chat.snippet && <small>{chat.snippet}</small>}</button>
       {attention && <i className="dot" title={t('Waiting for you')} />}
       <button className="icon" onClick={() => setEditing(true)} aria-label={t('Rename {0}', chat.title)}><Pencil size={14} /></button>
       <button className="icon" onClick={onDelete} aria-label={t('Delete {0}', chat.title)}><Trash2 size={14} /></button>

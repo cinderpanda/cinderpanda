@@ -3,7 +3,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
-import { PROMPT_MODES } from '../shared/types.ts';
+import { CLOSING, PROMPT_MODES } from '../shared/types.ts';
 import type { Api, ApiMethod, ChatUse, CoreEvent, DocRef, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
@@ -12,6 +12,7 @@ import { Gloss } from './gloss.ts';
 import { Guard } from './guard/guard.ts';
 import type { Host } from './host.ts';
 import { Images } from './images.ts';
+import { Jobs } from './jobs.ts';
 import { ocrLanguages } from './ocr.ts';
 import { Scans } from './scans.ts';
 import { RobloxStudio } from './mcp/roblox.ts';
@@ -39,7 +40,7 @@ import { fileTools } from './tools/files.ts';
 import { isBroad, isInside, resolvePath } from './tools/paths.ts';
 import { pictureTools } from './tools/pictures.ts';
 import { keepText, saver } from './tools/save.ts';
-import { runPowershellTool } from './tools/powershell.ts';
+import { powershellTool } from './tools/powershell.ts';
 import { systemTools } from './tools/system.ts';
 import { Moves } from './moves.ts';
 import { folderOverview, organizerTools } from './tools/organizer.ts';
@@ -50,7 +51,7 @@ import { ToolError } from './tools/types.ts';
 
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<R> : never };
 
-const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel']);
+const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork']);
 
 export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
 
@@ -91,9 +92,12 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const scans = new Scans(join(dataDir, 'scans'));
   const papers = new Attached(join(dataDir, 'attached'), peekAt(scans));
   papers.sweep(new Set(store.docsOf().map((d) => d.id)));
-  const others = [runPowershellTool, ...clipboardTools(host, () => guard.rule('clipboard.read') !== 'off')];
+  const working = () => ({ tasks: gloss.chats(), jobs: jobs.chats() });
+  const changed = () => { send({ type: 'working', working: working() }); };
+  const jobs = new Jobs(store, (e) => send(e), changed);
+  const others = [...clipboardTools(host, () => guard.rule('clipboard.read') !== 'off')];
   const toolbox = new Toolbox(
-    (chat) => [...systemTools, ...fileTools(backups, { space: workspace, chat, avoid: dataDir }), ...others], skills, roblox, {
+    (chat) => [...systemTools, ...fileTools(backups, { space: workspace, chat, avoid: dataDir }), powershellTool({ room: () => jobs.room(), start: (title, script) => jobs.start(chat, title, script) }), ...jobs.tools(chat), ...others], skills, roblox, {
       host, claim, keep: (name, data) => images.save(name, data, !store.getSettings().keepScreenshots),
       maySend: () => { const r = guard.rule('pictures.send'); return r === 'allow' || r === 'off' ? r : 'ask'; },
       describer: async () => {
@@ -136,7 +140,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     return recalled.get(key);
   };
   const gloss = new Gloss({
-    store, providers, emit, guard,
+    store, providers, emit, guard, changed, jobs: (id) => jobs.news(id),
     forget: (list) => { void images.forget(list).catch(() => {}); },
     pictures: (entries, sight) => images.forModel(entries, sight),
     trust: (script, reason) => { const { trusted } = store.getPermissions(); if (!trusted.some((t) => t.script === script)) setPermissions({ trusted: [...trusted, { script, reason, at: Date.now() }] }); },
@@ -186,8 +190,12 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     acceptTerms: ({ updated }) => terms.accept(String(updated)),
     bootstrap: () => ({
       settings: store.getSettings(), permissions: store.getPermissions(), conversations: store.listConversations(),
-      approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId),
+      approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId), working: working(),
     }),
+    jobs: ({ conversationId }) => jobs.list(conversationId),
+    stopJob: ({ id }) => jobs.stop(String(id)),
+    dismissJob: ({ id }) => jobs.dismiss(String(id)),
+    async stopWork() { gloss.cancelAll(); await jobs.stopAll(); },
     conversations: ({ query }) => store.listConversations(query),
     messages: ({ conversationId }) => store.getMessages(conversationId),
     async send({ conversationId, replaces, text, images: pictures = [], files = [], docs: given = [], provider, model, depth }) {
@@ -245,6 +253,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     showVersion({ messageId }) { const list = gloss.showVersion(String(messageId)); if (list[0]) relay.forget(list[0].conversationId); return list; },
     async remove({ conversationId }) {
       if (gloss.isRunning(conversationId)) throw new Error('Stop the task before deleting this conversation.');
+      await jobs.stopAll(conversationId);
       await images.remove(store.imagesOf(conversationId));
       for (const d of viewer.list(conversationId)) viewer.close(d.id);
       await papers.remove(store.docsOf(conversationId));
@@ -300,9 +309,11 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
     saveSettings(patch) {
-      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
+      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory', 'closing', 'awake'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
       if ('systemPrompt' in next && !PROMPT_MODES.includes(next.systemPrompt!)) delete next.systemPrompt;
+      if ('closing' in next && !CLOSING.includes(next.closing!)) delete next.closing;
+      if ('awake' in next) next.awake = !!next.awake;
       if ('depth' in next && !isDepth(next.depth)) delete next.depth;
       if ('newChatDepth' in next && next.newChatDepth !== 'last' && !DEPTHS.includes(next.newChatDepth!)) delete next.newChatDepth;
       if (next.limits) {
@@ -390,5 +401,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const run = api[name] as (p: never) => unknown;
     Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
   }
-  return { api, gloss, store, async close() { library.stopAll(); await gloss.shutdown(); monitor.close(); await roblox.close(); store.close(); } };
+  return { api, gloss, store, jobs, async close() { library.stopAll(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
 }
