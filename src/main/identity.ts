@@ -1,8 +1,8 @@
 // Ember's own name and icon in Windows. Until Ember is packaged it runs in Ember.exe, a copy of
-// electron.exe with another description (scripts/brand.mjs). It still has Electron's icon inside, which
+// electron.exe with other names inside (scripts/brand.mjs). It still has Electron's icon inside, which
 // Windows would show in the taskbar.
 import { app, shell, type BrowserWindow } from 'electron';
-import { existsSync } from 'node:fs';
+import { existsSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const APP = 'ember.desktop';
@@ -26,18 +26,26 @@ export function dress(win: BrowserWindow, root: string) {
   win.setAppDetails({ appId: `${APP}.window`, appIconPath: iconOf(root), appIconIndex: 0, relaunchCommand: `"${target}" ${args}`.trim(), relaunchDisplayName: 'Ember' });
 }
 
-// The shortcut Electron made in the start menu: with Ember's icon, and starting Ember instead of an
-// empty Electron. Only the one that is Ember's own is touched.
+// The shortcut Electron makes in the start menu for notifications. Windows, and with it Task Manager,
+// calls the app by the name of that file, so it has to be Ember.lnk and there may be no second one.
+// It also gets Ember's icon, and starts Ember instead of an empty Electron. Only Ember's own is touched.
 export function mendShortcut(root: string, programs = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')): boolean {
-  const path = join(programs, 'Electron.lnk');
-  if (packaged() || !existsSync(path)) return false;
+  if (packaged()) return false;
+  const path = join(programs, 'Ember.lnk');
+  const old = join(programs, 'Electron.lnk');
+  const { target, args } = command(root);
+  // Shortcuts from before Ember.exe start electron.exe, which lies next to it.
+  const ours = [target, join(dirname(target), 'electron.exe')].map((p) => p.toLowerCase());
+  const read = (file: string) => {
+    if (!existsSync(file)) return undefined;
+    const link = shell.readShortcutLink(file);
+    return ours.includes(link.target.toLowerCase()) && (link.appUserModelId === APP || (file === path && link.args === args)) ? link : undefined;
+  };
   try {
-    const now = shell.readShortcutLink(path);
-    const { target, args } = command(root);
-    // Shortcuts from before Ember.exe start electron.exe, which lies next to it.
-    const ours = [target, join(dirname(target), 'electron.exe')].map((p) => p.toLowerCase());
-    if (now.appUserModelId !== APP || !ours.includes(now.target.toLowerCase())) return false;
-    if (now.target.toLowerCase() === ours[0] && now.icon === iconOf(root) && now.args === args && now.toastActivatorClsid === ACTIVATOR) return true;
+    if (read(old)) { if (!existsSync(path)) renameSync(old, path); else if (read(path)) rmSync(old); }
+    const now = read(path);
+    if (!now) return false;
+    if (now.target.toLowerCase() === ours[0] && now.icon === iconOf(root) && now.args === args && now.appUserModelId === APP && now.toastActivatorClsid === ACTIVATOR) return true;
     return shell.writeShortcutLink(path, 'update', { target, args, cwd: root, description: 'Ember', icon: iconOf(root), iconIndex: 0, appUserModelId: APP, toastActivatorClsid: ACTIVATOR });
   } catch { return false; } // only looks are at stake
 }

@@ -18,7 +18,7 @@ const POWERSHELL = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell',
 // A small program that runs in both, with one profile: keys and shortcuts have to survive the change.
 writeFileSync(join(dir, 'harness.ts'), `
 import { app, safeStorage, shell } from 'electron';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mendShortcut } from ${JSON.stringify(join(process.cwd(), 'src', 'main', 'identity.ts'))};
 const dir = process.env.EMBER_TEST_DIR!;
@@ -33,7 +33,12 @@ void app.whenReady().then(async () => {
     } else {
       out.opened = (await safeStorage.decryptStringAsync(Buffer.from(readFileSync(join(dir, 'sealed'), 'utf8'), 'base64'))).result;
       out.mended = mendShortcut(process.env.EMBER_TEST_ROOT!, dir);
-      out.link = shell.readShortcutLink(join(dir, 'Electron.lnk'));
+      out.link = shell.readShortcutLink(join(dir, 'Ember.lnk'));
+      // Electron may write its own again after a notification. And one that belongs to something else stays.
+      shell.writeShortcutLink(join(dir, 'Electron.lnk'), 'create', { target: process.execPath, appUserModelId: 'ember.desktop' });
+      out.again = mendShortcut(process.env.EMBER_TEST_ROOT!, dir) && !existsSync(join(dir, 'Electron.lnk'));
+      shell.writeShortcutLink(join(dir, 'Electron.lnk'), 'create', { target: process.execPath, appUserModelId: 'other.app' });
+      out.foreign = mendShortcut(process.env.EMBER_TEST_ROOT!, dir) && existsSync(join(dir, 'Electron.lnk'));
     }
   } catch (e) { out.error = String(e); }
   writeFileSync(join(dir, 'out.json'), JSON.stringify(out));
@@ -53,6 +58,9 @@ assert.equal(after.opened, 'a test value', 'saved keys can still be opened');
 assert.equal(after.mended, true);
 assert.equal(after.link.target.toLowerCase(), EMBER_EXE.toLowerCase(), 'an old shortcut now starts Ember.exe');
 assert.equal(after.link.args, `"${process.cwd()}"`);
+assert.deepEqual([after.again, after.foreign], [true, true], 'never two, and another program\'s shortcut is left alone');
+const info = execFileSync(POWERSHELL, ['-NoProfile', '-Command', `$v = (Get-Item '${EMBER_EXE}').VersionInfo; "$($v.FileDescription)|$($v.ProductName)"`], { encoding: 'utf8' }).trim();
+assert.equal(info, 'Ember|Ember', 'both names inside the program');
 console.log('ok  keys and shortcuts survive the change');
 
 const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: join(dir, 'app') } });

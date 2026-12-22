@@ -51,7 +51,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
 | Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
 | How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
-| Ember's name in Windows | `scripts/brand.mjs` makes `Ember.exe`, `src/main/identity.ts` does the taskbar and shortcuts |
+| Ember's name in Windows | `scripts/brand.mjs` makes `Ember.exe`, `src/main/identity.ts` does the taskbar and shortcuts. Task Manager shows the name of the shortcut in the start menu, not only the one inside the program |
 | Themes, fonts | `src/ui/theme.ts`, `src/ui/fonts.ts` |
 | The panda on its swing | `src/ui/Companion.tsx`, `companion-state.ts`, `styles/companion.css` |
 | Tools | `src/core/tools/` |

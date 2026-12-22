@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const script = '../scripts/brand.mjs';
-const { describe } = (await import(script)) as { describe(program: Buffer, from: string, to: string): Buffer };
+const { describe } = (await import(script)) as { describe(program: Buffer, from: string, to: string, field?: string): Buffer };
 
 const entry = (key: string, value: string) => {
   const head = Buffer.alloc(6);
@@ -21,6 +21,8 @@ test('only the description changes, and nothing in the file moves', () => {
   assert.equal(after.readUInt16LE(at - 4), 6, 'the length counts the new name');
   assert.equal(after.toString('utf16le', at + 34, at + 34 + 18), 'Ember\0\0\0\0');
   assert.deepEqual(after.subarray(at + 34 + 18), before.subarray(at + 34 + 18), 'what follows is the same');
+  const both = describe(program(entry('FileDescription', 'Electron'), entry('ProductName', 'Electron')), 'Electron', 'Ember', 'ProductName');
+  assert.ok(both.includes(Buffer.from('ProductName\0\0Ember\0', 'utf16le')) && both.includes(Buffer.from('FileDescription\0\0Electron\0', 'utf16le')), 'the product name in the same way, and only that');
   assert.ok(before.includes(Buffer.from('FileDescription\0\0Electron', 'utf16le')), 'the original is not touched');
 });
 
