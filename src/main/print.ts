@@ -1,11 +1,11 @@
-// Turns a page made by Ember into a PDF file.
+// Turns a page made by Cinderpanda into a PDF file.
 //
 // The text in it can come from any document, so the page gets nothing: no scripts, no network, no
 // files, no window. It is served from memory under an address of its own, and every other request of
 // it is refused.
 import { BrowserWindow, session } from 'electron';
 
-const SCHEME = 'ember-print';
+const SCHEME = 'cinderpanda-print';
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 const LIMIT = 90_000;
 let turn: Promise<unknown> = Promise.resolve();
@@ -19,7 +19,7 @@ export function print(html: string, options: { landscape?: boolean }, signal?: A
 
 async function make(html: string, { landscape = false }: { landscape?: boolean }, signal?: AbortSignal): Promise<Uint8Array> {
   if (signal?.aborted) throw new Error('Cancelled');
-  const s = session.fromPartition('ember-print'); // without "persist:" it exists in memory only
+  const s = session.fromPartition('cinderpanda-print'); // without "persist:" it exists in memory only
   if (!s.protocol.isProtocolHandled(SCHEME)) {
     s.setPermissionRequestHandler((_w, _p, done) => done(false));
     s.setPermissionCheckHandler(() => false);
@@ -32,7 +32,7 @@ async function make(html: string, { landscape = false }: { landscape?: boolean }
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   let stop = () => {};
   const ended = new Promise<never>((_, reject) => {
-    const timer = setTimeout(() => reject(new Error('Making the PDF took too long, so Ember stopped. The document may be too large.')), LIMIT);
+    const timer = setTimeout(() => reject(new Error('Making the PDF took too long, so Cinderpanda stopped. The document may be too large.')), LIMIT);
     const cancel = () => reject(new Error('Cancelled'));
     signal?.addEventListener('abort', cancel, { once: true });
     win.webContents.once('render-process-gone', () => reject(new Error('The PDF could not be made.')));
@@ -40,7 +40,7 @@ async function make(html: string, { landscape = false }: { landscape?: boolean }
   });
   ended.catch(() => {});
   try {
-    await Promise.race([win.loadURL(`${SCHEME}://ember/page`), ended]);
+    await Promise.race([win.loadURL(`${SCHEME}://cinderpanda/page`), ended]);
     const data = await Promise.race([win.webContents.printToPDF({ landscape, pageSize: 'A4', printBackground: true, margins: { top: 0.8, bottom: 0.8, left: 0.8, right: 0.8 }, generateTaggedPDF: true, generateDocumentOutline: true }), ended]);
     return new Uint8Array(data);
   } finally { stop(); win.destroy(); }

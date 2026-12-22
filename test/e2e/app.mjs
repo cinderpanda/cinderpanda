@@ -10,11 +10,11 @@ import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
-const work = mkdtempSync(join(tmpdir(), 'ember-e2e-notes-')); // not inside the profile, which no tool may touch
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
+const work = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-notes-')); // not inside the profile, which no tool may touch
 writeFileSync(join(work, 'todo.txt'), 'buy milk\ncall Ania\n');
 
-const launch = () => _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, EMBER_PROFILE: profile } });
+const launch = () => _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, CINDERPANDA_PROFILE: profile } });
 let app = await launch();
 let page = await app.firstWindow();
 const problems = [];
@@ -23,7 +23,7 @@ watch();
 const shot = async (name) => { await page.waitForTimeout(350); await page.screenshot({ path: join(shots, name + '.png') }); console.log('  ok', name); };
 const clip = { read: () => app.evaluate(({ clipboard }) => clipboard.readText()), write: (t) => app.evaluate(({ clipboard }, t) => clipboard.writeText(t), t) };
 const saved = await clip.read();
-const ask = async (t) => { await page.getByLabel('Message Ember').fill(t); await page.keyboard.press('Enter'); };
+const ask = async (t) => { await page.getByLabel('Message Cinderpanda').fill(t); await page.keyboard.press('Enter'); };
 const pick = async (name) => { await page.locator('[data-tour=model] .picker-button').click(); await page.getByRole('menuitemradio', { name }).click(); await page.getByRole('button', { name: 'Without a key: paste and copy by hand' }).click(); }; // websites explain the key first
 const pose = (name, ms = 60_000) => page.locator(`.perch .pose-${name}`).waitFor({ timeout: ms });
 const idle = (ms = 240_000) => page.locator('.send.stop').waitFor({ state: 'detached', timeout: ms });
@@ -31,7 +31,7 @@ const idle = (ms = 240_000) => page.locator('.send.stop').waitFor({ state: 'deta
 try {
   await settle(page);
   await page.getByText('What are we working on?').waitFor();
-  await page.evaluate(() => window.ember.call('saveSettings', { theme: 'dark', autoDepth: false }));
+  await page.evaluate(() => window.cinderpanda.call('saveSettings', { theme: 'dark', autoDepth: false }));
   await pose('idle');
   await shot('1-welcome-dark');
   await page.locator('[data-tour=model] .picker-button').click();
@@ -59,19 +59,19 @@ try {
   await page.getByText('Message copied').waitFor();
   const code = (t) => /Reply code: (\w{5})/.exec(t)[1];
   const first = await clip.read();
-  assert.match(first, /You are Ember/);
+  assert.match(first, /You are Cinderpanda/);
   await clip.write('something private I copied');
   await page.waitForTimeout(900);
   assert.ok(await page.getByText('Message copied').isVisible(), 'unrelated text is ignored');
-  await clip.write(`I'll look at the list first.\n\n\`\`\`\`\n@tool read_file\n@arg path\n${join(work, 'todo.txt')}\n@end\n\`\`\`\`\n\n[ember:${code(first)}:continue]`);
+  await clip.write(`I'll look at the list first.\n\n\`\`\`\`\n@tool read_file\n@arg path\n${join(work, 'todo.txt')}\n@end\n\`\`\`\`\n\n[cinderpanda:${code(first)}:continue]`);
   await page.locator('.approval').waitFor();
   await shot('5-approval-read');
   await page.getByRole('button', { name: 'Approve once' }).click();
   await page.getByText('Message copied').waitFor(); // the next message was put on the clipboard by itself
   const second = await clip.read();
   assert.match(second, /call Ania/);
-  assert.doesNotMatch(second, /You are Ember/);
-  await clip.write(`\`\`\`\`\n@tool edit_file\n@arg path\n${join(work, 'todo.txt')}\n@arg find\ncall Ania\n@arg replace\ncall Ania\nlearn Luau\n@end\n@tool run_powershell\n@arg reason\nCount the items in the list\n@arg script\n$items = Get-Content '${join(work, 'todo.txt')}'\n"$($items.Count) items"\n@end\n\`\`\`\`\n[ember:${code(second)}:continue]`);
+  assert.doesNotMatch(second, /You are Cinderpanda/);
+  await clip.write(`\`\`\`\`\n@tool edit_file\n@arg path\n${join(work, 'todo.txt')}\n@arg find\ncall Ania\n@arg replace\ncall Ania\nlearn Luau\n@end\n@tool run_powershell\n@arg reason\nCount the items in the list\n@arg script\n$items = Get-Content '${join(work, 'todo.txt')}'\n"$($items.Count) items"\n@end\n\`\`\`\`\n[cinderpanda:${code(second)}:continue]`);
   await page.getByText('Editing todo.txt').last().waitFor();
   await page.locator('.approval').waitFor();
   await shot('6-approval-edit');
@@ -83,7 +83,7 @@ try {
   await page.getByText('Message copied').waitFor();
   const third = await clip.read();
   assert.match(third, /3 items/);
-  await clip.write(`Done. **learn Luau** is now on your list, which has 3 items:\n\n1. Buy milk\n2. Call Ania\n3. Learn Luau\n\nYou can check it yourself:\n\n\`\`\`powershell\n# Show the list\nGet-Content "todo.txt" | Select-Object -First 3\n\`\`\`\n\n[ember:${code(third)}:done]`);
+  await clip.write(`Done. **learn Luau** is now on your list, which has 3 items:\n\n1. Buy milk\n2. Call Ania\n3. Learn Luau\n\nYou can check it yourself:\n\n\`\`\`powershell\n# Show the list\nGet-Content "todo.txt" | Select-Object -First 3\n\`\`\`\n\n[cinderpanda:${code(third)}:done]`);
   await page.getByText('is now on your list').waitFor();
   assert.equal(await page.locator('article.reply').count(), 1, 'three rounds, one reply');
   assert.equal(readFileSync(join(work, 'todo.txt'), 'utf8'), 'buy milk\ncall Ania\nlearn Luau\n');
@@ -99,7 +99,7 @@ try {
   page = await app.firstWindow();
   watch();
   await page.locator('.chat-open', { hasText: 'Read my todo list' }).click();
-  await page.getByText('Ember closed before this was finished.').waitFor();
+  await page.getByText('Cinderpanda closed before this was finished.').waitFor();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.locator('.relay').waitFor();
   // Hand the running task from the website to the local model: same reply, same history
@@ -116,7 +116,7 @@ try {
   await page.locator('.send.stop').waitFor();
   await idle();
   assert.match(await page.locator('article.reply').last().innerText(), /luau/i, 'the local model knows what happened through DeepSeek');
-  await page.evaluate(() => window.ember.call('saveSettings', { theme: 'light' }));
+  await page.evaluate(() => window.cinderpanda.call('saveSettings', { theme: 'light' }));
   await page.reload(); // settings changed from outside the window
   await page.locator('.chat-open', { hasText: 'Read my todo list' }).click();
   await page.locator('article.reply').first().waitFor();

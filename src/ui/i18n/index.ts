@@ -43,7 +43,7 @@ const fill = (text: string, args: readonly unknown[]) => (args.length ? text.rep
 export const t = (text: string, ...args: unknown[]): string => fill(words[text] ?? text, args);
 export { m } from './mark.ts';
 
-// For texts made by Ember's core, which always speaks English: step titles, reasons, errors. What
+// For texts made by Cinderpanda's core, which always speaks English: step titles, reasons, errors. What
 // is not known stays as it is, so nothing is lost. Never used for what a person or a model wrote;
 // `careful` is for places where it can be either, and takes only unmistakable texts.
 export function tc(text: string | undefined, careful = false): string {

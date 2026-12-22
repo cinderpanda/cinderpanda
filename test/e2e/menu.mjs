@@ -9,7 +9,7 @@ import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')) } });
 const page = await app.firstWindow();
 const button = page.locator('[data-tour=model] .picker-button');
 async function check(name, w, h) {
@@ -37,14 +37,14 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-tour=model] .picker-button').textContent.length > 3);
   for (const [w, h] of [[1280, 820], [1000, 650], [1280, 560], [1900, 1000], [430, 760]]) await check(`start-${w}x${h}`, w, h);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 820));
-  await page.getByRole('button', { name: "Open Ember's browser" }).click();
+  await page.getByRole('button', { name: "Open Cinderpanda's browser" }).click();
   await check('start-with-browser', 1280, 820);
   await page.getByRole('button', { name: 'Hide the browser' }).click();
   await button.click();
   await page.getByRole('menuitemradio', { name: 'DeepSeek' }).click();
   await page.getByRole('button', { name: 'Without a key: paste and copy by hand' }).click();
   assert.match(await button.innerText(), /DeepSeek/);
-  await page.getByLabel('Message Ember').fill('Hello');
+  await page.getByLabel('Message Cinderpanda').fill('Hello');
   await page.keyboard.press('Enter');
   await page.locator('.relay').waitFor();
   for (const [w, h] of [[1280, 820], [1000, 560]]) await check(`running-task-${w}x${h}`, w, h);

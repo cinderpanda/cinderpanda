@@ -10,7 +10,7 @@ import { authHeaders } from './models.ts';
 type Item = Record<string, any>;
 
 export function toInput(req: TurnRequest, by: string): Item[] {
-  const ids = new Map<string, string>(); // Ember's id of a request -> the one OpenAI gave it
+  const ids = new Map<string, string>(); // Cinderpanda's id of a request -> the one OpenAI gave it
   return req.messages.flatMap(({ entry: m }): Item[] => {
     if (m.role === 'user') return [{ role: 'user', content: [{ type: 'input_text', text: m.content }, ...(m.pictures ?? []).map((p) => ({ type: 'input_image', image_url: pictureUrl(p) }))] }];
     if (m.role === 'tool') return [{ type: 'function_call_output', call_id: ids.get(m.callId) ?? m.callId, output: m.content }];

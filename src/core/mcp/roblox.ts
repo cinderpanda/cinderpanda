@@ -1,7 +1,7 @@
 // Roblox Studio, through the MCP server that Roblox ships with Studio.
 //
 // Three separate things have to work: the server has to be installed, it has to start, and Studio
-// has to be open with a place and have its MCP switch on. Each is checked on its own, so Ember can
+// has to be open with a place and have its MCP switch on. Each is checked on its own, so Cinderpanda can
 // say exactly which one is missing.
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -48,7 +48,7 @@ const POLICY: Record<string, Policy> = {
   screen_capture: look(() => 'Taking a picture of Studio', { core: true }),
   video_capture: look(() => 'Recording Studio'),
   search_asset: look((a) => `Searching the Creator Store${a.query ? ` for "${a.query}"` : ''}`, { core: true, doing: 'searching', about: 'Search the Creator Store and the user\'s inventory for models, meshes, images, decals, audio and video. Use a few plain English words, such as "orange fruit". Returns name, assetId, maker, kind, last update and price, best match first.' }),
-  insert_asset: { op: 'roblox.insert', core: true, doing: 'coding', about: 'Insert something found with roblox_search_asset, by its assetId. Never guess a number. Ember checks that it arrived and looks through its scripts.' },
+  insert_asset: { op: 'roblox.insert', core: true, doing: 'coding', about: 'Insert something found with roblox_search_asset, by its assetId. Never guess a number. Cinderpanda checks that it arrived and looks through its scripts.' },
   multi_edit: { op: 'roblox.edit', grant: 'Allow script edits in this chat', doing: 'coding', title: (a) => `${a.className ? 'Creating' : 'Editing'} ${last(a.file_path)}` },
   execute_luau: { core: true, doing: 'coding', title: () => 'Running Luau in Studio' },
   start_stop_play: { ...play(''), core: true, grant: 'Allow playtests in this chat', doing: 'executing', title: (a) => (a.is_start ? 'Starting a playtest' : 'Stopping the playtest') },
@@ -69,7 +69,7 @@ const POLICY: Record<string, Policy> = {
   create_skill: { why: 'This changes what Roblox\'s own assistant is told to do.' },
   edit_skill: { why: 'This changes what Roblox\'s own assistant is told to do.' },
   http_get: { op: 'network', risk: 'high', why: 'Opens a web address. The address itself can carry information out.' },
-  subagent: { undo: 'no', why: 'This starts Roblox\'s own assistant, which can act in Studio without asking Ember.' },
+  subagent: { undo: 'no', why: 'This starts Roblox\'s own assistant, which can act in Studio without asking Cinderpanda.' },
   // A model never asks for more rights by itself. Only the user gives them, in Studio.
   request_permission_change: { hidden: true },
 };
@@ -89,7 +89,7 @@ export class RobloxStudio {
   private running: () => Promise<boolean>;
   private keep: Options['keep'];
   private backup: Options['backup'];
-  private assets = new Map<string, Asset>(); // what searches returned since Ember started
+  private assets = new Map<string, Asset>(); // what searches returned since Cinderpanda started
   private joinMs: number; // an open Studio needs up to 4 seconds to join a server that just started
   private startedAt = 0;
   private seen = ''; // the windows the current tool list belongs to
@@ -116,7 +116,7 @@ export class RobloxStudio {
     const result = (state: ConnectionStatus['state'], detail: string, places: ConnectionStatus['places'] = []): ConnectionStatus =>
       ({ id: ROBLOX, name: 'Roblox Studio', state, detail, checks, places, tools: this.describeTools() });
 
-    if (!this.enabled()) { await this.link.close(); return result('off', 'Switched off in Ember.'); }
+    if (!this.enabled()) { await this.link.close(); return result('off', 'Switched off in Cinderpanda.'); }
     if (!this.installed()) {
       checks.push({ label: 'Roblox\'s MCP server is installed', ok: false, help: 'Install Roblox Studio from create.roblox.com, or open it once so it can update.' });
       return result('not-installed', 'Roblox Studio\'s MCP server is not on this PC.');
@@ -157,13 +157,13 @@ export class RobloxStudio {
       ...this.link.tools.filter((t) => !POLICY[t.name]?.hidden).map((t) => ({ name: t.name, title: t.title ?? t.name, op: t.name === 'execute_luau' ? 'roblox.build' as const : POLICY[t.name]?.op ?? 'roblox.run' as const, asks: POLICY[t.name]?.risk === 'high', core: !!POLICY[t.name]?.core }))];
   }
 
-  // Ember's own versions of the server's tools. Every call still goes through Gloss 1's checks.
+  // Cinderpanda's own versions of the server's tools. Every call still goes through Gloss 1's checks.
   tools(status: ConnectionStatus): (Tool & { core: boolean })[] {
     if (status.state !== 'connected') return [];
     return [...this.extras().map((x) => this.own(x, status.places)), ...this.link.tools.filter((t) => !POLICY[t.name]?.hidden).map((t) => this.wrap(t, status.places))];
   }
 
-  // Ember's own tools are made of Luau, so they need the tool that runs it.
+  // Cinderpanda's own tools are made of Luau, so they need the tool that runs it.
   private extras() { return this.link.tools.some((t) => t.name === 'execute_luau') ? EXTRAS.filter((x) => !this.link.tools.some((t) => t.name === x.name)) : []; }
 
   private inserted = new Map<string, Set<string>>();
@@ -203,7 +203,7 @@ export class RobloxStudio {
     const preview = w.preview ?? shown.preview;
     return {
       title: (w.title ?? title).replace(/\s+/g, ' ').slice(0, 120), input: preview, ops: w.ops ?? [],
-      show: { note: shown.previewKind === 'script' && !w.kind ? `Ember wants to run this Luau code${where}.` : `Ember wants to do this${where}.`, preview, previewKind: w.kind ?? shown.previewKind, caution: w.caution ?? policy.caution },
+      show: { note: shown.previewKind === 'script' && !w.kind ? `Cinderpanda wants to run this Luau code${where}.` : `Cinderpanda wants to do this${where}.`, preview, previewKind: w.kind ?? shown.previewKind, caution: w.caution ?? policy.caution },
       grant: w.grant, run: (signal) => w.run(signal),
     };
   }
@@ -275,7 +275,7 @@ const windows = (places: ConnectionStatus['places']) => `Which window: ${places.
 function operation(name: string, policy: Policy, target: string): Operation {
   if (policy.op === 'roblox.read') return { op: 'roblox.read', target };
   if (policy.op) return { op: policy.op, risk: policy.risk ?? 'low', target, undo: policy.undo, why: policy.why };
-  return { op: 'roblox.run', risk: 'high', target, undo: policy.undo ?? 'partly', unclear: !POLICY[name], why: POLICY[name] ? policy.why ?? 'This can change anything in the open place.' : 'Ember has no safety rule for this tool.' };
+  return { op: 'roblox.run', risk: 'high', target, undo: policy.undo ?? 'partly', unclear: !POLICY[name], why: POLICY[name] ? policy.why ?? 'This can change anything in the open place.' : 'Cinderpanda has no safety rule for this tool.' };
 }
 
 function show(name: string, args: Args): { preview: string; previewKind: 'script' | 'diff' | 'text' } {

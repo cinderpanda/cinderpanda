@@ -25,7 +25,7 @@ export interface Plan {
   ops: Operation[];
   show: Pick<Approval, 'note' | 'preview' | 'previewKind' | 'facts' | 'caution'>; // for the approval card
   changes?: boolean; // it changes something, although it is inside
-  inside?: true; // it touches nothing but this chat's own content in Ember, so there is nothing for the guard to judge
+  inside?: true; // it touches nothing but this chat's own content in Cinderpanda, so there is nothing for the guard to judge
   grant?: Grant;
   script?: string; // an exact script the user may allow for good
   run(signal: AbortSignal, onOutput: (text: string) => void, helper?: Helper): Promise<string | ToolOutput>;

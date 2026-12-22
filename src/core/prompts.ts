@@ -35,7 +35,7 @@ export class Prompts {
     const modes = this.read('thinking-modes.md').split(/^## /m).map((s) => s.split('\n'));
     const mode = modes.find(([name]) => name.trim() === depth)?.slice(1).join('\n').trim();
     return [
-      this.read(lean ? 'ember-system-prompt-short.md' : 'ember-system-prompt.md'), adaptation, mode && `# Thinking mode: ${DEPTH[depth].label}\n\n${mode}`, `# Right now\n${context}`, memory,
+      this.read(lean ? 'cinderpanda-system-prompt-short.md' : 'cinderpanda-system-prompt.md'), adaptation, mode && `# Thinking mode: ${DEPTH[depth].label}\n\n${mode}`, `# Right now\n${context}`, memory,
       custom.trim() && `# The user's own instructions\n${custom.trim()}`,
     ].filter(Boolean).join('\n\n');
   }

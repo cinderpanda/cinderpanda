@@ -1,4 +1,4 @@
-// Claude, through Anthropic's own library. Its network access is replaced by Ember's pinned one.
+// Claude, through Anthropic's own library. Its network access is replaced by Cinderpanda's pinned one.
 import Anthropic from '@anthropic-ai/sdk';
 import type { CloudConnection, CloudModel } from '../../shared/cloud.ts';
 import type { Effort } from '../../shared/thinking.ts';
@@ -44,7 +44,7 @@ export function claudeThinking(model: string, effort: Effort | undefined, less: 
   const updates = UPDATES.test(model);
   return {
     betas: ['thinking-binding-controls-2026-08-01', ...(updates && !readable ? ['thinking-display-updates-2026-08-18'] : [])],
-    // Ember shortens long chats, so reasoning that no longer fits its place is left out instead of failing the request.
+    // Cinderpanda shortens long chats, so reasoning that no longer fits its place is left out instead of failing the request.
     thinking: { type: 'adaptive' as const, display: readable ? 'summarized' as const : updates ? 'updates' as const : 'omitted' as const, block_binding: { prefix_mismatch_behavior: 'drop_block' as const } },
     output_config: { effort: effort as 'low' | 'medium' | 'high' | 'xhigh' | 'max' },
   };

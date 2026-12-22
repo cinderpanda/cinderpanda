@@ -128,7 +128,7 @@ test('account pages decide for all models at once', async () => {
   s.close();
 });
 
-test('only thinking levels a model has are offered, under the nearest of Ember\'s names', () => {
+test('only thinking levels a model has are offered, under the nearest of Cinderpanda\'s names', () => {
   const show = (e: Effort[]) => offered(e).map((o) => `${o.depth}:${o.effort ?? ''}`).join(' ');
   assert.equal(show(['low']), 'simple:low');
   assert.equal(show(['none', 'on']), 'none:none medium:on');

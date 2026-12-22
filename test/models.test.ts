@@ -163,7 +163,7 @@ test('safety facts claim only what was checked', async () => {
   const texts = (m: string) => safetyOf('local', 'ollama', 'Ollama', m).points.map((p) => p.text).join(' ');
   assert.match(texts('qwen3.5:4b'), /Measured on/);
   for (const c of CATALOG.filter((x) => !['qwen3.5:4b', 'qwen3.5:9b'].includes(x.model))) assert.match(texts(c.model), /Not measured/, c.model);
-  assert.match(texts('someone/x'), /Ember has not checked it/);
+  assert.match(texts('someone/x'), /Cinderpanda has not checked it/);
   assert.equal(safetyOf('cloud', 'cloud-1', 'OpenAI', 'gpt').stays, 'leaves');
   assert.equal(safetyOf('relay', 'relay', 'Relay', 'qwen').stays, 'leaves');
   assert.deepEqual(['0.17.5', '0.12.0', '0.17.6', '0.40.23', '1.0.0', '0.0.0', ''].map(isOld), [true, true, false, false, false, false, false]);

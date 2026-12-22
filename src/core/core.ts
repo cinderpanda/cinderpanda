@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
 import { PROMPT_MODES } from '../shared/types.ts';
-import type { Api, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
+import type { Api, ApiMethod, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
 import { Fonts } from './fonts.ts';
@@ -27,6 +27,8 @@ import type { Provider } from './providers/types.ts';
 import { testBrowser, testLocal, testPictures, testRoblox } from './setup.ts';
 import { describePage } from './sight.ts';
 import { Community, type GitHub } from './community.ts';
+import { TermsBook } from './terms.ts';
+import type { Way } from './cloud/net.ts';
 import { Market } from './market.ts';
 import { Skills } from './skills.ts';
 import { Store } from './store.ts';
@@ -48,11 +50,13 @@ import { ToolError } from './tools/types.ts';
 
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => R | Promise<R> : never };
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
+const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel']);
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
+
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
-  const store = new Store(join(dataDir, 'ember.db'));
+  const store = new Store(join(dataDir, 'cinderpanda.db'));
   store.markInterrupted();
   const prompts = new Prompts(promptsDir);
   const relay = new RelayProvider(prompts.relayProtocol());
@@ -174,7 +178,12 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   // A task is never shown with a thinking mode its model doesn't have.
   const realDepth = async ({ provider, model }: Target, depth: Depth) => fitDepth(depth, await providers.get(provider)?.effortsOf?.(model) ?? []);
 
+  const terms = new TermsBook({ get: () => store.getTerms(), save: (s) => store.saveTerms(s) });
+  if (termsSite) void terms.look(termsSite).then((newer) => { if (newer && terms.state().due) send({ type: 'terms' }); }).catch(() => {}); // the app may have been closed meanwhile
+
   const api: Async<Api> = {
+    terms: () => terms.state(),
+    acceptTerms: ({ updated }) => terms.accept(String(updated)),
     bootstrap: () => ({
       settings: store.getSettings(), permissions: store.getPermissions(), conversations: store.listConversations(),
       approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId),
@@ -239,7 +248,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       if (!c) throw new Error('This conversation no longer exists.');
       const body = store.getMessages(conversationId).map((m) => {
         const steps = m.task?.steps.filter((s) => s.kind !== 'thinking').map((s) => `- ${s.title} (${s.status})`).join('\n');
-        return [`## ${m.role === 'user' ? 'You' : `Ember${m.task ? ` (${library.nameOf(m.task)})` : ''}`}`, m.intro, steps, workspace.unfold(conversationId, m.content)].filter(Boolean).join('\n\n');
+        return [`## ${m.role === 'user' ? 'You' : `Cinderpanda${m.task ? ` (${library.nameOf(m.task)})` : ''}`}`, m.intro, steps, workspace.unfold(conversationId, m.content)].filter(Boolean).join('\n\n');
       });
       return { name: c.title.replace(/[<>:"/\\|?*\x00-\x1f…]/g, '').trim().slice(0, 60) || 'conversation', text: `# ${c.title}\n\n${body.join('\n\n')}\n` };
     },
@@ -360,12 +369,18 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     startRelayTest({ site }) {
       const taskId = `test:${randomUUID()}`;
       const request = relay.test(site, taskId, (reply) => {
-        finishTest(site, { at: Date.now(), ok: true, summary: 'A message went there and back.', checks: [{ label: `Your message reached ${request.siteName}`, ok: true }, { label: `Its reply came back to Ember: "${reply.slice(0, 80)}"`, ok: true }] });
+        finishTest(site, { at: Date.now(), ok: true, summary: 'A message went there and back.', checks: [{ label: `Your message reached ${request.siteName}`, ok: true }, { label: `Its reply came back to Cinderpanda: "${reply.slice(0, 80)}"`, ok: true }] });
         emit({ type: 'relay-closed', taskId });
       });
       emit({ type: 'relay', relay: { ...request, stepId: '' } });
       return { taskId };
     },
   };
+  // Until the terms are accepted, only what the window needs to show itself. Stopping something always works.
+  for (const name of Object.keys(api) as ApiMethod[]) {
+    if (WITHOUT_TERMS.has(name)) continue;
+    const run = api[name] as (p: never) => unknown;
+    Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
+  }
   return { api, gloss, store, async close() { library.stopAll(); await gloss.shutdown(); monitor.close(); await roblox.close(); store.close(); } };
 }

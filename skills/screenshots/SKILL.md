@@ -22,4 +22,4 @@ Pictures the user attaches together reach you as one numbered picture whenever e
 - Keep them apart when every pixel counts, such as small text, alignment or colours. Then look at one after the other with `show_picture`.
 - One picture, or pictures that have nothing to do with each other: no tool is needed.
 
-Pages in Ember's browser are a matter for the browser skill. Read them as text first, which costs less than a picture.
+Pages in Cinderpanda's browser are a matter for the browser skill. Read them as text first, which costs less than a picture.

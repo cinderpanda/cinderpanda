@@ -1,5 +1,5 @@
 // Which addresses are inside the user's home network or on this PC. Used for cloud providers and
-// for Ember's browser. (Not for the window: it needs Node.)
+// for Cinderpanda's browser. (Not for the window: it needs Node.)
 import { BlockList, isIP } from 'node:net';
 
 const PRIVATE = new BlockList();

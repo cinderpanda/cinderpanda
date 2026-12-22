@@ -5,10 +5,10 @@ import { safetyOf } from './safety.ts';
 
 const MANIFEST = 'application/vnd.docker.distribution.manifest.v2+json';
 const NONE = 'Ollama\'s library has no model with that name.';
-export const NO_CLOUD = 'That model runs on Ollama\'s paid cloud, so Ember will not use it.';
+export const NO_CLOUD = 'That model runs on Ollama\'s paid cloud, so Cinderpanda will not use it.';
 export const isCloud = (name: string) => /[:-]cloud$/i.test(name);
 
-// Ollama would fetch from any server named in front of a model. Ember allows two.
+// Ollama would fetch from any server named in front of a model. Cinderpanda allows two.
 export function parseModel(input: string) {
   const name = input.trim();
   if (!/^[a-z0-9][\w.-]*(\/[a-z0-9][\w.-]*){0,2}(:[\w.-]+)?$/i.test(name)) throw new Error('That is not a model name. It should look like qwen3.5:9b.');
@@ -16,7 +16,7 @@ export function parseModel(input: string) {
   const [path, tag = 'latest'] = name.split(':') as [string, string?];
   const parts = path.split('/');
   const face = parts.length === 3;
-  if (face && !/^(hf\.co|huggingface\.co)$/i.test(parts[0]!)) throw new Error('Ember downloads models only from Ollama\'s library and from Hugging Face.');
+  if (face && !/^(hf\.co|huggingface\.co)$/i.test(parts[0]!)) throw new Error('Cinderpanda downloads models only from Ollama\'s library and from Hugging Face.');
   const base = face ? 'https://huggingface.co/v2' : 'https://registry.ollama.ai/v2';
   const repo = face ? parts.slice(1).join('/') : parts.length === 2 ? path : `library/${path}`;
   return { name, base, repo, tag };
@@ -25,9 +25,9 @@ export function parseModel(input: string) {
 export async function lookUp(input: string, get: typeof fetch = fetch): Promise<ModelFound> {
   const { name, base, repo, tag } = parseModel(input);
   const ask = async (path: string, accept = '*/*') => {
-    const res = await get(`${base}/${repo}/${path}`, { headers: { accept }, signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error(`Ember could not reach ${new URL(base).host}. Check your internet connection.`); });
+    const res = await get(`${base}/${repo}/${path}`, { headers: { accept }, signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error(`Cinderpanda could not reach ${new URL(base).host}. Check your internet connection.`); });
     if (res.status === 404 || res.status === 400 || res.status === 401) throw new Error(NONE);
-    if (!res.ok) throw new Error(`Ember could not reach ${new URL(base).host}.`);
+    if (!res.ok) throw new Error(`Cinderpanda could not reach ${new URL(base).host}.`);
     const text = await res.text();
     if (text.length > 2_000_000) throw new Error(NONE);
     try { return JSON.parse(text); } catch { throw new Error(NONE); }

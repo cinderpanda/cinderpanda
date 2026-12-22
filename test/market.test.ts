@@ -35,7 +35,7 @@ function setup() {
 test('a listing shows what was reviewed, with the permissions behind its tools', () => {
   const { one } = setup();
   const s = one();
-  assert.deepEqual([s.name, s.version, s.developer, s.license, s.state, s.on, s.notes], [NAME, '1.0.0', 'Ember tests', 'MIT', 'new', false, 'Read and tried.']);
+  assert.deepEqual([s.name, s.version, s.developer, s.license, s.state, s.on, s.notes], [NAME, '1.0.0', 'Cinderpanda tests', 'MIT', 'new', false, 'Read and tried.']);
   assert.match(s.reviewedAt!, /^\d{4}-\d\d-\d\d$/);
   assert.deepEqual(s.ops, ['files.read', 'files.write']);
   assert.match(s.preview!, /^data:image\/png;base64,/);
@@ -131,10 +131,10 @@ test('the check names each problem exactly', () => {
   assert.match(head('name: meeting-notes', 'name: con'), /^name/);
   assert.match(head('name: meeting-notes', 'name: ../up'), /^name/);
   assert.match(head('version: 1.0.0', 'version: new'), /^version/);
-  assert.match(head('author: Ember tests\n', ''), /^author/);
+  assert.match(head('author: Cinderpanda tests\n', ''), /^author/);
   assert.match(head('connection: documents', 'connection: shell'), /^connection/);
   for (const v of ['http://www.youtube.com/x', 'https://youtube.com.evil.test/x', 'https://user@youtu.be/x', 'javascript:alert(1)', 'file:///c:/x']) assert.match(head('https://www.youtube.com/watch?v=example', v), /^video/, v);
-  assert.match(said({}, new Set([NAME])), /Ember has a skill called/);
+  assert.match(said({}, new Set([NAME])), /Cinderpanda has a skill called/);
 });
 
 test('a link in the folder is not followed', (t) => {
@@ -144,7 +144,7 @@ test('a link in the folder is not followed', (t) => {
   assert.match(inspect(readPackage(dir)).problems.join(), /link\/ doesn't belong/);
 });
 
-test('the catalog that comes with Ember is in order', () => {
+test('the catalog that comes with Cinderpanda is in order', () => {
   const skills = new Skills('skills', join(tempDir(), 'none'), () => ({}));
   const { left } = new Market({ market: 'market', dataDir: tempDir() }, () => skills.all(), { get: () => ({}), save() {}, distrust() {} }).list();
   assert.equal(left, 0);

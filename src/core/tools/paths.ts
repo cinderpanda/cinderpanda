@@ -1,6 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, parse, relative, resolve, sep } from 'node:path';
+import { FIRST_NAME } from '../../shared/first-name.ts';
 import type { Grant } from '../guard/guard.ts';
 import { ToolError } from './types.ts';
 
@@ -27,6 +28,7 @@ export async function resolvePath(input: string): Promise<string> {
 }
 
 const SENSITIVE = [
+  new RegExp(`[\\\\/]appdata[\\\\/]roaming[\\\\/]${FIRST_NAME}([\\\\/]|$)`, 'i'), // older chats and keys of this app
   /[\\/]\.(ssh|aws|azure|gnupg|kube|docker)([\\/]|$)/i,
   /[\\/](id_(rsa|dsa|ecdsa|ed25519)|\.git-credentials|\.npmrc|\.netrc|_netrc|\.pypirc|auth\.token|token\.txt|credentials?(\.json)?|logins\.json|key[34]\.db|cookies(\.sqlite)?|login data|web data|local state)$/i,
   /[\\/]\.env(\.[^\\/]*)?$/i,

@@ -5,13 +5,13 @@ import { mkdtempSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCore } from '../../src/core/core.ts';
+import { createCore } from '../agreed.ts';
 import { DEPTHS, fitDepth } from '../../src/shared/thinking.ts';
 import { fakeHost, tempDir } from '../helpers.ts';
 
-const toolsOnly = process.env.EMBER_TOOLS_ONLY; // only the last part
+const toolsOnly = process.env.CINDERPANDA_TOOLS_ONLY; // only the last part
 const models = process.argv.slice(2).length ? process.argv.slice(2) : ['qwen3.5:4b'];
-// Stands between Ember and Ollama, passes everything on and notes what was asked for.
+// Stands between Cinderpanda and Ollama, passes everything on and notes what was asked for.
 const seen = [];
 const proxy = createServer((req, res) => {
   const parts = [];
@@ -30,7 +30,7 @@ const proxy = createServer((req, res) => {
   });
 });
 await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
-const dataDir = mkdtempSync(join(tmpdir(), 'ember-modes-'));
+const dataDir = mkdtempSync(join(tmpdir(), 'cinderpanda-modes-'));
 let over;
 const core = createCore({ dataDir, promptsDir: 'prompts', skillsDir: 'skills', appDir: tempDir(), host: fakeHost(), ollamaUrl: `http://127.0.0.1:${proxy.address().port}`,
   emit: (e) => { if (e.type === 'approval') { console.log('          asked and declined:', e.approval.preview.replace(/\s+/g, ' ').slice(0, 160)); setImmediate(() => void core.api.decide({ approvalId: e.approval.id, choice: 'deny' })); } if (e.type === 'message' && /COMPLETED|FAILED|CANCELLED|INTERRUPTED/.test(e.message.task?.state)) over?.(); } });

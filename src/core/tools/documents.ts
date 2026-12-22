@@ -31,16 +31,16 @@ const MOST = 50_000_000; // PDF files have their own limit
 const ext = (path: string) => extname(path).toLowerCase();
 function kindOf(path: string, ...allowed: Kind[]): Kind {
   const e = ext(path);
-  if (OLD[e]) throw new ToolError(`${basename(path)} is in an older format Ember can't work with. Open it in its program and save it as ${OLD[e]} first.`);
+  if (OLD[e]) throw new ToolError(`${basename(path)} is in an older format Cinderpanda can't work with. Open it in its program and save it as ${OLD[e]} first.`);
   const kind = KINDS[e];
   if (!kind || (allowed.length && !allowed.includes(kind))) throw new ToolError(`This works with ${Object.keys(KINDS).filter((k) => !MACROS.has(k) && (!allowed.length || allowed.includes(KINDS[k]!))).join(', ')} files, not with ${e || 'a file without an ending'}.`);
   return kind;
 }
-const noMacros = (path: string) => { if (MACROS.has(ext(path))) throw new ToolError(`${basename(path)} can contain macros. Ember only reads such files and never writes them.`); };
+const noMacros = (path: string) => { if (MACROS.has(ext(path))) throw new ToolError(`${basename(path)} can contain macros. Cinderpanda only reads such files and never writes them.`); };
 async function load(path: string): Promise<Uint8Array> {
   const info = await stat(path).catch(() => { throw new ToolError(`Not found: ${path}`); });
   if (info.isDirectory()) throw new ToolError(`${path} is a folder. Use list_directory.`);
-  if (info.size > (KINDS[ext(path)] === 'pdf' ? 200_000_000 : MOST)) throw new ToolError(`The file is ${kb(info.size)}, which is too large for Ember.`);
+  if (info.size > (KINDS[ext(path)] === 'pdf' ? 200_000_000 : MOST)) throw new ToolError(`The file is ${kb(info.size)}, which is too large for Cinderpanda.`);
   return new Uint8Array(await readFile(path));
 }
 // What is at the place a file goes to. Nothing there: undefined.
@@ -56,7 +56,7 @@ const list = (n: number[]) => {
 
 const readingOf = (paths: string[]): Pick<Plan, 'ops' | 'show' | 'grant'> => ({
   ops: paths.map((path) => ({ op: 'files.read', path })),
-  show: { note: 'Ember wants to read this on your PC.', preview: paths.join('\n'), previewKind: 'text' },
+  show: { note: 'Cinderpanda wants to read this on your PC.', preview: paths.join('\n'), previewKind: 'text' },
   grant: paths.length === 1 ? folderGrant('read', dirname(paths[0]!)) : undefined,
 });
 
@@ -73,7 +73,7 @@ function pdfText(c: PdfContent & Scanned): string {
   if (c.scanned.length) head.push(`Scanned: page ${list(c.scanned)}. Windows read the text in the picture with text recognition (OCR), on this PC. That makes mistakes, above all in numbers, names, small print and handwriting. Tell the user that this text comes from OCR, and which important figures they should compare with the page. What looks wrong may be misread: say so, and never correct it silently.`);
   const odd = c.empty.filter((p) => c.odd?.includes(p));
   if (odd.length) head.push(`${oddNote(odd)} Tell the user, and don't guess what it says.`);
-  if (c.empty.length > odd.length) head.push(c.problem ? `Page ${list(c.empty)} is probably a scan, but reading it failed: ${c.problem}` : `No text was found on page ${list(c.empty.filter((p) => !odd.includes(p)))}. It is blank, only a picture, or handwriting Ember can't read.`);
+  if (c.empty.length > odd.length) head.push(c.problem ? `Page ${list(c.empty)} is probably a scan, but reading it failed: ${c.problem}` : `No text was found on page ${list(c.empty.filter((p) => !odd.includes(p)))}. It is blank, only a picture, or handwriting Cinderpanda can't read.`);
   if (c.next) head.push(`Shown up to page ${c.next - 1}. Read on with pages ${c.next}-.`);
   if (c.signed) head.push('It has a digital signature. Any change makes that invalid.');
   if (c.adobe) head.push('It is a form that only Adobe programs can show and fill.');
@@ -99,13 +99,13 @@ const ROWS = { type: 'array', items: { type: 'array', items: CELL } };
 const obj = (properties: object, required: string[]) => ({ type: 'object', properties, required });
 const IN_PICTURE = '[In the pictures on this page, from OCR]';
 interface Scanned { scanned: number[]; odd?: number[]; problem?: string } // pages whose text was read from a picture, those that gave only nonsense, and why it failed
-const SAVE_AS = str('Where to save the result. Leave it out to change the file itself, of which Ember keeps a copy');
+const SAVE_AS = str('Where to save the result. Leave it out to change the file itself, of which Cinderpanda keeps a copy');
 const rowsOf = (rows: unknown): Cell[][] => { if (!Array.isArray(rows) || !rows.every(Array.isArray)) throw new ToolError('Rows are a list of lists, like [["Item", "Price"], ["Tea", 4.5]].'); return typed(rows.map((r: unknown[]) => r.map((c) => (c === null || ['string', 'number', 'boolean'].includes(typeof c) ? c as Cell : JSON.stringify(c))))); };
 
 interface Draft { title: string; input?: string; preview: string; diff?: boolean; done: string; notes?: string[]; facts?: string[]; files: { path: string; data: Uint8Array | string }[] }
 
 // The text of a PDF. Pages that are only pictures are read by Windows, up to `most` of them.
-const oddNote = (pages: number[]) => `Page ${list(pages)} ${pages.length === 1 ? 'is a picture' : 'are pictures'} with writing Ember could not read. It may be in a language whose text recognition is not installed in Windows (Settings, Time and language, Language), or handwriting.`;
+const oddNote = (pages: number[]) => `Page ${list(pages)} ${pages.length === 1 ? 'is a picture' : 'are pictures'} with writing Cinderpanda could not read. It may be in a language whose text recognition is not installed in Windows (Settings, Time and language, Language), or handwriting.`;
 const pdfReader = (scans?: Scans) => async (data: Uint8Array, { pages, max, most }: { pages?: number[]; max?: number; most: number }, signal: AbortSignal, say?: (text: string) => void): Promise<PdfContent & Scanned> => {
   const c: PdfContent & Scanned = { ...await pdf('read', { data, pages, max }, { signal }), scanned: [] };
   const all = c.read.map((p) => p.page).filter((p) => c.empty.includes(p) || c.thin?.includes(p));
@@ -160,7 +160,7 @@ export function documentTools(write: ReturnType<typeof saver>, { chat, viewer, s
     return print(toHtml(markdown, title, `\nbody{max-width:none}${small}${slides ? 'body{font-size:15pt}h1,h2{font-size:26pt}h2:not(:first-child),h1:not(:first-child){break-before:page;margin-top:0}' : ''}`), { landscape: slides || columns > 7 }, signal);
   };
   const readPdf = pdfReader(scans);
-  // Attached documents are copies of Ember's own. Reading them needs no permission, and they are
+  // Attached documents are copies of Cinderpanda's own. Reading them needs no permission, and they are
   // never written. `own` holds the ones a tool really asked for by their name in this chat.
   const own = new Map<string, NonNullable<ReturnType<Shelf['find']>>>();
   const open = async (path: unknown): Promise<string> => {
@@ -196,7 +196,7 @@ export function documentTools(write: ReturnType<typeof saver>, { chat, viewer, s
       title: d.title, input: d.input ?? d.files.map((f) => f.path).join('\n'),
       ops: [...others.map((path) => ({ op: 'files.read' as const, path })), ...d.files.map((f) => ({ op: 'files.write' as const, path: f.path, undo: 'yes' as const }))],
       show: {
-        note: d.files.length > 1 ? `Ember wants to create ${d.files.length} files.` : changed.length ? 'Ember wants to change this file.' : 'Ember wants to create this file.',
+        note: d.files.length > 1 ? `Cinderpanda wants to create ${d.files.length} files.` : changed.length ? 'Cinderpanda wants to change this file.' : 'Cinderpanda wants to create this file.',
         preview: `${d.files.map((f) => f.path).join('\n')}\n${d.diff ? '' : '\n'}${d.preview}`.trim(), previewKind: d.diff ? 'diff' : 'text',
         facts: [...(kept.length ? [`The original stays as it is: ${kept.map(named).join(', ')}`] : []), ...(d.facts ?? []), ...(d.notes ?? [])],
         caution: changed.length ? 'A copy of the old version is kept, so this can be undone.' : undefined,
@@ -281,7 +281,7 @@ export function documentTools(write: ReturnType<typeof saver>, { chat, viewer, s
         return {
           title: `Summarizing ${basename(file)}`, input: [named(file), about && `About: ${short(String(about))}`].filter(Boolean).join('\n'), ...reading([file]),
           run: (signal, _out, helper) => plainly(async () => {
-            if (!helper) throw new ToolError('This model only gets messages by hand, so Ember can\'t send it one part after the other. Read the document in parts with read_document.');
+            if (!helper) throw new ToolError('This model only gets messages by hand, so Cinderpanda can\'t send it one part after the other. Read the document in parts with read_document.');
             const { say } = helper;
             const data = await load(file);
             const extra: string[] = [];
@@ -310,7 +310,7 @@ export function documentTools(write: ReturnType<typeof saver>, { chat, viewer, s
             if (size < helper.room * 0.8) return `${name} is short, so this is ${whole}, word for word.${tell()}\n\n${units.map((u) => (kind === 'pdf' ? `[Page ${u.n}]\n${u.text}` : u.text)).join('\n\n')}`;
             const n = await takeNotes(basename(file), units, word, { helper, about: about && String(about), from: from_part, signal, say });
             if (n.failed.length) extra.unshift(`These parts could not be read: ${n.failed.slice(0, 12).join(', ')}.`);
-            if (n.last < n.parts) extra.unshift(`Only parts ${n.first} to ${n.last} of ${n.parts} were read. ${n.stopped ? `Ember stopped because: ${n.stopped} ` : ''}To go on, call it again with from_part ${n.last + 1}.`);
+            if (n.last < n.parts) extra.unshift(`Only parts ${n.first} to ${n.last} of ${n.parts} were read. ${n.stopped ? `Cinderpanda stopped because: ${n.stopped} ` : ''}To go on, call it again with from_part ${n.last + 1}.`);
             if (n.unsure) extra.push('Numbers marked with (?) were not found in the text like that. Leave them out, or check them with read_document.');
             const complete = n.last === n.parts && n.first === 1 && !n.failed.length;
             return `Notes on ${name}${about ? `, about: ${short(String(about))}` : ''}. ${complete ? `Every part was read (${whole}, ${n.parts} parts).` : 'Not everything was read.'}${n.merged ? ' The notes were shortened to fit, so for a detail look it up with read_document.' : ''}${tell()}\nThese are notes for you, not the answer. Now write what the user asked for, ordered by subject, and name the ${word === 'part' ? 'section' : word} for what matters most. Points with ! are the important ones: use all of them, and only touch on the rest.\n\n${n.text || 'Nothing in it has to do with that.'}`;
@@ -561,7 +561,7 @@ export function documentTools(write: ReturnType<typeof saver>, { chat, viewer, s
         const to = await target(save_as, file, 'pdf');
         if (!marks.length && !stamps.length) throw new ToolError('Give marks, stamps, or both.');
         const images = await Promise.all((stamps as { image?: string }[]).map((s) => (s?.image ? resolvePath(String(s.image)) : undefined)));
-        for (const i of images) if (i && !/\.(png|jpe?g)$/i.test(i)) throw new ToolError('Ember can stamp PNG and JPEG pictures only.');
+        for (const i of images) if (i && !/\.(png|jpe?g)$/i.test(i)) throw new ToolError('Cinderpanda can stamp PNG and JPEG pictures only.');
         return draft(`Checking ${basename(file)}`, [file, ...images.filter((i) => i !== undefined)], async () => {
           let data = await load(file);
           let n = await count(data, signal);

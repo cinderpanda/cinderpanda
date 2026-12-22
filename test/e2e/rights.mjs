@@ -5,18 +5,18 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { EMBER_EXE } from '../../scripts/brand.mjs';
+import { APP_EXE } from '../../scripts/brand.mjs';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-rights-')) } });
+const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-rights-')) } });
 const page = await app.firstWindow();
 const problems = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push(String(e)));
 const shot = async (n) => { await page.waitForTimeout(300); await page.screenshot({ path: join(shots, `${n}.png`) }); };
-const rules = () => page.evaluate(async () => (await window.ember.call('bootstrap')).ok.permissions.rules);
+const rules = () => page.evaluate(async () => (await window.cinderpanda.call('bootstrap')).ok.permissions.rules);
 try {
   await settle(page);
   page.setDefaultTimeout(10_000);
@@ -27,7 +27,7 @@ try {
   const group = (name) => now.locator(`.${name} li`).allInnerTexts();
   const row = (name) => page.locator('.ops .field', { hasText: name }).locator('select');
   await now.scrollIntoViewIfNeeded();
-  assert.deepEqual(await group('asks'), ['Delete things in the place', 'Make things with Roblox\'s AI', 'Save the place', 'Upload to Roblox and change live games', 'Open and close places', 'Code Ember can\'t check, plugins and unknown tools']);
+  assert.deepEqual(await group('asks'), ['Delete things in the place', 'Make things with Roblox\'s AI', 'Save the place', 'Upload to Roblox and change live games', 'Open and close places', 'Code Cinderpanda can\'t check, plugins and unknown tools']);
   assert.deepEqual(await group('never'), ['Change these permissions or ask Studio for more']);
   await shot('1-now');
 
@@ -63,11 +63,11 @@ try {
   await now.locator('.never li', { hasText: 'Insert things' }).waitFor();
   assert.equal(await risk.count(), 0, 'being stricter needs no warning');
   await shot('3-changed');
-  const direct = await page.evaluate(async () => window.ember.call('savePermissions', { rules: { 'roblox.save': 'allow' } }));
+  const direct = await page.evaluate(async () => window.cinderpanda.call('savePermissions', { rules: { 'roblox.save': 'allow' } }));
   assert.match(direct.error, /accept the warning/);
   console.log('ok  allowing, forbidding, and the core insists on the warning too');
 
-  await page.evaluate(() => window.ember.call('saveSettings', { language: 'de' }));
+  await page.evaluate(() => window.cinderpanda.call('saveSettings', { language: 'de' }));
   await page.reload(); // the window reads the language when it starts
   await page.locator('.composer').waitFor();
   await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();

@@ -25,7 +25,7 @@ test('a fact the user told is kept, apart from its chat', async () => {
   await remember('btw I work on a Roblox game called Lava Tower', 'Works on a Roblox game called Lava Tower', 'project');
   store.deleteConversation('chat');
   const [m] = memories.list();
-  assert.deepEqual([m.text, m.kind, m.by, m.from], ['Works on a Roblox game called Lava Tower', 'project', 'ember', 'chat']);
+  assert.deepEqual([m.text, m.kind, m.by, m.from], ['Works on a Roblox game called Lava Tower', 'project', 'cinderpanda', 'chat']);
 });
 
 test('what a page or file says is not remembered, and neither are keys', async () => {
@@ -85,7 +85,7 @@ test('a newer version replaces the old one, but never what the user wrote by han
   const own = memories.save({ text: 'Uses Windows 11 on the laptop', kind: 'setup' });
   await remember('I use Windows 12 on the laptop', 'Uses Windows 12 on the laptop', 'setup', 't3');
   assert.ok(memories.list().some((m) => m.id === own.id && m.text.includes('11')));
-  // Correcting a memory of Ember's makes it the user's own.
+  // Correcting a memory of Cinderpanda's makes it the user's own.
   const game = memories.list().find((m) => m.text.includes('Lava'))!;
   memories.save({ id: game.id, text: 'Roblox game Lava Tower has 13 stages' });
   await remember('My Roblox game Lava Tower has 14 stages', 'Roblox game Lava Tower has 14 stages', 'fact', 't4');
@@ -96,7 +96,7 @@ test('a newer version replaces the old one, but never what the user wrote by han
 });
 
 test('deleted words are gone from the file too', () => {
-  const file = join(tempDir(), 'ember.db');
+  const file = join(tempDir(), 'cinderpanda.db');
   const store = new Store(file);
   const memories = new Memories(store, () => {});
   const marked = memories.save({ text: 'Marzipanschwein is the code name' });

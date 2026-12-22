@@ -52,7 +52,7 @@ export class OllamaProvider implements Provider {
     const res = await fetch(`${this.base}/api/tags`, { signal: AbortSignal.timeout(3000) });
     return ((await res.json()) as { models: Tag[] }).models;
   }
-  // Ollama can also list models that run on its paid cloud. Ember never uses those.
+  // Ollama can also list models that run on its paid cloud. Cinderpanda never uses those.
   private async tags(): Promise<Tag[]> { return (await this.listed()).filter((m) => !remote(m)); }
 
   // What the user should put right about Ollama itself. Looked at again after a minute.
@@ -74,9 +74,9 @@ export class OllamaProvider implements Provider {
 
   // Downloads a model from Ollama's library. Stopping keeps what was loaded, so it can continue later.
   async pull(model: string, signal: AbortSignal, onProgress: (status: string, percent?: number) => void) {
-    parseModel(model); // refuses cloud models and servers Ember doesn't know
+    parseModel(model); // refuses cloud models and servers Cinderpanda doesn't know
     const res = await fetch(`${this.base}/api/pull`, { method: 'POST', signal, body: JSON.stringify({ model, stream: true }) })
-      .catch((e) => { throw signal.aborted ? e : new Error('Ember could not reach Ollama. Open it from the Start menu.'); });
+      .catch((e) => { throw signal.aborted ? e : new Error('Cinderpanda could not reach Ollama. Open it from the Start menu.'); });
     if (!res.ok || !res.body) throw new Error(safeError(await res.text()) || res.statusText);
     const layers = new Map<string, { total: number; completed: number }>();
     let done = false;
@@ -202,9 +202,9 @@ export class OllamaProvider implements Provider {
         if (begun) throw new TooMuch('The local model stopped in the middle of its reply and did not go on.', true);
         throw await this.loaded(req.model) === false
           ? new TooMuch('The local model could not be loaded in time. This PC probably has too little free memory for it. Close other heavy programs, or go on with a smaller model.', true)
-          : new TooMuch('The local model took too long to read the request, so Ember stopped waiting. It is probably too large to run well on this PC.', true);
+          : new TooMuch('The local model took too long to read the request, so Cinderpanda stopped waiting. It is probably too large to run well on this PC.', true);
       }
-      if (!hooks.signal.aborted && err instanceof TypeError) throw new Error('Ember could not reach Ollama. Open it from the Start menu, then choose Continue.');
+      if (!hooks.signal.aborted && err instanceof TypeError) throw new Error('Cinderpanda could not reach Ollama. Open it from the Start menu, then choose Continue.');
       throw err;
     } finally {
       clearInterval(watch);

@@ -2,7 +2,7 @@
 import type { Settings } from '../shared/types.ts';
 import { activeTheme, themeVars, typeVars } from './theme.ts';
 
-const KEY = 'ember-look';
+const KEY = 'cinderpanda-look';
 const put = (vars: Record<string, string>) => { for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v); };
 
 export function applyLook(s: Settings, dark: boolean) {

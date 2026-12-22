@@ -1,6 +1,6 @@
-// Relay mode: the user carries messages between Ember and an AI website by hand.
+// Relay mode: the user carries messages between Cinderpanda and an AI website by hand.
 //
-// Ember never touches the site. It prepares a message, the user pastes and sends it, then uses
+// Cinderpanda never touches the site. It prepares a message, the user pastes and sends it, then uses
 // the site's own copy button. Each message has a one-time code that the reply must repeat, so
 // other things the user copies are never mistaken for a reply.
 import { randomInt } from 'node:crypto';
@@ -20,7 +20,7 @@ export const RELAY_SITES: RelaySite[] = [
   { id: 'claude', name: 'Claude', url: 'https://claude.ai/new' },
 ];
 
-const END = '=== end of message from Ember ===';
+const END = '=== end of message from Cinderpanda ===';
 const RESULT_CHARS = 8_000;
 
 interface Pending { code: string; req: TurnRequest; fresh: boolean; site: RelaySite; resolve(r: TurnResult): void; hooks: TurnHooks }
@@ -116,7 +116,7 @@ export class RelayProvider implements Provider {
     const { req, fresh, site, code } = p;
     const thread = this.threads.get(`${req.conversationId}:${site.id}`);
     const body = this.part(p).map((m) => write(m.entry)).join('\n\n');
-    const reminder = `Reply code: ${code}. Finish your reply with a line that says [ember:CODE:done] or [ember:CODE:continue], with CODE replaced by the reply code.`;
+    const reminder = `Reply code: ${code}. Finish your reply with a line that says [cinderpanda:CODE:done] or [cinderpanda:CODE:continue], with CODE replaced by the reply code.`;
     if (fresh) {
       return [req.system, ...req.skills.map(skillText), this.protocol.replace('{{tools}}', () => req.tools.map(describe).join('\n\n')), '# Conversation', body, reminder, END].filter(Boolean).join('\n\n');
     }
@@ -136,7 +136,7 @@ export class RelayProvider implements Provider {
       return { accepted: true };
     }
     const p = this.pending.get(taskId);
-    if (!p) return { accepted: false, reason: 'Ember is not waiting for a reply here.' };
+    if (!p) return { accepted: false, reason: 'Cinderpanda is not waiting for a reply here.' };
     const result = parseReply(raw, p.code, p.req.tools, manual);
     if ('reason' in result) return { accepted: false, reason: result.reason };
     p.resolve(result);
@@ -145,7 +145,7 @@ export class RelayProvider implements Provider {
 }
 
 const newCode = () => Array.from({ length: 5 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
-const testMessage = (t: Test) => `This is a connection test from Ember, an app on my PC. Please reply with two lines and nothing else.\n\nLine 1: Hello from ${t.site.name}\nLine 2: [ember:CODE:done], with CODE replaced by ${t.code}\n\n${END}`;
+const testMessage = (t: Test) => `This is a connection test from Cinderpanda, an app on my PC. Please reply with two lines and nothing else.\n\nLine 1: Hello from ${t.site.name}\nLine 2: [cinderpanda:CODE:done], with CODE replaced by ${t.code}\n\n${END}`;
 
 interface Thread { seq: number; tools: Set<string>; skills: Set<string> }
 
@@ -153,7 +153,7 @@ function write(m: ModelMessage): string {
   if (m.role === 'user') return `## User\n${m.content}`;
   if (m.role === 'tool') return `## Result of ${m.name}\n${clip(m.content, RESULT_CHARS)}`;
   const calls = (m.toolCalls ?? []).map((c) => `(used ${c.name}: ${clip(JSON.stringify(c.args), 600)})`).join('\n');
-  return `## Ember (earlier reply)\n${[m.content, calls].filter(Boolean).join('\n')}`;
+  return `## Cinderpanda (earlier reply)\n${[m.content, calls].filter(Boolean).join('\n')}`;
 }
 
 function describe(t: ToolSpec): string {
@@ -161,11 +161,11 @@ function describe(t: ToolSpec): string {
   return [`${t.name}: ${t.description}`, ...args].join('\n');
 }
 
-const MARKER = /\\?\[\s*ember:([a-z0-9]{5}):(done|continue)\s*\\?\]/gi;
+const MARKER = /\\?\[\s*cinderpanda:([a-z0-9]{5}):(done|continue)\s*\\?\]/gi;
 
 export function parseReply(raw: string, code: string, tools: ToolSpec[], manual: boolean): TurnResult | { reason: string } {
   let text = raw.replace(/\r\n?/g, '\n');
-  // Someone may copy the whole page, including the message Ember wrote.
+  // Someone may copy the whole page, including the message Cinderpanda wrote.
   const echo = text.lastIndexOf(END);
   if (echo >= 0) text = text.slice(echo + END.length);
 

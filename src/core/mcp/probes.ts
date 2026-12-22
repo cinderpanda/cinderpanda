@@ -1,4 +1,4 @@
-// Ember's own pieces of Luau. They are fixed, so what they do is known: all but `wrap` and
+// Cinderpanda's own pieces of Luau. They are fixed, so what they do is known: all but `wrap` and
 // `switchOff` only look. Values go in as Luau strings, never as code.
 
 // A Luau string that can hold anything without ending too early.

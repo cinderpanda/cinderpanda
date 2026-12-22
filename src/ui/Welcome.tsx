@@ -39,7 +39,7 @@ export function Welcome({ settings, current, onSave, onUse, onClose }: Props) {
         <div className="welcome-body">
           {stage === 'hello' && (
             <>
-              <h2 id="welcome-title" tabIndex={-1}>{t('Hi, I\'m Ember')}</h2>
+              <h2 id="welcome-title" tabIndex={-1}>{t('Hi, I\'m Cinderpanda')}</h2>
               <p>{t('I can answer questions, work on this PC, browse the web and build in Roblox Studio. Let\'s set me up together. It takes about two minutes, and you can change everything later.')}</p>
               <h4>{t('Which language do you prefer?')}</h4>
               <div className="languages" role="radiogroup" aria-label={t('Language')}>
@@ -103,7 +103,7 @@ export function Welcome({ settings, current, onSave, onUse, onClose }: Props) {
 }
 
 const LEVEL = { good: 0, tight: 1, slow: 2, no: 3 };
-// Only models that can use tools, because Ember is not much without them.
+// Only models that can use tools, because Cinderpanda is not much without them.
 export const recommend = (lib: ModelLibrary): ModelCard[] => lib.cards.filter((c) => c.provider === 'ollama' && c.caps.tools && c.fit && LEVEL[c.fit.level] < 2)
   .sort((a, b) => Number(!!b.ready) - Number(!!a.ready) || LEVEL[a.fit!.level] - LEVEL[b.fit!.level] || Number(!!b.tested) - Number(!!a.tested) || (b.sizeGb ?? 0) - (a.sizeGb ?? 0)).slice(0, 3);
 
@@ -183,7 +183,7 @@ function Key({ current, onUse }: { current: Target; onUse(x: Target): void }) {
         </>
       ) : (
         <>
-          <p>{t('Paste a key from a provider. Ember tests it and stores it encrypted. Using it may cost money at the provider.')}</p>
+          <p>{t('Paste a key from a provider. Cinderpanda tests it and stores it encrypted. Using it may cost money at the provider.')}</p>
           <AddKey onDone={setDone} />
         </>
       )}

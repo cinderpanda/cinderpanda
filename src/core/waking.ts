@@ -10,7 +10,7 @@ export type Presence = 'ready' | 'away' | 'off' | undefined;
 const SLOW_MS = 8000; // before this, silence is normal and needs no explanation
 
 export class Waking {
-  private used = new Set<string>(); // models that have answered since Ember started
+  private used = new Set<string>(); // models that have answered since Cinderpanda started
   private lost = new Set<string>(); // models whose last request broke off
 
   answered(target: string) { this.used.add(target); this.lost.delete(target); }

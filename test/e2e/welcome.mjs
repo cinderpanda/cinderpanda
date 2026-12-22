@@ -6,21 +6,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { acceptTerms } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const start = async () => {
-  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile } });
+  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
   page.setDefaultTimeout(15_000);
+  await acceptTerms(page);
   await page.locator('.composer').waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860));
   return { app, page };
 };
 const shot = (page, n) => page.screenshot({ path: join(shots, `welcome-${n}.png`) });
-const call = async (page, method, arg) => { const r = await page.evaluate(([x, y]) => window.ember.call(x, y), [method, arg]); if (!r || 'error' in r) throw new Error(`${method}: ${r?.error}`); return r.ok; };
+const call = async (page, method, arg) => { const r = await page.evaluate(([x, y]) => window.cinderpanda.call(x, y), [method, arg]); if (!r || 'error' in r) throw new Error(`${method}: ${r?.error}`); return r.ok; };
 let { app, page } = await start();
 const welcome = () => page.locator('.welcome-dialog');
 const next = () => welcome().locator('footer .primary').click();
@@ -87,7 +89,7 @@ try {
   await page.locator('dialog.settings').getByRole('button', { name: 'General' }).click();
   await page.waitForTimeout(300);
   await shot(page, '7-settings');
-  await page.getByRole('button', { name: 'While Ember works' }).click();
+  await page.getByRole('button', { name: 'While Cinderpanda works' }).click();
   await walk('part', 3);
   await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.tour').waitFor({ state: 'detached' });

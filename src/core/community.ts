@@ -43,7 +43,7 @@ async function read(res: Response, most: number): Promise<Buffer> {
   let size = 0;
   if (res.body) for await (const part of res.body as unknown as AsyncIterable<Uint8Array>) {
     size += part.length;
-    if (size > most) throw new Error('GitHub sent more than Ember accepts for a skill.'); // leaving the loop ends the transfer
+    if (size > most) throw new Error('GitHub sent more than Cinderpanda accepts for a skill.'); // leaving the loop ends the transfer
     parts.push(part);
   }
   return Buffer.concat(parts);
@@ -53,11 +53,11 @@ async function get(way: Way, path: string, accept: string, most: number, missing
   let res: Response;
   const signal = AbortSignal.timeout(20_000);
   try {
-    res = await pinnedFetch(way)(way.base + path, { signal, headers: { accept, 'user-agent': 'Ember' } });
+    res = await pinnedFetch(way)(way.base + path, { signal, headers: { accept, 'user-agent': 'Cinderpanda' } });
     if (res.ok) return await read(res, most);
   } catch (e) {
     if (e instanceof TypeError && String((e.cause as Error | undefined)?.message).includes('redirect')) throw new Error('This repository was moved or renamed. Open it in your browser and use its new link.');
-    if (e instanceof TypeError || signal.aborted) throw new Error('Ember could not reach GitHub. Check your internet connection and try again.');
+    if (e instanceof TypeError || signal.aborted) throw new Error('Cinderpanda could not reach GitHub. Check your internet connection and try again.');
     throw e;
   }
   await res.body?.cancel().catch(() => {});
@@ -72,9 +72,9 @@ export async function load(place: Place, github: GitHub = GITHUB): Promise<{ fil
   const root = `/repos/${place.owner}/${place.repo}`;
   const inner = place.path.map((p) => `/${encodeURIComponent(p)}`).join('');
   const commit = (await get(github.api, `${root}/commits/${place.ref ?? 'HEAD'}`, 'application/vnd.github.sha', 1000, place.ref ? 'GitHub has no public repository or branch at this address.' : 'GitHub has no public repository at this address.')).toString('utf8').trim();
-  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('Ember did not understand GitHub\'s answer.');
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('Cinderpanda did not understand GitHub\'s answer.');
   let list: { name: string; type: string; size: number; sha: string }[];
-  try { list = JSON.parse((await get(github.api, `${root}/contents${inner}?ref=${commit}`, 'application/vnd.github+json', MAX_LIST, 'This folder is not in the repository.')).toString('utf8')); } catch (e) { throw e instanceof SyntaxError ? new Error('Ember did not understand GitHub\'s answer.') : e; }
+  try { list = JSON.parse((await get(github.api, `${root}/contents${inner}?ref=${commit}`, 'application/vnd.github+json', MAX_LIST, 'This folder is not in the repository.')).toString('utf8')); } catch (e) { throw e instanceof SyntaxError ? new Error('Cinderpanda did not understand GitHub\'s answer.') : e; }
   if (!Array.isArray(list)) throw new Error('Use the link to the repository or to a folder in it, not to a file or another page.');
   const files: Package = new Map();
   const problems: string[] = [];
@@ -98,7 +98,7 @@ export class Community {
   private names: Names;
   private records: Records;
   private github: GitHub;
-  private found = new Map<string, Found>(); // only until Ember closes
+  private found = new Map<string, Found>(); // only until Cinderpanda closes
   constructor(dataDir: string, names: Names, records: Records, github = GITHUB) { this.dataDir = dataDir; this.names = names; this.records = records; this.github = github; }
 
   private record(name: string): CommunityRecord | undefined { const all = this.records.get(); return Object.hasOwn(all, name) ? all[name] : undefined; }

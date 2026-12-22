@@ -16,10 +16,10 @@ export const CONNECTION_OPS: Record<SkillConnection, Op[]> = {
   'roblox-studio': (Object.keys(OPS) as Op[]).filter((op) => op.startsWith('roblox.')),
 };
 
-// Where to look in Ember's code, as the guide names it.
+// Where to look in Cinderpanda's code, as the guide names it.
 export const CODE_FILES = ['src/core/skills.ts', 'src/shared/skills.ts', 'src/core/toolbox.ts', 'src/core/guard/guard.ts'] as const;
 
-// The example of the guide, and a message that makes Ember load it.
+// The example of the guide, and a message that makes Cinderpanda load it.
 export const EXAMPLE_NAME = 'meeting-notes';
 export const EXAMPLE_SKILL = `---
 name: ${EXAMPLE_NAME}

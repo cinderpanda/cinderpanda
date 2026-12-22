@@ -9,22 +9,23 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
-import { settle } from './settle.mjs';
+import { acceptTerms, settle } from './settle.mjs';
 
 const [shots, local] = process.argv.slice(2);
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 let app;
 let page;
 const start = async () => {
-  app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile } });
+  app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
+  await acceptTerms(page);
   await page.locator('.composer').waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860));
 };
 const shot = (n) => page.waitForTimeout(250).then(() => page.screenshot({ path: join(shots, `control-${n}.png`) }));
-const call = async (method, args = {}) => { const r = await page.evaluate(([m, a]) => window.ember.call(m, a), [method, args]); if ('error' in r) throw new Error(r.error); return r.ok; };
+const call = async (method, args = {}) => { const r = await page.evaluate(([m, a]) => window.cinderpanda.call(m, a), [method, args]); if ('error' in r) throw new Error(r.error); return r.ok; };
 const ok = (s) => console.log('ok', s);
 const close = () => page.getByRole('button', { name: 'Close settings' }).click();
 const menu = page => page.locator('[data-tour=model] .picker-button').first();
@@ -32,7 +33,7 @@ try {
   await start();
   await settle(page);
   await app.close();
-  const file = [join(profile, 'data', 'ember.db'), join(profile, 'ember.db')].find((f) => { try { new DatabaseSync(f, { readOnly: true }).close(); return true; } catch { return false; } });
+  const file = [join(profile, 'data', 'cinderpanda.db'), join(profile, 'cinderpanda.db')].find((f) => { try { new DatabaseSync(f, { readOnly: true }).close(); return true; } catch { return false; } });
   const db = new DatabaseSync(file);
   const at = Date.now();
   const model = (id, label, efforts, access) => ({ id, label, tools: true, vision: true, efforts, sure: true, access });
@@ -46,6 +47,7 @@ try {
 
   // A locked model is listed, explains itself and can't be chosen.
   await menu(page).click();
+  await page.getByRole('button', { name: /Stand-in Neon/ }).waitFor(); // the list is there, and with it the model's proper name on the button
   const before = await menu(page).innerText();
   await page.getByRole('button', { name: /Stand-in Neon/ }).click();
   await page.getByText(/does not offer this model on the plan of your key/).waitFor();
@@ -70,7 +72,7 @@ try {
   assert.match(await menu(page).innerText(), /Stand-in Low/, 'with a key, the website entry uses it');
   await menu(page).click();
   await page.getByRole('menuitemradio', { name: /DeepSeek/ }).click();
-  await page.getByText('DeepSeek needs an API key to work inside Ember').waitFor();
+  await page.getByText('DeepSeek needs an API key to work inside Cinderpanda').waitFor();
   assert.equal(await page.getByRole('radio', { name: 'DeepSeek' }).getAttribute('aria-checked'), 'true');
   await shot('3-website-key');
   await page.getByLabel('API key', { exact: true }).fill('sk-ant-api03-madeupmadeupmadeup');
@@ -113,15 +115,15 @@ try {
   await close();
 
   if (local) {
-    await page.evaluate(() => window.ember.call('saveSettings', { reasoning: true }));
+    await page.evaluate(() => window.cinderpanda.call('saveSettings', { reasoning: true }));
     await page.reload();
     await page.locator('.composer').waitFor();
     const ask = async (text, depth) => {
-      await page.evaluate(([model, depth]) => window.ember.call('saveSettings', { provider: 'ollama', model, depth }), [local, depth]);
+      await page.evaluate(([model, depth]) => window.cinderpanda.call('saveSettings', { provider: 'ollama', model, depth }), [local, depth]);
       await page.reload();
       await page.locator('.composer').waitFor();
       await page.waitForFunction(() => document.querySelector('[data-tour=model] .picker-button').textContent.length > 3);
-      await page.getByLabel('Message Ember').fill(text);
+      await page.getByLabel('Message Cinderpanda').fill(text);
       await page.keyboard.press('Enter');
       await page.getByRole('timer').waitFor();
     };

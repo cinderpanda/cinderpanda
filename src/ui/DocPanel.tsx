@@ -53,10 +53,10 @@ export function DocPanel({ documents, selected, go, task, wide, onSelect, onClos
           <button className="icon" disabled={nearest === ZOOMS.length - 1} onClick={() => setZoom(ZOOMS[nearest + 1]!)} aria-label={t('Zoom in')} title={t('Zoom in')}><ZoomIn size={16} /></button>
         </div>
       )}
-      {doc ? <Pages key={doc.id} doc={doc} zoom={zoom} go={go?.id === doc.id ? go : undefined} onPage={setPage} /> : <div className="browser-area"><p>{t('Ask Ember to open a PDF, and it appears here.')}</p></div>}
+      {doc ? <Pages key={doc.id} doc={doc} zoom={zoom} go={go?.id === doc.id ? go : undefined} onPage={setPage} /> : <div className="browser-area"><p>{t('Ask Cinderpanda to open a PDF, and it appears here.')}</p></div>}
       <footer className="browser-foot" aria-live="polite">
         {step ? <><span className={step.status === 'running' ? 'shimmer' : ''}>{step.status === 'waiting' ? t('Waiting for you in the chat: {0}', tc(step.title)) : tc(step.title)}</span><button onClick={onStop}><Square size={12} fill="currentColor" />{t('Stop')}</button></>
-          : <span><FileText size={14} />{t('For reading only. Ember shows pictures of the pages.')}</span>}
+          : <span><FileText size={14} />{t('For reading only. Cinderpanda shows pictures of the pages.')}</span>}
       </footer>
     </section>
   );
@@ -113,7 +113,7 @@ function Pages({ doc, zoom, go, onPage }: { doc: OpenDocument; zoom: number; go?
   // The place being read: a page, and how far down it. It stays when the panel gets wider, when
   // zooming, and when the pages turn out to have another shape than expected.
   const place = useRef({ page: 1, part: 0 });
-  const moved = useRef(0); // where Ember itself scrolled to, which is not the user's doing
+  const moved = useRef(0); // where Cinderpanda itself scrolled to, which is not the user's doing
   const restore = () => {
     const box = area.current!;
     const el = box.querySelector<HTMLElement>(`[data-page="${Math.min(place.current.page, doc.pages)}"]`);

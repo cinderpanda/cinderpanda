@@ -1,4 +1,4 @@
-// Local models worth offering, chosen for Ember's work: following instructions, using tools, code.
+// Local models worth offering, chosen for Cinderpanda's work: following instructions, using tools, code.
 // Sizes and quantization are from Ollama's registry (December 2026). What a model can do is
 // replaced by what Ollama itself reports once the model is installed.
 import type { Caps, Category } from '../../shared/types.ts';
@@ -17,7 +17,7 @@ export const CATALOG: CatalogEntry[] = [
     categories: ['general', 'fast', 'lightweight'],
     strengths: 'Quick, light and dependable at simple tool use: system questions, short texts, small edits.',
     limits: 'States wrong facts with confidence and loses track in long tasks. Not for real coding.',
-    tested: 'Tested with Ember: simple tool tasks in English and Polish.',
+    tested: 'Tested with Cinderpanda: simple tool tasks in English and Polish.',
   },
   {
     model: 'qwen3.5:9b', label: 'Qwen 3.5 9B', maker: 'Alibaba', params: '9B', quant: 'Q4_K_M', sizeGb: 6.6, context: 262 * K, caps: caps('trv'),

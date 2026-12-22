@@ -25,7 +25,7 @@ export class Viewer {
     return doc;
   }
 
-  // Ember saved this file again, so what is on screen is out of date.
+  // Cinderpanda saved this file again, so what is on screen is out of date.
   async changed(path: string) {
     for (const d of this.docs.filter((x) => x.path.toLowerCase() === path.toLowerCase())) {
       try { d.pages = await this.count(d.path); } catch { continue; }
@@ -38,7 +38,7 @@ export class Viewer {
 
   async pictures(id: string, pages: number[], width: number): Promise<PagePicture[]> {
     const doc = this.docs.find((d) => d.id === id);
-    if (!doc) throw new Error('This PDF is not open any more. Ask Ember to open it again.');
+    if (!doc) throw new Error('This PDF is not open any more. Ask Cinderpanda to open it again.');
     const wanted = pages.filter((p) => Number.isInteger(p) && p >= 1 && p <= doc.pages).slice(0, 6);
     return (await pdf('draw', { data: await this.data(doc.path), pages: wanted, width: Math.min(2400, Math.max(200, Math.round(width))) }, { ms: 45_000 })).images;
   }

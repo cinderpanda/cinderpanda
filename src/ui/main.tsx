@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.tsx';
+import { Start } from './Start.tsx';
 import './fonts.ts';
 import { applyRemembered } from './look.ts';
 import './styles/base.css';
@@ -9,4 +9,4 @@ import './styles/settings.css';
 import './styles/panels.css';
 
 applyRemembered();
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><Start /></StrictMode>);

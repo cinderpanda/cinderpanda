@@ -1,4 +1,4 @@
-// The cloud AI providers Ember knows, and how a key is matched to one. No key is ever stored here.
+// The cloud AI providers Cinderpanda knows, and how a key is matched to one. No key is ever stored here.
 
 // chat: the OpenAI chat format almost everyone speaks. responses: OpenAI's newer one. anthropic: Claude's own.
 export type Protocol = 'chat' | 'responses' | 'anthropic';
@@ -16,7 +16,7 @@ export const CLOUD: CloudProvider[] = [
   { id: 'anthropic', label: 'Anthropic', base: 'https://api.anthropic.com', protocol: 'anthropic', keys: 'https://platform.claude.com/settings/keys', site: 'claude', sure: /^sk-ant-/ },
   { id: 'gemini', label: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', protocol: 'chat', keys: 'https://aistudio.google.com/apikey', site: 'gemini', sure: /^(AIza|AQ\.)/, note: 'On the free tier, Google may use what you send to improve its products. In the EU, its terms ask apps to use the paid tier.' },
   { id: 'deepseek', label: 'DeepSeek', base: 'https://api.deepseek.com', protocol: 'chat', keys: 'https://platform.deepseek.com/api_keys', site: 'deepseek', maybe: /^sk-[0-9a-f]{32}$/ },
-  { id: 'openrouter', label: 'OpenRouter', base: 'https://openrouter.ai/api/v1', protocol: 'chat', keys: 'https://openrouter.ai/settings/keys', sure: /^sk-or-/, note: 'Has models that cost nothing, with a daily limit. Ember marks them as free.' },
+  { id: 'openrouter', label: 'OpenRouter', base: 'https://openrouter.ai/api/v1', protocol: 'chat', keys: 'https://openrouter.ai/settings/keys', sure: /^sk-or-/, note: 'Has models that cost nothing, with a daily limit. Cinderpanda marks them as free.' },
   { id: 'kimi', label: 'Kimi', base: 'https://api.moonshot.ai/v1', protocol: 'chat', keys: 'https://platform.kimi.ai/console/api-keys', site: 'kimi', maybe: /^sk-[A-Za-z0-9]{40,60}$/, note: 'Needs credit in your Kimi account. A key from platform.kimi.com, the Chinese site, does not work here.' },
   { id: 'qwen', label: 'Qwen', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', protocol: 'chat', keys: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key', site: 'qwen', maybe: /^sk-[0-9a-f]{32}$/, note: 'This is for keys from the Singapore region of Alibaba Cloud Model Studio. New accounts there get a free allowance for some models. Turn on "Free Quota Only" there, and nothing is charged when it runs out.' },
   { id: 'mistral', label: 'Mistral', base: 'https://api.mistral.ai/v1', protocol: 'chat', keys: 'https://console.mistral.ai/api-keys', maybe: /^[A-Za-z0-9]{32}$/, note: 'The free mode of Mistral does not include its API. A key from it is refused until you add a payment method.' },
@@ -48,7 +48,7 @@ export const lockText = (kind: LockKind, label: string): string => ({
   gone: `Locked: ${label} does not give your key this model. It may need a higher plan, or it is no longer offered.`,
 }[kind]);
 
-// unknown: the provider has no way to tell an app. Then Ember says so and checks each model instead.
+// unknown: the provider has no way to tell an app. Then Cinderpanda says so and checks each model instead.
 export type TierLevel = 'free' | 'paid' | 'pro' | 'empty' | 'unknown';
 export interface Tier { level: TierLevel; why: string; detail?: string }
 export const TIER_LABEL: Record<TierLevel, string> = { free: 'Free plan', paid: 'Paid plan', pro: 'Pro plan', empty: 'No credit', unknown: 'Plan not reported' };
@@ -87,13 +87,13 @@ export interface CloudConnection {
   ok?: boolean;
   detail?: string;
   tier?: Tier;
-  checking?: boolean; // only while Ember tries out which models the key may use. Never stored
+  checking?: boolean; // only while Cinderpanda tries out which models the key may use. Never stored
 }
 export interface CloudModel {
   id: string; label: string; context?: number; out?: number; // in tokens: taken in, and written at most
   tools: boolean; vision: boolean;
   efforts: import('./thinking.ts').Effort[];
-  sure: boolean; // the provider itself stated what the model can do. Otherwise it is Ember's estimate
+  sure: boolean; // the provider itself stated what the model can do. Otherwise it is Cinderpanda's estimate
   free?: boolean;
   price?: [number, number]; // dollars per million tokens, in and out
   created?: number;

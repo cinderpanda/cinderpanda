@@ -1,6 +1,6 @@
 // Documents the user attached to a message.
 //
-// Ember keeps its own copy of each, so a chat still works when the original moves or changes. The
+// Cinderpanda keeps its own copy of each, so a chat still works when the original moves or changes. The
 // model knows a copy as attached/<name>. That name works only in the chat it was attached to and only
 // for reading, so there is nothing to ask the user about. Changing the original goes through the
 // guard like any other file.
@@ -39,9 +39,9 @@ export class Attached {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('That is not a document of this chat.');
     return what === 'file' ? join(this.dir, id) : join(this.dir, `${id}.${what}`);
   }
-  // Checks that Ember can really read it, so a problem shows before the message is sent.
+  // Checks that Cinderpanda can really read it, so a problem shows before the message is sent.
   async add(name: string, data: Uint8Array, origin?: string): Promise<DocRef> {
-    if (data.length > MOST) throw new Error(`${name} is too large to attach. Tell Ember where it is and ask to read it instead.`);
+    if (data.length > MOST) throw new Error(`${name} is too large to attach. Tell Cinderpanda where it is and ask to read it instead.`);
     if (!data.length) throw new Error(`${name} is empty.`);
     const id = randomUUID();
     const path = join(this.at(id, 'file'), safe(String(name)));
@@ -55,7 +55,7 @@ export class Attached {
       return bare(doc);
     } catch (e) {
       await this.remove([{ id }]);
-      throw (e as Error).name === 'TimeoutError' ? new Error(`Reading ${name} took too long. Tell Ember where it is and ask to read it instead.`) : e;
+      throw (e as Error).name === 'TimeoutError' ? new Error(`Reading ${name} took too long. Tell Cinderpanda where it is and ask to read it instead.`) : e;
     }
   }
   // The documents of a message. Two with the same name in one chat would be mixed up, so a later one gets a number.

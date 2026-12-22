@@ -45,7 +45,7 @@ export async function testLocal(provider: Provider, preferred?: string): Promise
 
 export async function testRoblox(roblox: RobloxStudio): Promise<SetupTest> {
   const s = await roblox.status(true);
-  const checks: Check[] = s.state === 'off' ? [{ label: 'Roblox Studio is switched on in Ember', ok: false, help: 'Switch it on under Settings, Connections.' }] : [...s.checks];
+  const checks: Check[] = s.state === 'off' ? [{ label: 'Roblox Studio is switched on in Cinderpanda', ok: false, help: 'Switch it on under Settings, Connections.' }] : [...s.checks];
   const look = roblox.tools(s).find((t) => t.name === 'roblox_get_studio_state');
   if (look) {
     try {
@@ -56,7 +56,7 @@ export async function testRoblox(roblox: RobloxStudio): Promise<SetupTest> {
   return result(checks, s.detail);
 }
 
-// Opens Ember's own test page, clicks its button and reads the result back.
+// Opens Cinderpanda's own test page, clicks its button and reads the result back.
 export async function testBrowser(host: Host, page: string): Promise<SetupTest> {
   const checks: Check[] = [];
   const run = async (label: string, work: () => Promise<string | void>) => {

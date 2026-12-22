@@ -1,4 +1,4 @@
-// What Ember remembers about the user from one chat to the next. Separate from any chat: deleting a
+// What Cinderpanda remembers about the user from one chat to the next. Separate from any chat: deleting a
 // chat keeps the memories, and deleting a memory keeps the chat. The user can read, change and
 // delete all of it, and switch it off.
 //
@@ -13,7 +13,7 @@ import { ToolError, type Tool } from './tools/types.ts';
 
 const MOST = 300; // in all
 const LONGEST = 300;
-const ALWAYS = 6; // wishes about how Ember works count in every chat
+const ALWAYS = 6; // wishes about how Cinderpanda works count in every chat
 const FITTING = 6;
 const SAVES_PER_TASK = 4;
 
@@ -110,14 +110,14 @@ export class Memories {
         if (all.some((m) => plain(m.text) === plain(clean))) throw new ToolError('This is already remembered.');
         const near = all.map((m) => { const w = words(m.text); return { m, same: shared(w, mine) / Math.max(1, w.size, mine.size) }; }).sort((a, b) => b.same - a.same)[0];
         // What the user wrote or changed by hand is only replaced by hand.
-        const replaces = near && near.same >= 0.7 && near.m.by === 'ember' ? near.m : undefined;
+        const replaces = near && near.same >= 0.7 && near.m.by === 'cinderpanda' ? near.m : undefined;
         if (!replaces && all.length >= MOST) throw new ToolError('The memory is full. Tell the user they can tidy it up in Settings, Memory.');
         return {
           title: `${replaces ? 'Updated a memory' : 'Remembered'}: ${clean}`, input: replaces ? `Before: ${replaces.text}` : undefined,
           ops: [], show: { note: '', preview: '', previewKind: 'text' },
           run: async () => {
             const now = Date.now();
-            this.store.saveMemory({ id: replaces?.id ?? randomUUID(), text: clean, kind: Object.hasOwn(MEMORY_KINDS, String(kind)) ? kind as MemoryKind : 'fact', by: 'ember', from: conversationId, createdAt: replaces?.createdAt ?? now, updatedAt: now });
+            this.store.saveMemory({ id: replaces?.id ?? randomUUID(), text: clean, kind: Object.hasOwn(MEMORY_KINDS, String(kind)) ? kind as MemoryKind : 'fact', by: 'cinderpanda', from: conversationId, createdAt: replaces?.createdAt ?? now, updatedAt: now });
             this.saved.set(taskId, (this.saved.get(taskId) ?? 0) + 1);
             this.changed();
             return 'Remembered. The user can see and delete it in Settings, Memory. Don\'t mention it unless they asked for it.';

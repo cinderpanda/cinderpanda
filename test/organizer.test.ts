@@ -18,7 +18,7 @@ async function place(files: Record<string, string>) {
   const at = (...n: string[]) => join(root, 'Mess', ...n);
   mkdirSync(at());
   for (const [n, text] of Object.entries(files)) { mkdirSync(join(at(n), '..'), { recursive: true }); writeFileSync(at(n), text); }
-  const data = join(root, 'ember-data');
+  const data = join(root, 'cinderpanda-data');
   const moves = new Moves(join(data, 'moves'));
   const tools = organizerTools(moves, data);
   const plan = async (name: string, args: Args) => tools.find((t) => t.name === name)!.plan(args);
@@ -39,9 +39,9 @@ test('a folder is sorted, every file is named for the guard, and it can all go b
   assert.match(textOf(await plan.run(signal, () => {})), /Moved or renamed 4 files[\s\S]*undo_moves/);
   assert.deepEqual(p.all(), ['Archives/c.zip', 'Dokumente/b.PDF', 'Other/noending', 'Pictures/a (2).jpg', 'Pictures/a.jpg', 'desktop.ini', 'game.lnk', 'half.crdownload', 'sub/x.jpg']);
   assert.equal(readFileSync(p.at('Pictures/a.jpg'), 'utf8'), 'old');
-  assert.match(await p.run('undo_moves'), /Put back 4 files[\s\S]*The 3 folders Ember had made for it are gone again/);
+  assert.match(await p.run('undo_moves'), /Put back 4 files[\s\S]*The 3 folders Cinderpanda had made for it are gone again/);
   assert.deepEqual(p.all(), before);
-  assert.ok(!existsSync(p.at('Archives')) && existsSync(p.at('Pictures')), 'only folders Ember made go away');
+  assert.ok(!existsSync(p.at('Archives')) && existsSync(p.at('Pictures')), 'only folders Cinderpanda made go away');
   await assert.rejects(p.plan('undo_moves', {}), /nothing to undo/);
 });
 
@@ -99,7 +99,7 @@ test('after a crash or with a file in use, the rest still goes back', async () =
   assert.equal(readFileSync(p.at('b.txt'), 'utf8') + readFileSync(p.at('T', 'b.txt'), 'utf8'), 'newb');
   await p.run('undo_moves');
   assert.equal(await p.moves.last(), undefined, 'what can\'t go back does not block older ones');
-  // Written down, but Ember stopped before it moved the second one.
+  // Written down, but Cinderpanda stopped before it moved the second one.
   const file = join(p.moves.dir, '9999999999999-x.json');
   writeFileSync(p.at('T', 'a.txt'), 'moved'); 
   const { rmSync } = await import('node:fs'); rmSync(p.at('a.txt'));
@@ -108,7 +108,7 @@ test('after a crash or with a file in use, the rest still goes back', async () =
   assert.equal(await p.moves.last(), undefined);
 });
 
-test('an overview measures everything but Ember\'s own data', async () => {
+test('an overview measures everything but Cinderpanda\'s own data', async () => {
   const p = await place({ 'big.mp4': 'v'.repeat(300_000), 'sub/deep/x.pdf': 'p'.repeat(2000) });
   mkdirSync(p.data); writeFileSync(join(p.data, 'secret-name.db'), 'x'.repeat(9999));
   const said = textOf(await (await folderOverview(p.data).plan({ folder: p.root })).run(signal, () => {}));

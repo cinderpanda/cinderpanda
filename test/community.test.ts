@@ -81,7 +81,7 @@ test('installing copies what was shown and leaves it off, even if the repository
   trusted[NAME] = mine()!.mark;
   assert.equal(c.list()[0]!.on, true);
 
-  const later = make(); // Ember was closed: listings are gone, the installed one still says what it is
+  const later = make(); // Cinderpanda was closed: listings are gone, the installed one still says what it is
   const [left, ...none] = later.list();
   assert.deepEqual([left!.state, left!.on, left!.source!.loaded, left!.source!.url, none.length], ['installed', true, false, URL1, 0]);
   assert.throws(() => later.install(left!.source!.id, true), /listing is gone/);
@@ -99,7 +99,7 @@ test('installing copies what was shown and leaves it off, even if the repository
 
 test('it can\'t take the name of a built-in, a reviewed or the user\'s own skill, or one from elsewhere', async () => {
   const x = await setup({ 'ann/notes': good(), 'bob/copy': good(), 'eve/fake': { ...good(), 'SKILL.md': SKILL.replace(`name: ${NAME}`, 'name: web-research') } });
-  assert.match((await x.c.check('https://github.com/eve/fake', true)).problems.join(), /Ember has a skill called web-research/);
+  assert.match((await x.c.check('https://github.com/eve/fake', true)).problems.join(), /Cinderpanda has a skill called web-research/);
   const { id } = await x.c.check(URL1, true);
   x.reviewed.add(NAME);
   assert.match((await x.c.check(URL1, true)).problems.join(), /There is a verified skill called meeting-notes/);
@@ -119,7 +119,7 @@ test('it can\'t take the name of a built-in, a reviewed or the user\'s own skill
 
 test('every problem with the files is named, and nothing gets listed', async () => {
   const { 'LICENSE': _no, ...rest } = good();
-  const { c, repos } = await setup({ 'ann/notes': { ...rest, 'SKILL.md': SKILL.replace('version: 1.0.0\n', '').replace('author: Ember tests', 'author: \u202eabc') }, 'ann/empty': { 'main.py': 'x' }, 'ann/deep': Object.fromEntries(Object.entries(good()).map(([k, v]) => [`skills/one/${k}`, v])) });
+  const { c, repos } = await setup({ 'ann/notes': { ...rest, 'SKILL.md': SKILL.replace('version: 1.0.0\n', '').replace('author: Cinderpanda tests', 'author: \u202eabc') }, 'ann/empty': { 'main.py': 'x' }, 'ann/deep': Object.fromEntries(Object.entries(good()).map(([k, v]) => [`skills/one/${k}`, v])) });
   const said = await c.check(URL1, true);
   assert.equal(said.id, undefined);
   for (const p of [/^LICENSE is missing/, /^version in SKILL\.md/, /^SKILL\.md contains invisible/]) assert.ok(said.problems.some((x) => p.test(x)), `${p}: ${said.problems}`);
@@ -145,9 +145,9 @@ test('a GitHub that misbehaves gets nowhere', async () => {
   await fails('/commits/', (_q, r) => { r.end('../../x'); }, /did not understand/);
   await fails('/contents', (_q, r) => { r.end('<html>'); }, /did not understand/);
   await fails('/contents', (_q, r) => { r.end('{"name":"x"}'); }, /not to a file/);
-  await fails('/contents', (_q, r) => { r.end(Buffer.alloc(3_500_000, 32)); }, /more than Ember accepts/);
+  await fails('/contents', (_q, r) => { r.end(Buffer.alloc(3_500_000, 32)); }, /more than Cinderpanda accepts/);
   await fails('README.md', (_q, r) => { r.end('Something else'); }, /something other than the listed README\.md/);
-  await fails('SKILL.md', (_q, r) => { r.end(Buffer.alloc(2_000_000, 65)); }, /more than Ember accepts/);
+  await fails('SKILL.md', (_q, r) => { r.end(Buffer.alloc(2_000_000, 65)); }, /more than Cinderpanda accepts/);
   await fails('LICENSE', (_q, r) => { r.writeHead(404); r.end(); }, /did not send LICENSE/);
   assert.deepEqual([c.list(), readdirSync(dataDir)], [[], []]);
   fake.close();

@@ -20,8 +20,8 @@ const logoOf = (c: ModelCard) => (c.provider === 'relay' ? { chatgpt: 'openai' }
 const idOf = (c: ModelCard) => `${c.provider}/${c.model}`;
 
 const PROMPTS: Record<PromptMode, [string, string]> = {
-  full: [m('Persona + Skills'), m('Ember\'s persona, your instructions, what Ember remembers and your skills. Best for most models.')],
-  skills: [m('Skills Only'), m('Only the skills that are switched on. Ember\'s persona, your instructions and what Ember remembers are not sent.')],
+  full: [m('Persona + Skills'), m('Cinderpanda\'s persona, your instructions, what Cinderpanda remembers and your skills. Best for most models.')],
+  skills: [m('Skills Only'), m('Only the skills that are switched on. Cinderpanda\'s persona, your instructions and what Cinderpanda remembers are not sent.')],
   none: [m('No Prompt'), m('No instructions at all. Without skills the model can\'t use the browser or Roblox Studio. Useful for local models.')],
 };
 
@@ -131,7 +131,7 @@ function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, o
       <SafetyBox safety={c.safety} />
       <h4>{t('Good at')}</h4><p>{tc(c.strengths)}</p>
       <h4>{t('Keep in mind')}</h4><p>{tc(c.limits)}</p>
-      {c.provider === 'ollama' && <p className="tested">{c.tested ? tc(c.tested) : t('Not tested with Ember yet.')}</p>}
+      {c.provider === 'ollama' && <p className="tested">{c.tested ? tc(c.tested) : t('Not tested with Cinderpanda yet.')}</p>}
       {facts.length > 1 && <dl>{facts.map(([k, v]) => <div key={k as string}><dt>{t(k as string)}</dt><dd>{v}</dd></div>)}</dl>}
       <div className="model-actions">
         {c.provider === 'relay' && cloudForSite(c.model) && <button className="primary" onClick={() => onKeys(c.model)}><KeyRound size={15} />{t('Set up with an API key')}</button>}

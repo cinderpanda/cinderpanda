@@ -10,9 +10,9 @@ import { settle } from './settle.mjs';
 
 const [, , shots, first = 'qwen3.5:9b', second = 'qwen3.5:4b'] = process.argv;
 mkdirSync(shots, { recursive: true });
-const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')) } });
 const page = await app.firstWindow();
-const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.ember.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
+const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.cinderpanda.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
 let chat;
 const ask = async (text, model) => {
   const at = Date.now();

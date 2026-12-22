@@ -1,5 +1,6 @@
 // Types shared by the core process, the Electron main process and the interface.
 
+import type { TermsState } from './terms.ts';
 import type { CloudConnection } from './cloud.ts';
 import type { AuditEntry, Mode, Op, Permissions, Risk } from './permissions.ts';
 import type { Depth, Effort, ThinkingLimits } from './thinking.ts';
@@ -13,7 +14,7 @@ export type TaskState =
   | 'COMPLETED'
   | 'FAILED'
   | 'CANCELLED'
-  | 'INTERRUPTED'; // Ember closed while the task was running
+  | 'INTERRUPTED'; // Cinderpanda closed while the task was running
 
 export const FINAL_STATES: TaskState[] = ['COMPLETED', 'FAILED', 'CANCELLED', 'INTERRUPTED'];
 export const isFinal = (s: TaskState) => FINAL_STATES.includes(s);
@@ -23,11 +24,11 @@ export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'pow
 // What a tool is doing, for the companion's animation.
 export type Doing = 'searching' | 'reading' | 'coding' | 'executing';
 
-// A picture Ember keeps for a chat. The file itself stays in Ember's data folder.
+// A picture Cinderpanda keeps for a chat. The file itself stays in Cinderpanda's data folder.
 export interface ImageRef { id: string; name: string; mime: 'image/png' | 'image/jpeg'; width: number; height: number; temp?: boolean } // temp: deleted when the task ends
 // A long paste or a text file, kept apart from what the user typed.
 export interface TextPart { name: string; text: string }
-// A document the user attached. Ember keeps a copy; `count` is its pages, sheets or slides.
+// A document the user attached. Cinderpanda keeps a copy; `count` is its pages, sheets or slides.
 export type DocKind = 'pdf' | 'word' | 'sheet' | 'slides' | 'csv';
 export interface DocRef { id: string; name: string; kind: DocKind; size: number; count?: number; scan?: boolean }
 
@@ -51,7 +52,7 @@ export interface Step {
 
 export interface PlanItem { text: string; state: 'open' | 'now' | 'done' }
 
-// What Ember keeps about a task apart from the conversation, so the goal can't get lost.
+// What Cinderpanda keeps about a task apart from the conversation, so the goal can't get lost.
 export interface TaskNotes {
   goal: string; // the request in the user's words
   done: string[];
@@ -92,7 +93,7 @@ export interface Task {
   state: TaskState;
   error?: string;
   depth?: Depth; // missing in tasks from before the six modes
-  auto?: boolean; // Ember chose the mode and may raise it
+  auto?: boolean; // Cinderpanda chose the mode and may raise it
   work?: Depth; // how thoroughly to work, where the model has no thinking level for it
   plan?: PlanItem[];
   notes?: TaskNotes;
@@ -123,7 +124,7 @@ export interface Message {
 export interface WorkFile {
   id: string; conversationId: string; name: string; path?: string;
   text: string; original: string; previous?: string; // previous: before the last change
-  by: 'ember' | 'user'; // who changed it last
+  by: 'cinderpanda' | 'user'; // who changed it last
   createdAt: number; updatedAt: number;
 }
 
@@ -213,7 +214,7 @@ export interface ModelCard {
   caps: Caps;
   strengths: string;
   limits: string;
-  tested?: string; // what was really tried with Ember
+  tested?: string; // what was really tried with Cinderpanda
   params?: string;
   quant?: string;
   sizeGb?: number;
@@ -245,7 +246,7 @@ export interface ConnectionStatus {
 export interface SkillInfo { name: string; description: string; custom: boolean; on: boolean; text?: string; connection?: string; reviewed?: string; withdrawn?: boolean; unverified?: string } // the last three: see standing() in market.ts and community.ts
 
 // A skill in the marketplace. With a source it is an unverified one from GitHub, and nobody has reviewed it.
-export interface SkillSource { id: string; url: string; commit: string; others: number; loaded: boolean } // others: files Ember did not load. loaded: its files are here to install
+export interface SkillSource { id: string; url: string; commit: string; others: number; loaded: boolean } // others: files Cinderpanda did not load. loaded: its files are here to install
 export interface SkillListing {
   name: string; description: string; version: string; developer: string; license: string;
   reviewedAt?: string; notes?: string; // only reviewed ones. The notes are the reviewer's
@@ -283,17 +284,17 @@ export interface CustomFont { family: string; file: string }
 // ---- memory across chats ----
 // model: what the kind is called for the model. The labels are for the settings page.
 export const MEMORY_KINDS = {
-  wish: { label: 'How you want Ember to work', model: 'a standing preference or instruction' },
+  wish: { label: 'How you want Cinderpanda to work', model: 'a standing preference or instruction' },
   project: { label: 'Projects', model: 'something the user is working on' },
   setup: { label: 'Your setup', model: 'devices, programs, configuration' },
   decision: { label: 'Decisions', model: 'something the user settled on' },
   fact: { label: 'Other', model: 'anything else that lasts' },
 } as const;
 export type MemoryKind = keyof typeof MEMORY_KINDS;
-export interface Memory { id: string; text: string; kind: MemoryKind; by: 'ember' | 'user'; from?: string; createdAt: number; updatedAt: number } // from: the chat it came from
+export interface Memory { id: string; text: string; kind: MemoryKind; by: 'cinderpanda' | 'user'; from?: string; createdAt: number; updatedAt: number } // from: the chat it came from
 export interface MemorySettings {
   on: boolean;
-  auto: boolean; // Ember may add memories by itself
+  auto: boolean; // Cinderpanda may add memories by itself
   cloud: boolean; // memories may go to cloud models and websites
   focus: string; // what the user wants remembered, in their words
   never: string; // and what not
@@ -301,7 +302,7 @@ export interface MemorySettings {
 // What one chat has used so far.
 export interface ChatUse { local?: LocalUse; cloud?: { replies: number; input: number; output: number } }
 
-// What a model is told before the chat: Ember's persona and the skills, only the skills, or nothing.
+// What a model is told before the chat: Cinderpanda's persona and the skills, only the skills, or nothing.
 export const PROMPT_MODES = ['full', 'skills', 'none'] as const;
 export type PromptMode = (typeof PROMPT_MODES)[number];
 
@@ -312,17 +313,17 @@ export interface Settings {
   customInstructions: string;
   systemPrompt: PromptMode;
   depth: Depth; // the thinking mode chosen in the message box
-  autoDepth: boolean; // Ember fits the thinking mode to each message
+  autoDepth: boolean; // Cinderpanda fits the thinking mode to each message
   newChatDepth: Depth | 'last'; // what a new chat starts with
   limits: ThinkingLimits;
-  language: string; // 'system' or a language Ember has
+  language: string; // 'system' or a language Cinderpanda has
   tour: { welcomed: boolean; again: boolean }; // again: show the welcome at the next start
   appearance: Appearance;
   typography: Typography;
   companion: { show: boolean; calm: boolean };
   fadeText: boolean; // words of an answer fade in while it is written
   roblox: boolean;
-  keepScreenshots: boolean; // of Ember's browser, in the chat
+  keepScreenshots: boolean; // of Cinderpanda's browser, in the chat
   reasoning: boolean; // show what providers offer about a model's reasoning
   monitor: boolean; // show what a local model uses while it works
   memory: MemorySettings;
@@ -338,6 +339,7 @@ export interface PagePicture { page: number; width: number; height: number; data
 
 export type CoreEvent =
   | { type: 'permissions'; permissions: Permissions }
+  | { type: 'terms' } // newer ones arrived from the website
   | { type: 'setup-test'; id: string; test: SetupTest }
   | { type: 'conversations' }
   | { type: 'message'; message: Message }
@@ -406,6 +408,8 @@ export interface Api {
   fontData(p: { file: string }): Uint8Array;
   removeFont(p: { file: string }): void;
   saveSettings(p: Partial<Settings>): Settings;
+  terms(): TermsState;
+  acceptTerms(p: { updated: string }): TermsState; // the date of the ones that were shown
   addImage(p: { name: string; data: Uint8Array }): ImageRef;
   keepImage(p: { image: ImageRef }): void;
   imageData(p: { image: ImageRef }): Uint8Array;

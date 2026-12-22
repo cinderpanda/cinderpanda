@@ -16,7 +16,7 @@ const studio = (mode: string, o: { enabled?: boolean; installed?: boolean; runni
   connection: new McpConnection(process.execPath, ['test/fixtures/fake-studio.mjs', mode]),
   enabled: () => o.enabled ?? true, installed: () => o.installed ?? true, running: async () => o.running ?? true, joinMs: mode === 'late' ? 5000 : 0, backup: o.backup,
 }); open.push(s); return s; };
-const guard = new Guard(() => DEFAULT_PERMISSIONS, { dataDir: 'C:\\ember-data', appDir: 'C:\\ember-app' });
+const guard = new Guard(() => DEFAULT_PERMISSIONS, { dataDir: 'C:\\cinderpanda-data', appDir: 'C:\\cinderpanda-app' });
 const signal = new AbortController().signal;
 after(() => Promise.all(open.map((s) => s.close()))); // also when a test fails
 
@@ -38,7 +38,7 @@ test('a Studio that joins a moment later still counts', async () => {
   assert.equal((await s.status()).state, 'connected');
 });
 
-test('reading runs freely, changes ask, and Ember fills in the window and data model', async () => {
+test('reading runs freely, changes ask, and Cinderpanda fills in the window and data model', async () => {
   const s = studio('1');
   const tools = s.tools(await s.status());
   const get = (n: string) => tools.find((t) => t.name === `roblox_${n}`)!;
@@ -67,7 +67,7 @@ test('the user\'s own rules count for building too, and unknown tools always ask
   const s = studio('1');
   const tools = s.tools(await s.status());
   const ops = async (n: string, a = {}) => (await tools.find((t) => t.name === `roblox_${n}`)!.plan(a)).ops;
-  const under = (p: object) => new Guard(() => ({ ...DEFAULT_PERMISSIONS, ...p }), { dataDir: 'C:\\ember-data', appDir: 'C:\\ember-app' });
+  const under = (p: object) => new Guard(() => ({ ...DEFAULT_PERMISSIONS, ...p }), { dataDir: 'C:\\cinderpanda-data', appDir: 'C:\\cinderpanda-app' });
   const build = await ops('execute_luau', { code: 'print(1)' });
   assert.equal(under({ mode: 'ask' }).check(build).decision, 'ask');
   assert.equal(under({ mode: 'restricted' }).check(build).decision, 'ask');
@@ -138,7 +138,7 @@ test('the store: only real numbers, nothing that costs money, and strangers\' sc
   assert.equal(guard.check(one.ops).decision, 'allow');
   assert.match(textOf(await one.run(signal, () => {})), /found in the place: Workspace\.Orange \(Model, 2 parts[\s\S]*no scripts/);
   const risk = async (code: string) => guard.check((await plan('execute_luau', { code })).ops).decision;
-  assert.equal(await risk('local o = workspace["Orange"]\no:Destroy()'), 'allow', 'what Ember inserted itself it may clean up');
+  assert.equal(await risk('local o = workspace["Orange"]\no:Destroy()'), 'allow', 'what Cinderpanda inserted itself it may clean up');
   assert.equal(await risk('local o = workspace.Orange.Part\no:Destroy()'), 'ask');
   assert.equal(await risk('local o = workspace["Orange"]\no = workspace.Door\no:Destroy()'), 'ask');
   assert.equal(await risk('local o = workspace["Door"]\no:Destroy()'), 'ask');

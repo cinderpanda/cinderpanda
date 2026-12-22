@@ -5,7 +5,7 @@ import type { Plan, Tool } from './types.ts';
 const fixed = (script: string) => (signal: AbortSignal) => runPowerShell(script, { timeoutMs: 60_000, signal });
 
 const looking = (what: string): Pick<Plan, 'ops' | 'show'> => ({
-  ops: [{ op: 'system.read', target: what }], show: { note: 'Ember wants to look this up on your PC.', preview: what, previewKind: 'text' },
+  ops: [{ op: 'system.read', target: what }], show: { note: 'Cinderpanda wants to look this up on your PC.', preview: what, previewKind: 'text' },
 });
 
 const INFO = `

@@ -19,6 +19,6 @@ export function poseFor(task: Task | undefined, draft = ''): Pose {
 
 // Plain words for screen readers and the tooltip.
 export const POSE_TEXT: Record<Pose, string> = {
-  idle: m('Ember is relaxing'), thinking: m('Ember is thinking'), searching: m('Ember is searching'), reading: m('Ember is reading'), coding: m('Ember is writing code'),
-  executing: m('Ember is running something'), writing: m('Ember is writing'), waiting: m('Ember is waiting for you'), completed: m('Ember is done'), error: m('Something went wrong'),
+  idle: m('Cinderpanda is relaxing'), thinking: m('Cinderpanda is thinking'), searching: m('Cinderpanda is searching'), reading: m('Cinderpanda is reading'), coding: m('Cinderpanda is writing code'),
+  executing: m('Cinderpanda is running something'), writing: m('Cinderpanda is writing'), waiting: m('Cinderpanda is waiting for you'), completed: m('Cinderpanda is done'), error: m('Something went wrong'),
 };

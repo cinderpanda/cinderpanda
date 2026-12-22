@@ -5,6 +5,7 @@ import Markdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import { belongsInWorkspace, blocksOf, defaultName, languageName, languageOf, MARK, MARKED, markFor, unfold } from '../shared/code.ts';
+import { FIRST_FILE_MARK } from '../shared/first-name.ts';
 import { isFinal, type Message, type Target, type Task, type WorkFile } from '../shared/types.ts';
 import { Activity } from './Activity.tsx';
 import { api } from './bridge.ts';
@@ -67,7 +68,7 @@ function Reply({ message: m, by, draft, reasoning, fade, children }: { message: 
   const text = live ? draft && withoutCode(draft) : m.content;
   const { files } = use(FilesOfChat);
   const births = useRef<Births>([]);
-  const marked = m.content.includes(`\`\`\`${MARK}\n`);
+  const marked = m.content.search(MARKED) >= 0;
   const body = useRef<HTMLDivElement>(null);
   return (
     <article className={`reply${live ? ' live' : ''}`}>
@@ -97,7 +98,7 @@ export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
   }, [ask, task.id]);
   const limit = task.state === 'COMPLETED' && last ? task.unfinished : undefined; // answered, but not done
   if (!final || (task.state === 'COMPLETED' && !limit && !(noTools && better))) return null;
-  const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Ember closed before this was finished.'), COMPLETED: limit ? `${limit} What was done so far is saved.` : m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
+  const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Cinderpanda closed before this was finished.'), COMPLETED: limit ? `${limit} What was done so far is saved.` : m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
   const done = task.state === 'COMPLETED' && !limit;
   return (
     <div className={`outcome${task.state === 'FAILED' ? ' bad' : ''}`}>
@@ -143,7 +144,7 @@ function FileCard({ name, file, writing }: { name: string; file?: WorkFile; writ
 
 const Prose = memo(({ text, births }: { text: string; births?: Births }) => (
   <div className="prose">
-    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { languages: LANGUAGES, plainText: [MARK] }], ...(births ? [fadeNew(births)] : [])]} components={{
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { languages: LANGUAGES, plainText: [MARK, FIRST_FILE_MARK] }], ...(births ? [fadeNew(births)] : [])]} components={{
       a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
       // Pictures from the internet are not loaded: a web address can carry private data out.
       img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || t('Picture')}</a>,
@@ -160,7 +161,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
   useLanguage();
   const { files } = use(FilesOfChat);
   const code = (Array.isArray(children) ? children[0] : children) as { props?: { className?: string; children?: ReactNode } } | undefined;
-  if (code?.props?.className?.includes(`language-${MARK}`)) {
+  if (code?.props && [MARK, FIRST_FILE_MARK].some((x) => code.props!.className?.includes(`language-${x}`))) {
     const [name, lines] = plain(code.props.children).trim().split('\n');
     return <FileCard name={name} file={lines ? undefined : files.find((f) => !f.path && f.name === name)} writing={Number(lines) || undefined} />;
   }

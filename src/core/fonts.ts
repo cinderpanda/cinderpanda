@@ -30,9 +30,9 @@ export class Fonts {
     if (!info.isFile() || info.size > MAX_BYTES) throw new Error('This file is too large to be a font.');
     const handle = await open(path);
     const { buffer } = await handle.read(Buffer.alloc(4), 0, 4, 0).finally(() => handle.close());
-    if (!SIGNATURES.includes(buffer.toString('hex'))) throw new Error('This is not a font file. Ember can use TTF, OTF, WOFF and WOFF2.');
+    if (!SIGNATURES.includes(buffer.toString('hex'))) throw new Error('This is not a font file. Cinderpanda can use TTF, OTF, WOFF and WOFF2.');
     const file = basename(path, extname(path)).replace(/[^\w .()[\],+-]/g, '_') + extname(path).toLowerCase();
-    if (!FILE.test(file)) throw new Error('Ember can use TTF, OTF, WOFF and WOFF2 files.');
+    if (!FILE.test(file)) throw new Error('Cinderpanda can use TTF, OTF, WOFF and WOFF2 files.');
     await mkdir(this.dir, { recursive: true });
     await copyFile(path, join(this.dir, file));
     return { file, family: nameOf(file) };

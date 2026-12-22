@@ -20,7 +20,7 @@ export function pictureTools(images: Images, chat: ImageRef[]): Tool[] {
   return [
     {
       name: 'combine_screenshots', kind: 'image', doing: 'reading',
-      description: 'Put two to nine screenshots into one numbered picture, so they can be compared at a glance. Ember already does this for pictures the user attaches together. Use it for picture files on this PC, or for pictures from different messages.',
+      description: 'Put two to nine screenshots into one numbered picture, so they can be compared at a glance. Cinderpanda already does this for pictures the user attaches together. Use it for picture files on this PC, or for pictures from different messages.',
       params: {
         pictures: { type: 'array', description: 'Pictures of this chat, by number or name', schema: { type: 'array', description: 'Pictures of this chat, by number or name', items: { type: 'string' } } },
         paths: { type: 'array', description: 'PNG or JPEG files on this PC', schema: { type: 'array', description: 'PNG or JPEG files on this PC', items: { type: 'string' } } },
@@ -33,7 +33,7 @@ export function pictureTools(images: Images, chat: ImageRef[]): Tool[] {
         if (n < 2 || n > 9) throw new ToolError('Name between two and nine pictures.');
         return {
           title: `Combining ${n} screenshots into one picture`, input: [...mine.map((i) => i.name), ...files].join('\n'),
-          ...(files.length ? { ops: files.map((path) => ({ op: 'files.read' as const, path })), show: { note: 'Ember wants to read these pictures on your PC.', preview: files.join('\n'), previewKind: 'text' as const } } : INSIDE),
+          ...(files.length ? { ops: files.map((path) => ({ op: 'files.read' as const, path })), show: { note: 'Cinderpanda wants to read these pictures on your PC.', preview: files.join('\n'), previewKind: 'text' as const } } : INSIDE),
           async run() {
             const all = [...mine];
             for (const f of files) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createCore } from '../src/core/core.ts';
+import { createCore } from './agreed.ts';
 import { withSkills, type TurnRequest } from '../src/core/providers/types.ts';
 import type { CoreEvent, PromptMode, RelayRequest } from '../src/shared/types.ts';
 import { fakeHost, tempDir } from './helpers.ts';
@@ -53,7 +53,7 @@ test('the three choices send the persona and skills, only the skills, or no syst
   const t = await start();
   try {
     const [full] = await t.ask('full', TEXT);
-    assert.match(system(full), /You are Ember/);
+    assert.match(system(full), /You are Cinderpanda/);
     assert.match(system(full), /Call me Captain/);
     assert.match(system(full), /racing game/);
     assert.match(system(full), /# Skill: /);
@@ -62,7 +62,7 @@ test('the three choices send the persona and skills, only the skills, or no syst
     const [skills] = await t.ask('skills', TEXT);
     assert.match(system(skills), /# Skill: /);
     assert.match(system(skills), /Skills you can load with use_skill/);
-    assert.doesNotMatch(system(skills), /You are Ember|Captain|racing game|Thinking mode|Right now|Models the user can switch to/);
+    assert.doesNotMatch(system(skills), /You are Cinderpanda|Captain|racing game|Thinking mode|Right now|Models the user can switch to/);
     assert.deepEqual(names(skills), names(full));
 
     const [none] = await t.ask('none', TEXT);
@@ -73,7 +73,7 @@ test('the three choices send the persona and skills, only the skills, or no syst
 });
 
 test('without a prompt the guard asks as always, and an unknown choice is not saved', async () => {
-  const t = await start([{ content: '', tool_calls: [{ function: { name: 'run_powershell', arguments: { reason: 'x', script: 'Remove-Item C:\\nothing-here-ember -Recurse' } } }] }]);
+  const t = await start([{ content: '', tool_calls: [{ function: { name: 'run_powershell', arguments: { reason: 'x', script: 'Remove-Item C:\\nothing-here-cinderpanda -Recurse' } } }] }]);
   try {
     assert.equal((await t.core.api.bootstrap()).settings.systemPrompt, 'full');
     await t.ask('none', 'Remove that folder');
@@ -93,7 +93,7 @@ test('a website without a prompt still gets the rules for tools and replies', as
     const { text } = await t.core.api.relayPrompt({ taskId: relay!.taskId } as never) as { text: string };
     assert.match(text, /^# How to use tools and finish a reply/);
     assert.match(text, /Hello there/);
-    assert.doesNotMatch(text, /You are Ember|# Skill: |Captain/);
+    assert.doesNotMatch(text, /You are Cinderpanda|# Skill: |Captain/);
     await t.core.api.cancel({ taskId: relay!.taskId });
   } finally { await t.stop(); }
 });

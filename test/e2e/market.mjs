@@ -6,22 +6,22 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { EMBER_EXE } from '../../scripts/brand.mjs';
+import { APP_EXE } from '../../scripts/brand.mjs';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-market-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-market-'));
 const market = join(profile, 'test-market');
 const approve = (...args) => execFileSync(process.execPath, ['scripts/approve-skill.mjs', ...args, '--market', market], { stdio: 'pipe' });
-const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile, EMBER_MARKET: market } });
+const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_MARKET: market } });
 const page = await app.firstWindow();
 const problems = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push(String(e)));
 const size = (w, h) => app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(...s), [w, h]);
 const shot = async (n) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${n}.png`) }); };
-const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.ember.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
+const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.cinderpanda.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
 const go = async (p) => { await page.locator(`[data-tour=page-${p}]`).click(); };
 const details = page.locator('.market .model-details');
 const button = (name) => details.getByRole('button', { name, exact: true });
@@ -42,7 +42,7 @@ try {
   await go('market');
   await details.locator('.verified').waitFor();
   const text = await details.innerText();
-  for (const x of ['Verified by Ember: version 1.0.0', 'Ember tests', 'no guarantee that the skill is safe', 'Create and change files', 'Read and tried for this test.', 'already part of Ember']) assert.ok(text.includes(x), x);
+  for (const x of ['Verified by Cinderpanda: version 1.0.0', 'Cinderpanda tests', 'no guarantee that the skill is safe', 'Create and change files', 'Read and tried for this test.', 'already part of Cinderpanda']) assert.ok(text.includes(x), x);
   assert.ok(await details.locator('img').evaluate((i) => i.complete && i.naturalWidth === 960), 'the picture is shown');
   assert.equal(await details.getByRole('switch').count(), 0);
   await shot('2-listing');

@@ -22,16 +22,16 @@ export function ThinkMenu({ depth: wanted, model, website, running, settings, on
   // The wish is kept, so a model that has this level gets it again.
   const depth = website || model ? fitDepth(wanted, efforts) : wanted;
   const choice = levels.length > 1;
-  // Where Ember can't set or see it, it must not claim that the model doesn't think.
+  // Where Cinderpanda can't set or see it, it must not claim that the model doesn't think.
   const fixed = website ? t('Up to the website') : model && !efforts?.length && model.caps.thinking ? t('Up to the model') : '';
   const auto = settings.autoDepth && !fixed && choice;
   const label = fixed || (auto ? t('Automatic') : depthName(depth));
   const name = model?.label ?? '';
-  const why = website ? t('The website decides how much its model thinks. Ember can\'t set it.')
-    : !model ? '' : !efforts?.length ? t('{0} has no thinking setting that Ember can change.', name)
+  const why = website ? t('The website decides how much its model thinks. Cinderpanda can\'t set it.')
+    : !model ? '' : !efforts?.length ? t('{0} has no thinking setting that Cinderpanda can change.', name)
     : levels[0].depth !== 'none' ? t('{0} always thinks. It can\'t be switched off.', name)
     : efforts.includes('on') && levels.length === 2 ? t('{0} only knows thinking on and off.', name) : '';
-  // Without a thinking setting Ember works with its usual care, which is that of Medium.
+  // Without a thinking setting Cinderpanda works with its usual care, which is that of Medium.
   const work: Depth = depth === 'none' && !efforts?.length ? 'medium' : depth;
   const limits = settings.limits;
   const steps = roundsFor(work, limits);
@@ -49,7 +49,7 @@ export function ThinkMenu({ depth: wanted, model, website, running, settings, on
           {!fixed && <div className="menu-list" role="radiogroup" aria-label={t('Thinking mode')}>
             {choice && (
               <button type="button" role="radio" aria-checked={auto} onClick={() => onDepth('auto')}>
-                <Sparkles size={15} /><span><b>{t('Automatic')}</b><small>{t('Ember looks at each request: quick for simple ones, deeper for hard ones')}</small></span>{auto ? <Check size={15} /> : <i />}
+                <Sparkles size={15} /><span><b>{t('Automatic')}</b><small>{t('Cinderpanda looks at each request: quick for simple ones, deeper for hard ones')}</small></span>{auto ? <Check size={15} /> : <i />}
               </button>
             )}
             {levels.map(({ depth: d, effort }) => (
@@ -65,7 +65,7 @@ export function ThinkMenu({ depth: wanted, model, website, running, settings, on
           <div className="think-limits">
             <Slider label={t('Most steps')} value={steps} min={least} max={most} step={1} onChange={setSteps} />
             {work === 'max' && <Slider label={t('Longest time')} value={limits.maxMinutes} min={LIMIT_RANGE.maxMinutes[0]} max={LIMIT_RANGE.maxMinutes[1]} step={5} show={t('{0} min', limits.maxMinutes)} onChange={(maxMinutes) => onSave({ limits: { ...limits, maxMinutes } })} />}
-            <p>{t('A step is one answer of the model, often with a tool. Ember uses as few as it can and says so when they run out.')}</p>
+            <p>{t('A step is one answer of the model, often with a tool. Cinderpanda uses as few as it can and says so when they run out.')}</p>
           </div>
           {choice && (
             <label className="think-default"><span>{t('New chats start with')}</span>

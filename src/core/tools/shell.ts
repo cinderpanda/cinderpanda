@@ -41,7 +41,7 @@ for ($i = 0; $i -lt 10; $i++) {
 // stopped on cancel or timeout, and the interface is never blocked.
 export async function runPowerShell(script: string, { timeoutMs, signal, cwd, onOutput }: ShellOptions): Promise<string> {
   signal.throwIfAborted();
-  const file = join(tmpdir(), `ember-${randomUUID()}.ps1`);
+  const file = join(tmpdir(), `cinderpanda-${randomUUID()}.ps1`);
   // The byte order mark makes Windows PowerShell read the file as UTF-8.
   await writeFile(file, '\ufeff' + `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = [Console]::OutputEncoding

@@ -19,7 +19,7 @@ const backups = join(dir, 'backups');
 const tools = Object.fromEntries(fileTools(backups).map((t) => [t.name, t]));
 const go = async (name: string, args: any) => textOf(await (await tools[name].plan(args)).run(signal, () => {}));
 
-const guard = new Guard(() => DEFAULT_PERMISSIONS, { dataDir: join(dir, 'ember-data'), appDir: join(dir, 'ember-app') });
+const guard = new Guard(() => DEFAULT_PERMISSIONS, { dataDir: join(dir, 'cinderpanda-data'), appDir: join(dir, 'cinderpanda-app') });
 
 test('writing keeps a backup and refuses to overwrite newer changes', async () => {
   const file = join(dir, 'a', 'notes.txt');

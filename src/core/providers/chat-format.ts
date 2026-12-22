@@ -86,7 +86,7 @@ export async function readChat(body: ReadableStream<Uint8Array>, label: string, 
     if (data === '[DONE]') break;
     if (!data) continue;
     let chunk: any;
-    try { chunk = JSON.parse(data); } catch { throw new Error(`${label} sent a reply Ember could not read.`); }
+    try { chunk = JSON.parse(data); } catch { throw new Error(`${label} sent a reply Cinderpanda could not read.`); }
     if (chunk.error) throw Object.assign(new Error(`${label} said: ${chunk.error.message ?? chunk.error}`), { code: chunk.error.code });
     const u = chunk.usage ?? chunk.x_groq?.usage;
     if (u) usage = { input: u.prompt_tokens ?? 0, output: u.completion_tokens ?? 0, thinking: u.completion_tokens_details?.reasoning_tokens };

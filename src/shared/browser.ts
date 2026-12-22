@@ -26,7 +26,7 @@ export interface BrowserFacts {
   form?: { method: string; action: string; secret: boolean; fields: number; search: boolean };
 }
 
-// AI websites whose terms don't let a program use them. Ember works with these only through relay
+// AI websites whose terms don't let a program use them. Cinderpanda works with these only through relay
 // mode, where the user does everything on the site.
 const AI_SITES = ['chat.deepseek.com', 'qwen.ai', 'kimi.com', 'kimi.ai', 'gemini.google.com', 'aistudio.google.com', 'chatgpt.com', 'chat.openai.com', 'claude.ai', 'copilot.microsoft.com', 'perplexity.ai', 'grok.com', 'meta.ai', 'chat.mistral.ai', 'poe.com', 'character.ai'];
 export const isAiSite = (host: string) => AI_SITES.some((s) => host === s || host.endsWith(`.${s}`));
@@ -34,7 +34,7 @@ export const isAiSite = (host: string) => AI_SITES.some((s) => host === s || hos
 // Addresses inside the user's home network or on this PC.
 export const isLocalHost = (host: string) => /^(localhost|127(\.\d+){3}|0\.0\.0\.0|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|169\.254(\.\d+){2}|\[.*\])$/i.test(host) || /\.(local|lan|home|internal|localhost)$/i.test(host) || !host.includes('.');
 
-// Fields Ember never fills in and never shows in a picture.
+// Fields Cinderpanda never fills in and never shows in a picture.
 export const PRIVATE_FIELD = /passw|passcode|one-time-code|\botp\b|\bpin\b|cc-|card.?(number|num|no)|cvc|cvv|iban|account.?number|routing|\bssn\b|pesel|passport|has[lł]o/i;
 
 // Pages that usually show something private. A picture of one needs the user's yes every time.

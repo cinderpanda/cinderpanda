@@ -18,10 +18,10 @@ const site = createServer((req, res) => {
   res.end(`<!doctype html><title>Bamboo counter</title><body style="font:20px sans-serif;padding:30px"><h1>Bamboo counter</h1><p id="n">Bamboo: 0</p><button onclick="fetch('/pressed');document.getElementById('n').textContent='Bamboo: 37'">Collect bamboo</button>`);
 });
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
-const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')) } });
 const page = await app.firstWindow();
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1500, 900));
-const send = async (t) => { await page.getByLabel('Message Ember').fill(t); await page.keyboard.press('Enter'); await page.locator('.send.stop').waitFor(); };
+const send = async (t) => { await page.getByLabel('Message Cinderpanda').fill(t); await page.keyboard.press('Enter'); await page.locator('.send.stop').waitFor(); };
 const finish = async () => {
   const card = page.locator('.approval');
   const asked = [];

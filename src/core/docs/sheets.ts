@@ -18,11 +18,11 @@ export function refOf(ref: string): [row: number, col: number] {
 }
 
 // Formulas can fetch from the web, start programs or read other files as soon as Excel opens them.
-// Those never get into a file Ember writes.
+// Those never get into a file Cinderpanda writes.
 const DANGEROUS = /\b(WEBSERVICE|FILTERXML|IMAGE|RTD|CALL|REGISTER(\.ID)?|EXEC|IMPORT(DATA|XML|HTML|FEED|RANGE)|STOCKHISTORY|SQL\.REQUEST|CUBE\w+|HYPERLINK|PY)\s*\(|\||\[[^\]]*\.(xl\w*|csv|ods)[^\]]*\]|\\\\|https?:/i;
 function checkFormula(f: string) {
   // Ordinary text inside quotes is left out of the check, so that a title like "a | b" is fine.
-  if (DANGEROUS.test(f.replace(/"[^"]*"/g, (x) => (/https?:|\\\\/i.test(x) ? x : '""')))) throw new DocError(`Ember does not write this formula, because it can reach outside the spreadsheet: ${short(f)}`);
+  if (DANGEROUS.test(f.replace(/"[^"]*"/g, (x) => (/https?:|\\\\/i.test(x) ? x : '""')))) throw new DocError(`Cinderpanda does not write this formula, because it can reach outside the spreadsheet: ${short(f)}`);
   if (f.length > 8000) throw new DocError('This formula is too long for Excel.');
 }
 
@@ -165,7 +165,7 @@ export function readSheets(data: Uint8Array, formulas = false): ReadSheet[] {
         if (value === null || value === '') continue;
         const row = rows[y] ??= [];
         cells += Math.max(1, x - row.length + 1);
-        if (cells > MAX_CELLS * 2) throw new DocError('This spreadsheet is too large for Ember to read.');
+        if (cells > MAX_CELLS * 2) throw new DocError('This spreadsheet is too large for Cinderpanda to read.');
         while (row.length < x) row.push(null);
         row[x] = value;
       }
@@ -259,7 +259,7 @@ function addSheet(o: Open, looks: Looks, sheet: Sheet, done: string[]) {
   while (o.parts[`xl/worksheets/sheet${n}.xml`]) n++;
   const path = `xl/worksheets/sheet${n}.xml`;
   const xml = sheetXml(sheet.rows, false, false, true);
-  // The looks for dates have other numbers in this file than in one Ember made.
+  // The looks for dates have other numbers in this file than in one Cinderpanda made.
   const dates = new Map(([2, 3] as const).filter((d) => xml.includes(` s="${d}"><v>`)).map((d) => [String(d), dateStyle(o, looks, d)]));
   o.parts[path] = xmlOf(xml.replace(/(<c r="[A-Z]+\d+") s="([23])"/g, (_, c, d) => `${c} s="${dates.get(d)}"`));
   addType(o.parts, path, `${CT}.worksheet+xml`);
@@ -275,7 +275,7 @@ function dateStyle(o: Open, looks: Looks, kind: 2 | 3): number {
   const p = partOf(o, 'styles');
   const doc = p && parseXml(o.parts[p]);
   const xfs = doc && all(doc, 'cellXfs')[0];
-  if (!p || !doc || !xfs) throw new DocError("This file has no cell styles, so Ember can't write a date into it.");
+  if (!p || !doc || !xfs) throw new DocError("This file has no cell styles, so Cinderpanda can't write a date into it.");
   addXml(xfs, `<xf numFmtId="${kind === 2 ? 14 : 22}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`, NS);
   const n = kids(xfs).length;
   xfs.setAttribute('count', String(n));
@@ -300,7 +300,7 @@ export function readCsv(data: Uint8Array): Cell[][] {
   let quoted = false;
   let cells = 0;
   let all = 0; // with the empty ones
-  const end = () => { rows.at(-1)!.push(cell); all++; if (cell) cells++; cell = ''; if (cells > MAX_CELLS || all > MAX_CELLS * 4) throw new DocError('This table is too large for Ember to read.'); };
+  const end = () => { rows.at(-1)!.push(cell); all++; if (cell) cells++; cell = ''; if (cells > MAX_CELLS || all > MAX_CELLS * 4) throw new DocError('This table is too large for Cinderpanda to read.'); };
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (quoted) {

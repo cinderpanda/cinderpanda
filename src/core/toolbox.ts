@@ -1,6 +1,6 @@
 // Decides which tools and skills a model gets in each round of a task.
 //
-// A model gets Ember's own tools, plus the tools of a connection once a skill for it is active.
+// A model gets Cinderpanda's own tools, plus the tools of a connection once a skill for it is active.
 // Large connections start with a small core set; find_tools adds the rest on request, because long
 // tool lists make small models worse at choosing.
 import type { ConnectionStatus, ImageRef } from '../shared/types.ts';

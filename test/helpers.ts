@@ -12,14 +12,14 @@ import type { Depth } from '../src/shared/thinking.ts';
 import type { Permissions } from '../src/shared/permissions.ts';
 import type { Approval, CoreEvent } from '../src/shared/types.ts';
 
-export const tempDir = () => mkdtempSync(join(tmpdir(), 'ember-test-'));
+export const tempDir = () => mkdtempSync(join(tmpdir(), 'cinderpanda-test-'));
 type Reply = Partial<TurnResult> | ((req: TurnRequest, hooks: TurnHooks) => Promise<Partial<TurnResult>> | Partial<TurnResult>);
 export const call = (name: string, args: Record<string, unknown> = {}) => ({ id: 'same-id-every-time', name, args });
 
 // A model that follows a script, so every path through the loop can be tested exactly.
 export function setup(replies: Reply[], tools: Tool[] = [], onApproval?: (a: Approval, g: Gloss) => void, store = new Store(':memory:'), extra: Provider[] = [], permissions: Partial<Permissions> = {}, over?: Partial<Provider>) {
   store.savePermissions(permissions);
-  const guard = new Guard(() => store.getPermissions(), { dataDir: 'C:\\ember-data', appDir: 'C:\\ember-app' });
+  const guard = new Guard(() => store.getPermissions(), { dataDir: 'C:\\cinderpanda-data', appDir: 'C:\\cinderpanda-app' });
   const events: CoreEvent[] = [];
   const requests: TurnRequest[] = [];
   const provider: Provider = {

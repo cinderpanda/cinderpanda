@@ -17,7 +17,7 @@ import { settle } from './settle.mjs';
 
 const [, , shots, real] = process.argv;
 mkdirSync(shots, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'ember-e2e-attach-'));
+const work = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-attach-'));
 const at = (n) => join(work, n);
 const pdf = await PDFDocument.create();
 for (const w of ['Offer for Ms. Kowalska', 'Total: 480 euros, valid until 31 January']) pdf.addPage([400, 600]).drawText(w, { x: 40, y: 500, size: 16 });
@@ -50,9 +50,9 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 
-const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')), ...(real ? {} : { EMBER_OLLAMA: `http://127.0.0.1:${server.address().port}` }) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')), ...(real ? {} : { CINDERPANDA_OLLAMA: `http://127.0.0.1:${server.address().port}` }) } });
 const page = await app.firstWindow();
-const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.ember.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
+const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.cinderpanda.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push(String(e)));

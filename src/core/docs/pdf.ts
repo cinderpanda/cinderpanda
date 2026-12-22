@@ -1,7 +1,7 @@
 // PDF files: reading, pages, marks and forms. Bytes in, bytes out, no file is touched here.
 //
 // The work happens in a thread of its own (pdf-worker.ts). A PDF is untrusted: one that is broken or
-// made on purpose to hang can then be stopped, and the rest of Ember goes on.
+// made on purpose to hang can then be stopped, and the rest of Cinderpanda goes on.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -51,15 +51,15 @@ export function pdf<K extends keyof PdfOps>(op: K, params: Parameters<PdfOps[K]>
   const size = 'parts' in params ? params.parts.reduce((n, p) => n + p.data.length, 0) : params.data.length;
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new Error('Cancelled'));
-    if (size > MOST) return reject(new DocError('This is too large. Ember works with PDF files up to 200 MB.'));
+    if (size > MOST) return reject(new DocError('This is too large. Cinderpanda works with PDF files up to 200 MB.'));
     const w = new Worker(worker, { workerData: { op, params, library }, env: {}, execArgv: [], stdout: true, stderr: true, resourceLimits: { maxOldGenerationSizeMb: 2048 } });
     const end = (fn: () => void) => { clearTimeout(timer); signal?.removeEventListener('abort', stop); void w.terminate(); fn(); };
     const stop = () => end(() => reject(new Error('Cancelled')));
-    const timer = setTimeout(() => end(() => reject(new DocError('This PDF took too long, so Ember stopped. It may be damaged or very large.'))), ms);
+    const timer = setTimeout(() => end(() => reject(new DocError('This PDF took too long, so Cinderpanda stopped. It may be damaged or very large.'))), ms);
     signal?.addEventListener('abort', stop, { once: true });
     w.once('message', (m: { result?: unknown; error?: string }) => end(() => (m.error === undefined ? resolve(m.result as ReturnType<PdfOps[K]>) : reject(new DocError(m.error)))));
-    w.once('error', (e: Error & { code?: string }) => end(() => reject(new DocError(e.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'This PDF needs too much memory.' : `Ember could not work with this PDF: ${e.message}`))));
-    w.once('exit', () => end(() => reject(new DocError('Ember could not work with this PDF.'))));
+    w.once('error', (e: Error & { code?: string }) => end(() => reject(new DocError(e.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'This PDF needs too much memory.' : `Cinderpanda could not work with this PDF: ${e.message}`))));
+    w.once('exit', () => end(() => reject(new DocError('Cinderpanda could not work with this PDF.'))));
   });
 }
 

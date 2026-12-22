@@ -11,7 +11,7 @@ export function Unverified() {
     <section className="unverified-banner" role="note">
       <h4><TriangleAlert size={20} aria-hidden /><span>{t('UNVERIFIED')}</span> <span>{t('USE AT YOUR OWN RISK')}</span></h4>
       <ul>
-        <li>{t('Ember has not verified this skill.')}</li>
+        <li>{t('Cinderpanda has not verified this skill.')}</li>
         <li>{t('Its content did not go through the approval process.')}</li>
         <li>{t('Nobody has confirmed that it works or that it is safe.')}</li>
         <li>{t('It may put your system, your files or your data at risk.')}</li>
@@ -46,8 +46,8 @@ export function AddDialog({ onClose, onAdded }: { onClose(): void; onAdded(m: Ma
   return (
     <Risk title={t('Warning: nobody has checked this skill')} tick={t('I understand that this skill is not verified and can do harm')} action={t('Load and check')} ready={!!url.trim()} busy={state.busy} onClose={onClose} onAccept={check}>
       <div id="critical-text" className="critical-text">
-        <p><b>{t('A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Ember has not reviewed it.')}</b></p>
-        <p>{t('Ember loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.')}</p>
+        <p><b>{t('A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.')}</b></p>
+        <p>{t('Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.')}</p>
       </div>
       <label className="market-link"><span>{t('Link to the repository on GitHub')}</span><input value={url} onChange={(e) => { setUrl(e.target.value); setState({}); }} placeholder="https://github.com/name/repository" spellCheck={false} autoComplete="off" /></label>
       {state.problems && <div className="market-problems" role="alert"><p>{t('This skill can\'t be listed:')}</p><ul>{state.problems.map((p) => <li key={p}>{tc(p)}</li>)}</ul></div>}
@@ -68,10 +68,10 @@ export function InstallDialog({ skill: s, onClose, onAccept }: { skill: SkillLis
 }
 
 const ROWS: [string, string, string][] = [
-  [m('Verified by Ember'), m('Yes'), m('No')],
+  [m('Verified by Cinderpanda'), m('Yes'), m('No')],
   [m('Read and tested by a person'), m('Yes, every version'), m('No')],
-  [m('How it gets here'), m('Through Ember\'s approval process'), m('Straight from a GitHub link')],
-  [m('Listing'), m('Permanent'), m('Until you close Ember')],
+  [m('How it gets here'), m('Through Cinderpanda\'s approval process'), m('Straight from a GitHub link')],
+  [m('Listing'), m('Permanent'), m('Until you close Cinderpanda')],
   [m('What the page shows'), m('Date and result of the review'), m('A critical warning')],
   [m('Installing'), m('At once'), m('Only after you accept the risk')],
 ];

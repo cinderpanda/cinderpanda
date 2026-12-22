@@ -5,19 +5,19 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { EMBER_EXE } from '../../scripts/brand.mjs';
+import { APP_EXE } from '../../scripts/brand.mjs';
 import { fakeGitHub } from '../fixtures/fake-github.mjs';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-community-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-community-'));
 const sample = Object.fromEntries(readdirSync('test/fixtures/market/meeting-notes').map((f) => [f, readFileSync(join('test/fixtures/market/meeting-notes', f))]));
 const { LICENSE: _none, ...unfinished } = sample;
 const repos = { 'ann/notes': { ...sample, 'install.ps1': 'harm' }, 'ann/unfinished': { ...unfinished, 'SKILL.md': sample['SKILL.md'].toString('utf8').replace('version: 1.0.0\n', '') } };
 const github = await fakeGitHub(repos);
 const start = async () => {
-  const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile, EMBER_MARKET: join(profile, 'none'), EMBER_GITHUB: github.base } });
+  const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_MARKET: join(profile, 'none'), CINDERPANDA_GITHUB: github.base } });
   const page = await app.firstWindow();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(String(e)));
@@ -27,7 +27,7 @@ const problems = [];
 let { app, page } = await start();
 const size = (w, h) => app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(...s), [w, h]);
 const shot = async (n) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${n}.png`) }); };
-const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.ember.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
+const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.cinderpanda.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
 const market = async () => { await page.locator('[data-tour=settings]').click(); await page.locator('[data-tour=page-market]').click(); await page.locator('.market').waitFor(); };
 const tab = (n) => page.locator('.market .chips button').nth(n).click();
 const dialog = () => page.locator('dialog.critical');
@@ -67,7 +67,7 @@ try {
   await details().locator('.unverified-banner').waitFor();
   const text = await details().innerText();
   for (const x of ['UNVERIFIED', 'USE AT YOUR OWN RISK', 'https://github.com/ann/notes', 'Never make one up', 'did not load: 1', 'Create and change files']) assert.ok(text.includes(x), x);
-  assert.ok(!/Verified by Ember|exactly the files that were reviewed/.test(text), 'it never looks reviewed');
+  assert.ok(!/Verified by Cinderpanda|exactly the files that were reviewed/.test(text), 'it never looks reviewed');
   assert.ok(await details().evaluate((d) => d.firstElementChild.classList.contains('unverified-banner')), 'the banner comes first');
   await shot('4-listing');
   await tab(0);

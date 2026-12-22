@@ -9,7 +9,7 @@ const PATTERNS: [RegExp, string][] = [
 ];
 // Names of environment variables that usually hold a key, and values with a password in an address.
 export const SECRET_NAME = /token|secret|passw|pwd|key|credential|private|auth/i;
-// Ember's tools and scripts have no use for the user's keys, so they don't inherit them.
+// Cinderpanda's tools and scripts have no use for the user's keys, so they don't inherit them.
 export const withoutSecrets = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
   Object.fromEntries(Object.entries(env).filter(([k, v]) => !SECRET_NAME.test(k) && !/:\/\/[^/\s:@]*:[^/\s@]+@/.test(v ?? '') && redact(v ?? '') === (v ?? '')));
 

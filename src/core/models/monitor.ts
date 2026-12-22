@@ -166,8 +166,8 @@ export function readPrograms(line: string, at = Date.now()): ProcSample {
 
 const quiet = { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] as ['ignore', 'pipe', 'ignore'] };
 const powershell = (script: string) => spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { ...quiet, env: withoutSecrets(process.env) });
-// Each loop ends by itself when Ember is gone, also after a crash.
-const whileEmber = (body: string) => `while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { ${body} }`;
+// Each loop ends by itself when Cinderpanda is gone, also after a crash.
+const whileCinderpanda = (body: string) => `while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { ${body} }`;
 
 const REAL: Eyes = {
   gpu(on) {
@@ -177,14 +177,14 @@ const REAL: Eyes = {
     // Other cards: Windows' own counters. They are slow to read, so they are asked rarely.
     child.once('error', () => {
       if (stopped) return;
-      child = powershell(whileEmber("$u = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue | Group-Object { $_.Name -replace '^pid_\\d+_', '' } | ForEach-Object { ($_.Group | Measure-Object UtilizationPercentage -Sum).Sum } | Measure-Object -Maximum; $m = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction SilentlyContinue | Measure-Object DedicatedUsage -Maximum; \"$($u.Maximum)|$($m.Maximum)\"; Start-Sleep -Seconds 3"));
+      child = powershell(whileCinderpanda("$u = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue | Group-Object { $_.Name -replace '^pid_\\d+_', '' } | ForEach-Object { ($_.Group | Measure-Object UtilizationPercentage -Sum).Sum } | Measure-Object -Maximum; $m = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction SilentlyContinue | Measure-Object DedicatedUsage -Maximum; \"$($u.Maximum)|$($m.Maximum)\"; Start-Sleep -Seconds 3"));
       lines(child, (l) => { const [busy, bytes] = l.split('|').map(num); on({ at: Date.now(), gpu: busy === undefined ? undefined : Math.min(100, busy), usedGb: bytes ? bytes / GB : undefined }); });
     });
     return { stop() { stopped = true; child.kill(); } };
   },
   programs(names, on) {
     if (!names.length) return { stop() {} };
-    const child = powershell(whileEmber(`(Get-Process -Name ${names.map((n) => `'${n}'`).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { '{0}|{1}|{2}' -f $_.Id, [int64]$_.TotalProcessorTime.TotalMilliseconds, $_.WorkingSet64 }) -join ';'; Start-Sleep -Milliseconds 1500`));
+    const child = powershell(whileCinderpanda(`(Get-Process -Name ${names.map((n) => `'${n}'`).join(',')} -ErrorAction SilentlyContinue | ForEach-Object { '{0}|{1}|{2}' -f $_.Id, [int64]$_.TotalProcessorTime.TotalMilliseconds, $_.WorkingSet64 }) -join ';'; Start-Sleep -Milliseconds 1500`));
     lines(child, (l) => on(readPrograms(l)));
     return { stop() { child.kill(); } };
   },

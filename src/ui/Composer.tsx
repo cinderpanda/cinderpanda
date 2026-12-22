@@ -44,7 +44,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
     if (plain.length > LONG_PASTE) {
       e.preventDefault();
       setItems((l) => [...l, { key: crypto.randomUUID(), file: { name: 'Pasted text', text: plain } }].slice(0, 10));
-    } else if (!plain && data.types.length) { e.preventDefault(); setProblem(t('What you copied has no text or picture that Ember can use.')); }
+    } else if (!plain && data.types.length) { e.preventDefault(); setProblem(t('What you copied has no text or picture that Cinderpanda can use.')); }
   };
   const submit = async () => {
     if ((!text.trim() && !items.length) || running || busy) return;
@@ -59,7 +59,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
   const provider = providers.find((p) => p.id === target.provider);
   const model = provider?.models.find((m) => m.id === target.model);
   const seer = [...providers].sort((a, b) => Number(b.kind === 'local') - Number(a.kind === 'local')).flatMap((p) => (p.ready && p.kind !== 'relay' ? p.models.filter((m) => m.caps.vision && !m.lock).map((m) => ({ provider: p.id, model: m.id })) : []))[0];
-  const sight = !pictures || !model ? '' : provider?.kind === 'relay' ? t('Ember can\'t hand pictures to {0} for you. The next card lets you copy them over. Their text is included in the message.', model.label)
+  const sight = !pictures || !model ? '' : provider?.kind === 'relay' ? t('Cinderpanda can\'t hand pictures to {0} for you. The next card lets you copy them over. Their text is included in the message.', model.label)
     : model.caps.vision ? '' : t('{0} can\'t see pictures. It only gets the text in them.', model.label);
 
   return (
@@ -79,8 +79,8 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
       {sight && <p className="composer-note">{sight}{provider?.kind !== 'relay' && seer && <button type="button" className="link" onClick={() => onUse(seer)}>{t('Use {0}, which can', labelOf(providers, seer))}</button>}</p>}
       {KEY_IN_TEXT.test(text) && <p className="composer-note problem" role="alert">{t('This looks like an API key. Don\'t send it in a chat, because it would be saved with the chat and shown to the model.')}<button type="button" className="link" onClick={() => { setText((x) => x.replace(new RegExp(KEY_IN_TEXT, 'g'), '')); onKeys(); }}>{t('Take it out and open API keys')}</button></p>}
       {problem && <p className="composer-note problem" role="alert">{tc(problem)}</p>}
-      <textarea ref={ref} value={text} rows={1} autoFocus aria-label={t('Message Ember')}
-        placeholder={running ? t('Ember is working. You can write your next message') : t('Ask Ember anything')}
+      <textarea ref={ref} value={text} rows={1} autoFocus aria-label={t('Message Cinderpanda')}
+        placeholder={running ? t('Cinderpanda is working. You can write your next message') : t('Ask Cinderpanda anything')}
         onChange={(e) => setText(e.target.value)} onPaste={paste}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }} />
       <div className="composer-row">

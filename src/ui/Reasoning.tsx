@@ -1,5 +1,5 @@
 // What a provider offers people to read about how a model got to its answer. Closed at first, and
-// not there at all when the model gave nothing. Ember never writes anything into it itself.
+// not there at all when the model gave nothing. Cinderpanda never writes anything into it itself.
 import { ChevronRight, Sparkle } from 'lucide-react';
 import { useState } from 'react';
 import type { Step } from '../shared/types.ts';

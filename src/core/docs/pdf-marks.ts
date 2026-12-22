@@ -16,7 +16,7 @@ function color(name: string): [number, number, number] {
 }
 
 // A font that has every letter of the text, so Polish, Greek, Russian, Japanese, Korean and Chinese
-// come out right. The first one comes with Ember, the others with Windows. Only used letters go in.
+// come out right. The first one comes with Cinderpanda, the others with Windows. Only used letters go in.
 const FONTS: [string, string?][] = [['LiberationSans-Regular.ttf'], ['C:\\Windows\\Fonts\\segoeui.ttf'], ['C:\\Windows\\Fonts\\YuGothR.ttc', 'YuGothic-Regular'], ['C:\\Windows\\Fonts\\malgun.ttf'], ['C:\\Windows\\Fonts\\msyh.ttc', 'MicrosoftYaHei']];
 function fonts(doc: PDFDocument, library: string) {
   const got = new Map<string, { font: PDFFont; has: Set<number> } | undefined>();
@@ -38,7 +38,7 @@ function fonts(doc: PDFDocument, library: string) {
       if (!lacks.length) return f.font;
       if (lacks.length < missing.length) missing = lacks;
     }
-    throw new DocError(`Ember has no font on this PC for: ${missing.slice(0, 10).join(' ')}`);
+    throw new DocError(`Cinderpanda has no font on this PC for: ${missing.slice(0, 10).join(' ')}`);
   };
 }
 
@@ -74,7 +74,7 @@ export async function stamp({ data, stamps }: { data: Uint8Array; stamps: PdfSta
     const opacity = Math.min(1, Math.max(0.02, s.opacity ?? (place === 'center' && s.text ? 0.25 : 1)));
     const angle = s.angle ?? (place === 'center' && s.text ? 45 : 0);
     const turn = (angle * Math.PI) / 180;
-    const image = s.image && (await (s.image[0] === 0x89 ? doc.embedPng(s.image) : doc.embedJpg(s.image)).catch(() => { throw new DocError('Ember can stamp PNG and JPEG pictures only.'); }));
+    const image = s.image && (await (s.image[0] === 0x89 ? doc.embedPng(s.image) : doc.embedJpg(s.image)).catch(() => { throw new DocError('Cinderpanda can stamp PNG and JPEG pictures only.'); }));
     for (const n of s.pages ?? all.map((_, i) => i + 1)) {
       const page = all[n - 1];
       if (!page) throw new DocError(`There is no page ${n}. This PDF has ${all.length}.`);
@@ -103,7 +103,7 @@ export async function stamp({ data, stamps }: { data: Uint8Array; stamps: PdfSta
 
 const KIND = { highlight: 'Highlight', underline: 'Underline', strike: 'StrikeOut', note: 'Text' } as const;
 
-export async function mark({ data, marks, by = 'Ember', at = Date.now() }: { data: Uint8Array; marks: PdfMark[]; by?: string; at?: number }, library: string): Promise<PdfResult & { marked: number }> {
+export async function mark({ data, marks, by = 'Cinderpanda', at = Date.now() }: { data: Uint8Array; marks: PdfMark[]; by?: string; at?: number }, library: string): Promise<PdfResult & { marked: number }> {
   const doc = await load(data);
   const notes = changed(doc);
   const measure = await fonts(doc, library)('a');
@@ -196,7 +196,7 @@ export function fieldsOf(doc: PDFDocument): Pick<PdfContent, 'fields' | 'signed'
 export async function fill({ data, values, flatten = false }: { data: Uint8Array; values: Record<string, string | boolean | string[]>; flatten?: boolean }, library: string): Promise<PdfResult> {
   const doc = await load(data);
   const { fields: known, adobe } = fieldsOf(doc);
-  if (!known.length) throw new DocError(adobe ? 'This form only works in Adobe programs. Ember can\'t fill it.' : 'This PDF has no form fields. Text can be stamped on it instead.');
+  if (!known.length) throw new DocError(adobe ? 'This form only works in Adobe programs. Cinderpanda can\'t fill it.' : 'This PDF has no form fields. Text can be stamped on it instead.');
   const notes = changed(doc);
   const form = doc.getForm();
   const font = fonts(doc, library);
@@ -233,10 +233,10 @@ export async function fill({ data, values, flatten = false }: { data: Uint8Array
       // What the form saves can differ from what it shows.
       const saved = list.map((v) => PDFHexString.fromText(all.find((o) => o.shown === v)?.saved ?? v));
       f.acroField.dict.set(N('V'), saved.length === 1 ? saved[0]! : doc.context.obj(saved));
-    } else throw new DocError(`"${name}" is a ${f instanceof PDFSignature ? 'signature' : 'button'}. Ember can't fill that. Nothing was changed.`);
+    } else throw new DocError(`"${name}" is a ${f instanceof PDFSignature ? 'signature' : 'button'}. Cinderpanda can't fill that. Nothing was changed.`);
   }
   const dict = doc.catalog.lookup(N('AcroForm'), PDFDict);
-  if (dict.lookup(N('CO'))) notes.push('This form calculates some fields by itself. Ember does not do that, so check the sums.');
+  if (dict.lookup(N('CO'))) notes.push('This form calculates some fields by itself. Cinderpanda does not do that, so check the sums.');
   if (flatten) {
     for (const f of fields.values()) {
       for (const w of f.acroField.getWidgets()) if (w.getFlags() & 0x22) w.setNormalAppearance(doc.context.register(doc.context.flateStream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1] } as never))); // what is hidden stays hidden

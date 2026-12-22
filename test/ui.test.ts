@@ -5,8 +5,8 @@ import { poseFor } from '../src/ui/companion-state.ts';
 import { DEFAULT_LOOK, THEMES, contrast, themeVars } from '../src/ui/theme.ts';
 
 const PAIRS: [string, string, number][] = [
-  ...['--bg', '--chat', '--raised', '--sunken'].flatMap((s) => [['--text', s, 7], ['--soft', s, 4.5], ['--faint', s, 4.5], ['--ember-text', s, 4.5], ['--bad', s, 4.5]] as [string, string, number][]),
-  ['--on-side', '--side', 7], ['--side-soft', '--side', 4.5], ['--side-soft', '--side-hover', 4.5], ['--on-bubble', '--bubble', 7], ['--on-ember', '--ember', 4.5], ['--on-wash', '--ember-wash', 4.5], ['--on-bad-wash', '--bad-wash', 4.5],
+  ...['--bg', '--chat', '--raised', '--sunken'].flatMap((s) => [['--text', s, 7], ['--soft', s, 4.5], ['--faint', s, 4.5], ['--cinder-text', s, 4.5], ['--bad', s, 4.5]] as [string, string, number][]),
+  ['--on-side', '--side', 7], ['--side-soft', '--side', 4.5], ['--side-soft', '--side-hover', 4.5], ['--on-bubble', '--bubble', 7], ['--on-cinder', '--cinder', 4.5], ['--on-wash', '--cinder-wash', 4.5], ['--on-bad-wash', '--bad-wash', 4.5],
   ['--code-a', '--sunken', 4.5], ['--code-b', '--sunken', 4.5], ['--code-c', '--sunken', 4.5], ['--code-d', '--sunken', 4.5],
 ];
 
@@ -23,7 +23,7 @@ test('even a careless theme of the user\'s own stays readable', () => {
   const colors = { bg: '#777777', side: '#ff0000', chat: '#777777', bubble: '#777777', reply: '#777777', line: '#777777', text: '#808080', accent: '#777777', accent2: '#777777' };
   const v = themeVars({ id: 'x', name: 'x', group: 'Yours', dark: false, colors }, DEFAULT_LOOK);
   assert.ok(contrast(v['--text'], v['--bg']) >= 4.5);
-  assert.ok(contrast(v['--on-ember'], v['--ember']) >= 4.5);
+  assert.ok(contrast(v['--on-cinder'], v['--cinder']) >= 4.5);
 });
 
 test('the companion shows what the task is really doing', () => {

@@ -18,7 +18,7 @@ export async function open(data: Uint8Array, library: string) {
     } as Parameters<typeof pdfjs.getDocument>[0]).promise;
   } catch (e) {
     const name = (e as Error).name;
-    throw new DocError(name === 'PasswordException' ? 'This PDF is locked with a password. Ember doesn\'t open those. Save a copy without the password first.' : 'This is not a PDF, or it is damaged.');
+    throw new DocError(name === 'PasswordException' ? 'This PDF is locked with a password. Cinderpanda doesn\'t open those. Save a copy without the password first.' : 'This is not a PDF, or it is damaged.');
   }
 }
 type Doc = Awaited<ReturnType<typeof open>>;

@@ -51,7 +51,7 @@ export function CodePanel({ files, chat, selected, task, wide, onSelect, onFile,
   const [removing, setRemoving] = useState<string>();
   const edit = file && edits.get(file.id);
   const text = edit?.text ?? file?.text ?? '';
-  const clash = !!edit && file.by === 'ember' && edit.base !== file.text && edit.text !== file.text;
+  const clash = !!edit && file.by === 'cinderpanda' && edit.base !== file.text && edit.text !== file.text;
   const run = (p: Promise<unknown>) => { p.catch(onError); };
 
   const save = async (id: string) => {
@@ -128,11 +128,11 @@ export function CodePanel({ files, chat, selected, task, wide, onSelect, onFile,
       {file ? (
         <div className="code-body">
           {removing === file.id && <div className="code-note" role="alert"><span>{t('Delete {0} from this chat for good?', file.name)}</span><button onClick={() => setRemoving(undefined)} autoFocus>{t('Keep it')}</button><button className="danger" onClick={() => { edits.delete(file.id); clearTimeout(timers.get(file.id)); run(api('removeFile', { id: file.id })); }}>{t('Delete')}</button></div>}
-          {clash && <div className="code-note" role="alert"><span>{t('Ember changed this file while you were editing it.')}</span><button onClick={() => settle(false)}>{t('Use Ember\'s version')}</button><button onClick={() => settle(true)}>{t('Keep mine')}</button></div>}
+          {clash && <div className="code-note" role="alert"><span>{t('Cinderpanda changed this file while you were editing it.')}</span><button onClick={() => settle(false)}>{t('Use Cinderpanda\'s version')}</button><button onClick={() => settle(true)}>{t('Keep mine')}</button></div>}
           {tab === 'edit' ? <Editor key={file.id} text={text} language={languageOf(file.name)} name={file.name} onChange={type} /> : <Changes key={file.id} file={file} />}
         </div>
       ) : (
-        <div className="browser-area"><p><Copy size={22} aria-hidden />{t('Code that Ember writes in this chat opens here. You can read it, change it and see what is different.')}</p></div>
+        <div className="browser-area"><p><Copy size={22} aria-hidden />{t('Code that Cinderpanda writes in this chat opens here. You can read it, change it and see what is different.')}</p></div>
       )}
 
       <footer className="browser-foot" aria-live="polite">

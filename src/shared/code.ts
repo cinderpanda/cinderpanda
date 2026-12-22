@@ -1,5 +1,7 @@
 // Code files of a chat: which language a file is in, and how code in an answer becomes a file.
 // Used by the core, which keeps the files, and by the window, which shows an answer being written.
+import { FIRST_FILE_MARK } from './first-name.ts';
+
 const BY_END: Record<string, string> = {
   lua: 'lua', luau: 'luau', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', py: 'python', html: 'html', htm: 'html', css: 'css', scss: 'scss', less: 'less', json: 'json',
   md: 'markdown', sh: 'bash', bash: 'bash', ps1: 'powershell', bat: 'bat', cmd: 'bat', c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cc: 'cpp', cs: 'csharp', java: 'java', kt: 'kotlin', swift: 'swift', go: 'go', rs: 'rust', php: 'php', rb: 'ruby', r: 'r',
@@ -57,9 +59,9 @@ export function cleanName(raw: string): string | undefined {
 }
 
 // Where a file was taken out of an answer, this stays in its place. The window shows it as a card.
-export const MARK = 'ember-file';
+export const MARK = 'cinderpanda-file';
 export const markFor = (name: string) => `\`\`\`${MARK}\n${name}\n\`\`\``;
-export const MARKED = new RegExp(`^\`\`\`${MARK}\\n(.+)\\n\`\`\`$`, 'gm');
+export const MARKED = new RegExp(`^\`\`\`(?:${MARK}|${FIRST_FILE_MARK})\\n(.+)\\n\`\`\`$`, 'gm');
 // The other way round, for a copy of the text that stands on its own.
 export function unfold(text: string, files: { name: string; path?: string; text: string }[]): string {
   return text.replace(MARKED, (_all, name: string) => {

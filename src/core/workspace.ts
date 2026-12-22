@@ -1,4 +1,4 @@
-// The code workspace: the files of a chat, shown beside it. Some exist only here, in Ember's own
+// The code workspace: the files of a chat, shown beside it. Some exist only here, in Cinderpanda's own
 // data. Others are files on this PC that were changed in the chat; for those the workspace keeps
 // what they looked like before, so the user can see every change. Models reach it through the file
 // tools, with paths that begin with workspace/.
@@ -59,7 +59,7 @@ export class Workspace {
   private unseen(f: WorkFile) { return f.by === 'user' && f.text !== '' && this.known.get(f.id) !== f.updatedAt; }
 
   // While the user types, every pause saves the file. All of that is one change, so undoing it goes
-  // back to what Ember last wrote.
+  // back to what Cinderpanda last wrote.
   private change(f: WorkFile, text: string, by: WorkFile['by'], previous = by === 'user' && f.by === 'user' ? f.previous ?? f.text : f.text): WorkFile {
     if (text.length > MOST_TEXT) throw new ToolError('This file is too large for the workspace.');
     if (f.text === text) return f;
@@ -77,7 +77,7 @@ export class Workspace {
     const old = this.find(conversationId, raw);
     if (old && (this.writes.get(old.id) ?? 0) >= 3 && text !== old.text) throw new ToolError(`${old.name} was already written ${this.writes.get(old.id)} times for this request, and the last version is saved. It is not written as a whole again. Change single places with edit_file if something is really wrong, or answer the user now.`);
     if (old && this.unseen(old)) throw new ToolError(`The user changed ${old.name} since you last saw it. Read it first, and keep their changes.`);
-    const f = old ? this.change(old, text, 'ember') : this.create(conversationId, this.name(raw), text, 'ember');
+    const f = old ? this.change(old, text, 'cinderpanda') : this.create(conversationId, this.name(raw), text, 'cinderpanda');
     this.seen(f);
     return f;
   }
@@ -85,7 +85,7 @@ export class Workspace {
     const now = this.get(f.id);
     if (now.text !== f.text) throw new ToolError('The file changed after this was prepared, so nothing was written. Read it again first.');
     const knew = !this.unseen(now);
-    const next = this.change(now, text, 'ember');
+    const next = this.change(now, text, 'cinderpanda');
     if (knew) this.seen(next);
     return next;
   }
@@ -94,7 +94,7 @@ export class Workspace {
   track(conversationId: string, path: string, before: string | undefined, after: string) {
     if (isSensitive(path) || Math.max(after.length, before?.length ?? 0) > MOST_TEXT) return;
     const old = this.list(conversationId).find((f) => f.path?.toLowerCase() === path.toLowerCase());
-    try { if (old) this.change(old, after, 'ember'); else this.create(conversationId, basename(path), after, 'ember', path, before ?? ''); } catch { /* only the view of it is missing */ }
+    try { if (old) this.change(old, after, 'cinderpanda'); else this.create(conversationId, basename(path), after, 'cinderpanda', path, before ?? ''); } catch { /* only the view of it is missing */ }
   }
   // What a model is told about the workspace: names only, the files themselves would cost too much.
   note(conversationId: string): string | undefined {
@@ -127,7 +127,7 @@ export class Workspace {
           const name = defaultName(b);
           const old = b.name ? mine.find((x) => x.name.toLowerCase() === name.toLowerCase()) : undefined;
           if (old && (b.lines < old.text.split('\n').length * 0.6 || this.unseen(old))) continue;
-          f = old ? this.change(old, b.code, 'ember') : this.create(conversationId, this.unused(name, mine), b.code, 'ember');
+          f = old ? this.change(old, b.code, 'cinderpanda') : this.create(conversationId, this.unused(name, mine), b.code, 'cinderpanda');
         }
       } catch { continue; } // then it stays in the chat
       this.seen(f);
@@ -149,7 +149,7 @@ export class Workspace {
   add(conversationId: string, raw: string): WorkFile { return this.create(conversationId, this.unused(this.name(raw), this.own(conversationId)), '', 'user'); }
   async save(id: string, text: string, base?: string): Promise<WorkFile> {
     const f = this.get(id);
-    if (base !== undefined && base !== f.text) throw new Error('Ember changed this file in the meantime. Nothing was saved.');
+    if (base !== undefined && base !== f.text) throw new Error('Cinderpanda changed this file in the meantime. Nothing was saved.');
     if (f.path) await this.toDisk(f.path, text, f.text); // refuses when another program changed it
     return this.change(this.get(id), text, 'user');
   }

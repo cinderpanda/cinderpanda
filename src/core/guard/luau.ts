@@ -57,7 +57,7 @@ const DELETES = words('Destroy Remove remove destroy ClearAllChildren ClearTextu
 const OUTSIDE: Record<string, string> = {
   HttpService: 'It can send data to the internet.', DataStoreService: 'It can change what players have saved.', MemoryStoreService: 'It can reach the live game.', MessagingService: 'It can reach the live game.',
   TeleportService: 'It can move players to another place.', MarketplaceService: 'It can start purchases.', InsertService: 'It can load things made by strangers.', AssetService: 'It can upload things or make new places.',
-  ScriptEditorService: 'It changes scripts past Ember\'s backup.', StudioService: 'It can open files on this PC.', BadgeService: 'It can change what players own.',
+  ScriptEditorService: 'It changes scripts past Cinderpanda\'s backup.', StudioService: 'It can open files on this PC.', BadgeService: 'It can change what players own.',
 };
 // Never harmless as a plain name either, because they can be handed on and called later.
 const DANGER: Record<string, string> = {
@@ -70,7 +70,7 @@ const DANGER: Record<string, string> = {
 
 export interface LuauVerdict { risk: 'low' | 'moderate' | 'high'; reasons: string[]; deletes: boolean; unclear: boolean; writesScript: boolean }
 
-// mine: names directly in Workspace that stand for something Ember inserted itself in this session.
+// mine: names directly in Workspace that stand for something Cinderpanda inserted itself in this session.
 export function judgeLuau(code: string, mine: ReadonlySet<string> = new Set()): LuauVerdict {
   const t = tokens(code);
   const reasons = new Set<string>();
@@ -138,16 +138,16 @@ export function judgeLuau(code: string, mine: ReadonlySet<string> = new Set()): 
         const name = is(i + 1, '(') ? t[i + 2] : t[i + 1];
         if (name?.kind !== 'text' || (is(i + 1, '(') && !is(i + 3, ')'))) odd('It opens a service whose name is worked out while it runs.');
         else if (Object.hasOwn(OUTSIDE, name.text)) alarm(OUTSIDE[name.text]!);
-        else if (!SERVICES.has(name.text)) odd(`It uses ${name.text.slice(0, 40)}, which Ember has no rule for.`);
+        else if (!SERVICES.has(name.text)) odd(`It uses ${name.text.slice(0, 40)}, which Cinderpanda has no rule for.`);
         continue;
       }
       if (!called) continue;
-      if (before.text === ':') { if (!METHODS.has(x.text) && !functions.has(x.text)) odd(`It calls ${x.text}, which Ember has no rule for.`); }
-      else if (!(t[i - 2]?.kind === 'name' && LIBRARIES.has(t[i - 2]!.text) && !own.has(t[i - 2]!.text)) && !functions.has(x.text) && !is(i - 2, 'game')) odd(`It calls ${x.text}, which Ember has no rule for.`);
+      if (before.text === ':') { if (!METHODS.has(x.text) && !functions.has(x.text)) odd(`It calls ${x.text}, which Cinderpanda has no rule for.`); }
+      else if (!(t[i - 2]?.kind === 'name' && LIBRARIES.has(t[i - 2]!.text) && !own.has(t[i - 2]!.text)) && !functions.has(x.text) && !is(i - 2, 'game')) odd(`It calls ${x.text}, which Cinderpanda has no rule for.`);
       continue;
     }
     if (is(i + 1, '=') && (is(i - 1, '{') || is(i - 1, ',') || is(i - 1, ';'))) continue; // a key in a table
-    if (!own.has(x.text) && !GLOBALS.has(x.text)) odd(`It uses ${x.text}, which Ember has no rule for.`);
+    if (!own.has(x.text) && !GLOBALS.has(x.text)) odd(`It uses ${x.text}, which Cinderpanda has no rule for.`);
     else if (called && is(i + 1, '(') && own.has(x.text) && !functions.has(x.text)) odd(`It calls ${x.text}, and what that is can't be worked out.`);
   }
   if (deletes) reasons.add('It deletes something in the place. Undo in Studio takes it back.');

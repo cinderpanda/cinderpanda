@@ -73,7 +73,7 @@ export class CloudSource implements Provider {
     const size = JSON.stringify(req.messages.map((m) => ({ ...m.entry, native: undefined, pictures: undefined }))).length + req.system.length + JSON.stringify([req.skills, req.tools]).length;
     const rest = Math.min(70_000, pauseFor(this.left.get(req.model), size / 3)) * ((this.d.pause ?? 1000) / 1000);
     if (rest > 1500 * ((this.d.pause ?? 1000) / 1000)) {
-      hooks.onNotice?.('pace', `Keeping to the limit of ${c.label}`, `Your plan allows ${this.left.get(req.model)!.limit} tokens a minute for this model. Ember waits ${Math.ceil(rest / 1000)} seconds, so the request isn't refused.`);
+      hooks.onNotice?.('pace', `Keeping to the limit of ${c.label}`, `Your plan allows ${this.left.get(req.model)!.limit} tokens a minute for this model. Cinderpanda waits ${Math.ceil(rest / 1000)} seconds, so the request isn't refused.`);
       await wait(rest, undefined, { signal: hooks.signal });
     }
     for (;;) {
@@ -99,7 +99,7 @@ export class CloudSource implements Provider {
         if (e instanceof CloudError && (e.status === 400 || e.status === 422) && effort && less < 2 && /effort|reasoning|thinking|adaptive|budget|display|beta|block_binding/i.test(e.raw)) {
           if (c.protocol === 'anthropic' && !less && /block_binding|display|beta/i.test(e.raw)) { less = 1; continue; }
           const next = this.adapt(req.model, effort, e.raw);
-          hooks.onNotice?.('effort', `${this.model(req.model)?.label ?? req.model} refused this thinking level`, next ? `Ember went on with the level "${EFFORT_LABEL[next]}" and will remember what this model accepts.` : 'Ember went on without a thinking setting, so the model decides by itself how much to think.');
+          hooks.onNotice?.('effort', `${this.model(req.model)?.label ?? req.model} refused this thinking level`, next ? `Cinderpanda went on with the level "${EFFORT_LABEL[next]}" and will remember what this model accepts.` : 'Cinderpanda went on without a thinking setting, so the model decides by itself how much to think.');
           effort = next;
           less = next ? less : 2;
           continue;

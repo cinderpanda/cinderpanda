@@ -44,7 +44,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
       if (HIDDEN.test(text)) problems.push(`${f} contains invisible characters. They can hide something from a reader.`);
     } else if (PICTURES.includes(f)) {
       const size = f.endsWith('.png') ? pngSize(data) : jpegSize(data);
-      if (!size || data.length > MAX_PICTURE || size.width > 4000 || size.height > 4000) problems.push(`${f} is not a picture Ember can show. It takes real PNG and JPEG files up to 1 MB.`);
+      if (!size || data.length > MAX_PICTURE || size.width > 4000 || size.height > 4000) problems.push(`${f} is not a picture Cinderpanda can show. It takes real PNG and JPEG files up to 1 MB.`);
     } else problems.push(`${f.slice(0, 80)} doesn't belong in a skill. Allowed are ${[...REQUIRED, ...PICTURES].join(', ')}.`);
   }
   if (PICTURES.every((f) => files.has(f))) problems.push('There may be only one preview picture.');
@@ -53,7 +53,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
   if (raw && !head) problems.push('SKILL.md has no settings between two lines of three hyphens at its start.');
   if (!head) return { problems };
   if (!/^[a-z0-9-]{1,64}$/.test(head.name ?? '') || RESERVED.test(head.name!)) problems.push('name in SKILL.md is missing or not allowed. Use a to z in lower case, numbers and hyphens, at most 64 characters.');
-  else if (builtIn.has(head.name!)) problems.push(`Ember has a skill called ${head.name} itself. Choose another name.`);
+  else if (builtIn.has(head.name!)) problems.push(`Cinderpanda has a skill called ${head.name} itself. Choose another name.`);
   if (!head.description || head.description.length > 300) problems.push('description in SKILL.md is missing or longer than 300 characters.');
   if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(head.version ?? '')) problems.push('version in SKILL.md is missing or not three numbers such as 1.0.0.');
   if (!head.author || head.author.length > 80) problems.push('author in SKILL.md is missing or longer than 80 characters.');
@@ -65,7 +65,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
   if (body.length > MAX_SKILL_TEXT) problems.push(`The instructions in SKILL.md are longer than ${MAX_SKILL_TEXT} characters.`);
   if (problems.length) return { problems };
   const skill = parseSkill(raw, true);
-  if (!skill) return { problems: ['Ember can\'t read SKILL.md.'] };
+  if (!skill) return { problems: ['Cinderpanda can\'t read SKILL.md.'] };
   const picture = PICTURES.find((f) => files.has(f));
   const sizes = [...files.values()].map((d) => d.length);
   return {
@@ -80,7 +80,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
   };
 }
 
-// The window opens it in the user's own browser. It is never loaded inside Ember.
+// The window opens it in the user's own browser. It is never loaded inside Cinderpanda.
 function videoLink(link = ''): string | undefined {
   if (!URL.canParse(link)) return undefined;
   const u = new URL(link);
@@ -146,8 +146,8 @@ export class Market {
     const file = join(this.at.market, 'catalog.json');
     if (!existsSync(file)) return [];
     let data: { format?: number; skills?: Approval[] };
-    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('Ember could not read the list of reviewed skills.'); }
-    if (data.format !== 1 || !Array.isArray(data.skills)) throw new Error('This list of reviewed skills needs a newer version of Ember.');
+    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('Cinderpanda could not read the list of reviewed skills.'); }
+    if (data.format !== 1 || !Array.isArray(data.skills)) throw new Error('This list of reviewed skills needs a newer version of Cinderpanda.');
     return data.skills;
   }
 

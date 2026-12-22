@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createCore } from '../src/core/core.ts';
+import { createCore } from './agreed.ts';
 import { Guard } from '../src/core/guard/guard.ts';
 import { McpConnection } from '../src/core/mcp/connection.ts';
 import { RobloxStudio } from '../src/core/mcp/roblox.ts';
 import { DEFAULT_PERMISSIONS, infoOf, OPS, ruleOf, standing, type Mode, type Op, type Permissions, type Rule } from '../src/shared/permissions.ts';
 import { fakeHost, tempDir } from './helpers.ts';
 
-const guardOf = (p: Partial<Permissions>) => new Guard(() => ({ ...DEFAULT_PERMISSIONS, ...p }), { dataDir: 'C:\\ember-data', appDir: 'C:\\ember-app' });
+const guardOf = (p: Partial<Permissions>) => new Guard(() => ({ ...DEFAULT_PERMISSIONS, ...p }), { dataDir: 'C:\\cinderpanda-data', appDir: 'C:\\cinderpanda-app' });
 const ROBLOX = (Object.keys(OPS) as Op[]).filter((op) => op.startsWith('roblox.'));
 
 async function studio() {

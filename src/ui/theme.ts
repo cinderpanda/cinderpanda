@@ -51,10 +51,10 @@ const theme = (id: string, name: string, group: string, dark: boolean, c: Partia
 });
 
 export const THEMES: Theme[] = [
-  theme('ember-day', 'Ember Day', m('Light'), false, { bg: '#fcfbfa', side: '#f5f1ee', line: '#e5dcd5', text: '#2b1a14' }),
+  theme('cinder-day', 'Cinder Day', m('Light'), false, { bg: '#fcfbfa', side: '#f5f1ee', line: '#e5dcd5', text: '#2b1a14' }),
   theme('sky', 'Sky', m('Light'), false, { bg: '#fafcff', side: '#eef3fa', line: '#d8e1ec', text: '#17202e', bubble: '#e3edfa', accent2: '#2563c9' }),
   theme('sage', 'Sage', m('Light'), false, { bg: '#fafcf9', side: '#eef3ec', line: '#d9e2d5', text: '#1c261b', bubble: '#e4eede', accent2: '#39764a' }),
-  theme('ember-night', 'Ember Night', m('Dark'), true, { bg: '#1a1412', side: '#15100e', line: '#372c27', text: '#f4e9e1' }),
+  theme('cinder-night', 'Cinder Night', m('Dark'), true, { bg: '#1a1412', side: '#15100e', line: '#372c27', text: '#f4e9e1' }),
   theme('midnight', 'Midnight', m('Dark'), true, { bg: '#11151d', side: '#0c1017', line: '#262e3b', text: '#e6ebf3', bubble: '#1f2a3d', accent2: '#8ab4ff' }),
   theme('forest', 'Forest', m('Dark'), true, { bg: '#121815', side: '#0d1310', line: '#27332c', text: '#e5eee8', bubble: '#1e2e25', accent2: '#8fd3a6' }),
   theme('porcelain', 'Porcelain', m('Neutral'), false, { bg: '#fbfbfb', side: '#f2f2f2', line: '#dedede', text: '#1d1d1d', bubble: '#ebebeb', accent2: '#555555' }),
@@ -69,12 +69,12 @@ export const THEMES: Theme[] = [
 
 export const COLOR_NAMES: [keyof ThemeColors, string][] = [
   ['accent', m('Accent')], ['accent2', m('Second accent')], ['bg', m('Background')], ['side', m('Sidebar')], ['chat', m('Conversation')],
-  ['bubble', m('Your messages')], ['reply', m('Ember\'s messages')], ['line', m('Borders')], ['text', m('Text')],
+  ['bubble', m('Your messages')], ['reply', m('Cinderpanda\'s messages')], ['line', m('Borders')], ['text', m('Text')],
 ];
 
 export const findTheme = (id: string, a: Appearance): Theme | undefined => [...a.custom, ...THEMES].find((x) => x.id === id);
 export function activeTheme(a: Appearance, dark: boolean): Theme {
-  return findTheme(dark ? a.dark : a.light, a) ?? THEMES.find((x) => x.id === (dark ? 'ember-night' : 'ember-day'))!;
+  return findTheme(dark ? a.dark : a.light, a) ?? THEMES.find((x) => x.id === (dark ? 'cinder-night' : 'cinder-day'))!;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -100,8 +100,8 @@ export function themeVars({ colors: c, dark }: Theme, look: Pick<Appearance, 'co
     '--text': text, '--soft': soft([...pages, hoverOn(raised)], text, 0.3), '--faint': soft([...pages, hoverOn(raised)], text, 0.42),
     '--on-side': onSide, '--side-soft': soft([c.side, hoverOn(c.side)], onSide, 0.36), '--side-hover': hoverOn(c.side),
     '--bubble': c.bubble, '--on-bubble': readable(c.text, [c.bubble], 7), '--reply': c.reply,
-    '--ember': c.accent, '--ember-text': accentText, '--ember-wash': wash, '--on-wash': readable(c.accent, [wash], 4.5),
-    '--on-ember': contrast(c.accent, '#2a1006') >= 4.5 ? '#2a1006' : readable('#ffffff', [c.accent], 4.5),
+    '--cinder': c.accent, '--cinder-text': accentText, '--cinder-wash': wash, '--on-wash': readable(c.accent, [wash], 4.5),
+    '--on-cinder': contrast(c.accent, '#2a1006') >= 4.5 ? '#2a1006' : readable('#ffffff', [c.accent], 4.5),
     '--second': readable(c.accent2, pages, min), '--good': good, '--bad': bad, '--bad-wash': badWash, '--on-bad-wash': readable(bad, [badWash], 4.5),
     '--code-a': readable(c.accent, [sunken], 4.5), '--code-b': readable(good, [sunken], 4.5), '--code-c': readable(c.accent2, [sunken], 4.5), '--code-d': readable(mix(text, sunken, 0.42), [sunken], 4.5),
     '--shadow': dark ? '0 1px 2px rgb(0 0 0 / .3), 0 10px 32px rgb(0 0 0 / .28)' : `0 1px 2px ${c.text}0d, 0 8px 28px ${c.text}14`,

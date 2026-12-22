@@ -73,7 +73,7 @@ export class OpenAiLocalProvider implements Provider {
   // LM Studio's own list knows what each model can do.
   private async lmStudioModels(): Promise<ModelInfo[]> {
     const { data } = await this.get('/api/v0/models') as { data: any[] };
-    // Its newer list also says which models think. The chat format Ember uses with LM Studio has no
+    // Its newer list also says which models think. The chat format Cinderpanda uses with LM Studio has no
     // documented way to set it, so such a model thinks the way it was set up there.
     const more = await this.get('/api/v1/models').catch(() => undefined) as { models?: any[]; data?: any[] } | undefined;
     const thinks = new Set((more?.models ?? more?.data ?? []).filter((m) => m.capabilities?.reasoning?.allowed_options?.some((o: string) => o !== 'off')).map((m) => m.key ?? m.id));
@@ -122,7 +122,7 @@ export class OpenAiLocalProvider implements Provider {
       return await readChat(res.body, label, hooks, () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), NEXT_CHUNK_MS); }, req.reasoning ? 'all' : undefined);
     } catch (err) {
       if (idle.signal.aborted) throw new TooMuch(`${label} stopped responding. The model may be too large for this PC.`, true);
-      if (!hooks.signal.aborted && err instanceof TypeError) throw new Error(`Ember could not reach ${label}. Start its server, then choose Continue.`);
+      if (!hooks.signal.aborted && err instanceof TypeError) throw new Error(`Cinderpanda could not reach ${label}. Start its server, then choose Continue.`);
       throw err;
     } finally { clearTimeout(timer); }
   }

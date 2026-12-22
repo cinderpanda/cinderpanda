@@ -9,7 +9,7 @@ import { m, t } from './i18n/index.ts';
 import type { Page } from './settings/Settings.tsx';
 
 export type Section = 'chats' | 'writing' | 'working' | 'settings';
-export const SECTIONS: [Section, string][] = [['chats', m('Chats')], ['writing', m('Writing to Ember')], ['working', m('While Ember works')], ['settings', m('Settings')]];
+export const SECTIONS: [Section, string][] = [['chats', m('Chats')], ['writing', m('Writing to Cinderpanda')], ['working', m('While Cinderpanda works')], ['settings', m('Settings')]];
 
 interface Stop { section: Section; at?: string; page?: Page; title: string; text: string; example?: true }
 const STOPS: Stop[] = [

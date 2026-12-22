@@ -1,6 +1,6 @@
 {
-  "name": "ember",
-  "productName": "Ember",
+  "name": "cinderpanda",
+  "productName": "Cinderpanda",
   "version": "0.4.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node build.mjs",
-    "start": "node build.mjs && node_modules\\electron\\dist\\Ember.exe .",
+    "start": "node build.mjs && node_modules\\electron\\dist\\Cinderpanda.exe .",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\""
   },

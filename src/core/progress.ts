@@ -1,4 +1,4 @@
-// What Ember itself knows about a running task: the goal, what is done, what was found out, what
+// What Cinderpanda itself knows about a running task: the goal, what is done, what was found out, what
 // didn't work and what is left. It is built from what really happened, saved with the task, and
 // given back to the model when it would otherwise lose the thread. No extra request is made for it.
 import type { PlanItem, Step, Task, TaskNotes } from '../shared/types.ts';

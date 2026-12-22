@@ -1,11 +1,11 @@
-// Ember's cursor, drawn over the page it is working in.
+// Cinderpanda's cursor, drawn over the page it is working in.
 //
 // This runs in its own script world inside the page: it shares the page's picture, but the page's
 // own scripts can't call it, change it or read from it. It shows real input that was sent to the
 // page at the same spot; it never replaces that input.
 const source = function (this: any) {
   const g = globalThis as any;
-  if (g.__ember) return;
+  if (g.__cinderpanda) return;
   const svg = 'http://www.w3.org/2000/svg';
   const ORANGE = '#e8601c';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,7 +43,7 @@ const source = function (this: any) {
     r.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: calm ? 1 : 520, easing: 'ease-out' }).finished.finally(() => r.remove());
   };
 
-  g.__ember = {
+  g.__cinderpanda = {
     place(x: number, y: number, zoom: number) { scale = 1 / zoom; ready(); style(arrow, { opacity: '1', transform: `translate(${x}px, ${y}px) scale(${scale})` }); },
     async move(fx: number, fy: number, x: number, y: number, zoom: number, ms: number) {
       scale = 1 / zoom;
@@ -67,11 +67,11 @@ const source = function (this: any) {
     show() { if (layer) style(layer, { visibility: 'visible' }); },
   };
 
-  // A click Ember makes could trigger a page's own "copy" code. Unless the user allowed that, the
+  // A click Cinderpanda makes could trigger a page's own "copy" code. Unless the user allowed that, the
   // copy is stopped here, before the page's code can fill the clipboard.
-  g.__emberQuiet = 0;
+  g.__cinderpandaQuiet = 0;
   for (const type of ['copy', 'cut']) {
-    addEventListener(type, (e) => { if (Date.now() < g.__emberQuiet) { e.preventDefault(); e.stopImmediatePropagation(); g.__emberCopied = true; } }, true);
+    addEventListener(type, (e) => { if (Date.now() < g.__cinderpandaQuiet) { e.preventDefault(); e.stopImmediatePropagation(); g.__cinderpandaCopied = true; } }, true);
   }
 };
 

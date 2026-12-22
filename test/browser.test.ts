@@ -71,7 +71,7 @@ test('files open under the same folder rules as everything else', async () => {
   const address = pathToFileURL(join(folder, 'index.html')).href;
   assert.equal((await w.verdict('open', { address })).decision, 'ask');
   assert.equal((await w.verdict('open', { address: join(folder, 'index.html') }, { workspaces: [{ path: folder, write: false }] })).decision, 'allow');
-  assert.equal((await w.verdict('open', { address: join(base, 'data', 'ember.db') })).decision, 'block');
+  assert.equal((await w.verdict('open', { address: join(base, 'data', 'cinderpanda.db') })).decision, 'block');
 });
 
 test('clicking is judged by what the element does, and words only make it stricter', async () => {

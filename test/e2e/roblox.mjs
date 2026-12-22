@@ -9,12 +9,12 @@ import { _electron } from 'playwright-core';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
-const app = await _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')) } });
 const page = await app.firstWindow();
 const poses = new Set();
 const watch = setInterval(() => { page.locator('.perch svg').getAttribute('class', { timeout: 500 }).then((c) => poses.add(/pose-(\w+)/.exec(c)[1]), () => {}); }, 150);
 const shot = (n) => page.screenshot({ path: join(shots, n + '.png') });
-const ask = async (t) => { await page.getByLabel('Message Ember').fill(t); await page.keyboard.press('Enter'); await page.locator('.send.stop').waitFor(); };
+const ask = async (t) => { await page.getByLabel('Message Cinderpanda').fill(t); await page.keyboard.press('Enter'); await page.locator('.send.stop').waitFor(); };
 const finish = async (allow) => {
   for (;;) {
     const r = await Promise.race([page.locator('.send.stop').waitFor({ state: 'detached', timeout: 240_000 }).then(() => 'done'), page.locator('.approval button.primary:enabled').waitFor({ timeout: 240_000 }).then(() => 'ask')]);
@@ -28,7 +28,7 @@ const finish = async (allow) => {
 const last = () => page.locator('article.reply').last();
 try {
   await settle(page);
-  const { connections } = await page.evaluate(() => window.ember.call('connections', { retry: true })).then((r) => r.ok);
+  const { connections } = await page.evaluate(() => window.cinderpanda.call('connections', { retry: true })).then((r) => r.ok);
   assert.equal(connections[0].places.length, 1);
   assert.match(connections[0].places[0].name, /practice/i, 'only a practice place may be open');
   for (const q of ['are you able to connect with roblox studio?', 'What does the Greeter script in ServerScriptService do? Read it first.', 'Change the message in the Greeter script to "Welcome to my game"']) {

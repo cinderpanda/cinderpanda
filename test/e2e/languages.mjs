@@ -7,22 +7,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
+import { acceptTerms } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const ids = ['pl', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'ja', 'zh', 'ko', 'en'];
 const words = Object.fromEntries(ids.map((id) => [id, JSON.parse(readFileSync(`src/ui/i18n/${id}.json`, 'utf8'))]));
 const start = async (lang) => {
-  const app = await _electron.launch({ executablePath: electronPath, args: ['.', `--lang=${lang}`], env: { ...process.env, EMBER_PROFILE: profile } });
+  const app = await _electron.launch({ executablePath: electronPath, args: ['.', `--lang=${lang}`], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
   page.setDefaultTimeout(15_000);
+  await acceptTerms(page);
   await page.locator('.composer').waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860));
   return { app, page };
 };
-const call = async (page, method, arg) => { const r = await page.evaluate(([x, y]) => window.ember.call(x, y), [method, arg]); if (!r || 'error' in r) throw new Error(`${method}: ${r?.error}`); return r.ok; };
+const call = async (page, method, arg) => { const r = await page.evaluate(([x, y]) => window.cinderpanda.call(x, y), [method, arg]); if (!r || 'error' in r) throw new Error(`${method}: ${r?.error}`); return r.ok; };
 const shot = (page, n) => page.screenshot({ path: join(shots, `lang-${n}.png`) });
 // Buttons, tabs and headings whose text is wider than they are, or that stick out of the window.
 const cut = (page) => page.evaluate(() => {
@@ -63,10 +65,10 @@ const sentences = (page) => page.evaluate(() => {
 const said = {};
 const look = async (id, place) => { for (const x of await cut(page)) bad.push(`${id} ${place}: ${x}`); (said[id] ??= new Set()); for (const x of await sentences(page)) said[id].add(`${place}: ${x}`); };
 try {
-  await page.locator('.welcome-dialog').getByText(words.pl['Hi, I\'m Ember']).waitFor();
+  await page.locator('.welcome-dialog').getByText(words.pl['Hi, I\'m Cinderpanda']).waitFor();
   console.log('ok a Polish Windows gets a Polish first start');
   await page.locator('.welcome-dialog .languages').getByText('Français').click();
-  await page.locator('.welcome-dialog').getByText(words.fr['Hi, I\'m Ember']).waitFor();
+  await page.locator('.welcome-dialog').getByText(words.fr['Hi, I\'m Cinderpanda']).waitFor();
   await shot(page, 'welcome-fr');
   await page.getByRole('button', { name: words.fr['Skip the introduction'] }).click();
   await page.locator('.welcome-dialog').waitFor({ state: 'detached' });

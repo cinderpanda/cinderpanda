@@ -1,4 +1,4 @@
-<!-- What each thinking mode asks of the model. Ember also sets the model's own thinking level, where it has one. -->
+<!-- What each thinking mode asks of the model. Cinderpanda also sets the model's own thinking level, where it has one. -->
 
 ## none
 

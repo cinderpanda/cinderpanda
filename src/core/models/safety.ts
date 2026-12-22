@@ -24,10 +24,10 @@ const LAST = [
 ];
 
 export function safetyOf(kind: 'local' | 'cloud' | 'relay', provider: string, label: string, model: string, care: string[] = []): Safety {
-  if (kind === 'cloud') return { stays: 'leaves', points: [warn(`What you write, and what Ember reads for you, is sent to ${label}.`), note(`How long ${label} keeps it, and whether it trains on it, is written in its privacy terms.`), good('Only Ember and that provider are involved. Nothing goes to anyone else.')] };
-  if (kind === 'relay') return { stays: 'leaves', points: [warn('What you paste goes to that website, under your account there.'), note('Some websites train on chats unless you switch that off in their settings.'), good('Ember itself sends nothing. Only what you paste gets there.')] };
-  if (provider === 'lmstudio') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Ember sends your chats to no other address.`), note('LM Studio says that chats stay on your PC. Ember has not measured that itself.'), ...LAST] };
-  if (provider !== 'ollama') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Ember sends your chats to no other address.`), note('You chose this model file yourself, so Ember has not checked it.'), ...LAST] };
+  if (kind === 'cloud') return { stays: 'leaves', points: [warn(`What you write, and what Cinderpanda reads for you, is sent to ${label}.`), note(`How long ${label} keeps it, and whether it trains on it, is written in its privacy terms.`), good('Only Cinderpanda and that provider are involved. Nothing goes to anyone else.')] };
+  if (kind === 'relay') return { stays: 'leaves', points: [warn('What you paste goes to that website, under your account there.'), note('Some websites train on chats unless you switch that off in their settings.'), good('Cinderpanda itself sends nothing. Only what you paste gets there.')] };
+  if (provider === 'lmstudio') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Cinderpanda sends your chats to no other address.`), note('LM Studio says that chats stay on your PC. Cinderpanda has not measured that itself.'), ...LAST] };
+  if (provider !== 'ollama') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Cinderpanda sends your chats to no other address.`), note('You chose this model file yourself, so Cinderpanda has not checked it.'), ...LAST] };
   const known = CATALOG.find((c) => c.model === model);
   const warnings = care.map(warn);
   const online = note('Ollama itself goes online for downloads and updates. It says it never sees what you write to a local model.');
@@ -41,8 +41,8 @@ export function safetyOf(kind: 'local' | 'cloud' | 'relay', provider: string, la
   }
   const by = model.includes('/') ? model.split('/').slice(0, -1).join('/') : '';
   return { stays: by ? 'unknown' : 'here', points: [
-    ...warnings, ...(by ? [warn(`It was uploaded by ${by}, not by Ollama. Anyone can upload there, and Ember has not checked it.`), warn('It can\'t send your chats anywhere, but a stranger\'s model can be made to give bad answers on purpose.')] : [note('It is in Ollama\'s own library, but Ember has not checked it.')]),
-    good('It runs on this PC, and Ember sends your chats to no other address.'), DATA, online, ...LAST,
+    ...warnings, ...(by ? [warn(`It was uploaded by ${by}, not by Ollama. Anyone can upload there, and Cinderpanda has not checked it.`), warn('It can\'t send your chats anywhere, but a stranger\'s model can be made to give bad answers on purpose.')] : [note('It is in Ollama\'s own library, but Cinderpanda has not checked it.')]),
+    good('It runs on this PC, and Cinderpanda sends your chats to no other address.'), DATA, online, ...LAST,
   ] };
 }
 

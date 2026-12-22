@@ -1,4 +1,4 @@
-// What Ember may do by itself. Everything here is enforced by the guard in the core; this page can
+// What Cinderpanda may do by itself. Everything here is enforced by the guard in the core; this page can
 // only change the user's own settings, and no tool can reach it.
 import { language, m, t, tc } from '../i18n/index.ts';
 import { FolderPlus, Trash2, TriangleAlert } from 'lucide-react';
@@ -72,7 +72,7 @@ export function PermissionsPage({ value: p, onChange, onError }: { value: Permis
   return (
     <>
       <fieldset className="modes">
-        <legend>{t('How much may Ember do by itself?')}</legend>
+        <legend>{t('How much may Cinderpanda do by itself?')}</legend>
         {(Object.keys(MODES) as Mode[]).map((mode) => (
           <label key={mode} className={p.mode === mode ? 'on' : ''}>
             <input type="radio" name="mode" checked={p.mode === mode} onChange={() => save({ mode })} />
@@ -80,10 +80,10 @@ export function PermissionsPage({ value: p, onChange, onError }: { value: Permis
           </label>
         ))}
       </fieldset>
-      <p className="hint">{t('In every mode, deleting, installing, changing Windows and reading passwords ask you each time. Some things are always blocked: wiping disks, turning off virus protection, running as administrator, and changing Ember itself.')}</p>
+      <p className="hint">{t('In every mode, deleting, installing, changing Windows and reading passwords ask you each time. Some things are always blocked: wiping disks, turning off virus protection, running as administrator, and changing Cinderpanda itself.')}</p>
 
       <h3>{t('Folders')}</h3>
-      <p className="hint">{t('Ember asks before it touches anything outside these folders.')}</p>
+      <p className="hint">{t('Cinderpanda asks before it touches anything outside these folders.')}</p>
       <ul className="folders">
         {p.workspaces.map((w) => (
           <li key={w.path}>
@@ -110,7 +110,7 @@ export function PermissionsPage({ value: p, onChange, onError }: { value: Permis
               </select>
             </label>
           ))}
-          {g === 'Browser' && <div className="field"><span>{t('Logins and history in Ember\'s browser')}<small>{t('Closes its tabs and signs out everywhere in it. Firefox is not affected')}</small></span><button onClick={() => { browser('forget').catch(onError); }}>{t('Clear')}</button></div>}
+          {g === 'Browser' && <div className="field"><span>{t('Logins and history in Cinderpanda\'s browser')}<small>{t('Closes its tabs and signs out everywhere in it. Firefox is not affected')}</small></span><button onClick={() => { browser('forget').catch(onError); }}>{t('Clear')}</button></div>}
         </section>
       ))}
 

@@ -1,11 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_PERMISSIONS, type AuditEntry, type Permissions } from '../shared/permissions.ts';
 import type { Conversation, DocRef, ImageRef, Memory, Message, Settings, SetupTest, Step, Task, TaskState, WorkFile } from '../shared/types.ts';
+import { FIRST_THEMES } from '../shared/first-name.ts';
 import { DEFAULT_LIMITS, isDepth } from '../shared/thinking.ts';
 import type { CloudConnection } from '../shared/cloud.ts';
 import type { CommunityRecord } from './community.ts';
 import type { Installed } from './market.ts';
 import type { ModelMessage } from './providers/types.ts';
+import type { SavedTerms } from './terms.ts';
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -48,7 +50,7 @@ CREATE TABLE IF NOT EXISTS files (
   name TEXT NOT NULL, path TEXT, text TEXT NOT NULL, original TEXT NOT NULL, previous TEXT,
   made_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS files_by_conversation ON files(conversation_id, created_at);
--- What Ember remembers across chats. No link to the chats on purpose, so neither takes the other along.
+-- What Cinderpanda remembers across chats. No link to the chats on purpose, so neither takes the other along.
 CREATE TABLE IF NOT EXISTS memories (
   id TEXT PRIMARY KEY, text TEXT NOT NULL, kind TEXT NOT NULL, made_by TEXT NOT NULL, source TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
@@ -57,7 +59,7 @@ CREATE TABLE IF NOT EXISTS memories (
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', systemPrompt: 'full', depth: 'medium', autoDepth: true, newChatDepth: 'last', limits: DEFAULT_LIMITS,
   language: 'system', tour: { welcomed: false, again: false },
-  appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
+  appearance: { light: 'cinder-day', dark: 'cinder-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
   companion: { show: true, calm: false }, fadeText: true, roblox: true, keepScreenshots: false, browserWidth: 45,
   reasoning: false, monitor: true, memory: { on: true, auto: true, cloud: false, focus: '', never: '' },
@@ -278,10 +280,13 @@ export class Store {
   saveCommunity(list: Record<string, CommunityRecord>) { this.keep('community', list); }
   getTests(): Record<string, SetupTest> { return this.value('tests') ?? {}; }
   saveTest(id: string, test: SetupTest) { this.keep('tests', { ...this.getTests(), [id]: test }); }
+  getTerms(): SavedTerms { return this.value('terms') ?? {}; }
+  saveTerms(s: SavedTerms) { this.keep('terms', s); }
   getSettings(): Settings {
     const { localThinking, ...saved } = this.value<Partial<Settings> & { localThinking?: boolean }>('settings') ?? {};
     // The old switch for local models became the six modes. What it did stays as it was.
     if (localThinking !== undefined && !isDepth(saved.depth)) saved.depth = localThinking ? 'medium' : 'none';
+    if (saved.appearance) for (const k of ['light', 'dark'] as const) saved.appearance = { ...saved.appearance, [k]: FIRST_THEMES[saved.appearance[k]] ?? saved.appearance[k] };
     const d = DEFAULT_SETTINGS;
     // Groups are filled in one by one, so a setting added later gets its default.
     return {

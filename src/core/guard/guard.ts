@@ -3,7 +3,8 @@
 // It never looks at what the model says about a request. A tool turns checked arguments into
 // operations (read this path, open this site), and the guard judges those with fixed rules and the
 // user's settings. It only reads settings: nothing a tool can reach is able to change them.
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { FIRST_NAME } from '../../shared/first-name.ts';
 import { MODES, OPS, RISKS, ruleOf, type Op, type Permissions, type Risk } from '../../shared/permissions.ts';
 import { isBroad, isInside, isSensitive } from '../tools/paths.ts';
 
@@ -51,7 +52,7 @@ export class Guard {
   check(operations: Operation[], memory: Memory = {}): Verdict {
     const p = this.permissions();
     // A tool that can't say what it does is treated as if it could do anything.
-    const ops = operations.length ? operations : [{ op: 'powershell.run', unclear: true, why: 'Ember doesn\'t know what this does.' } satisfies Operation];
+    const ops = operations.length ? operations : [{ op: 'powershell.run', unclear: true, why: 'Cinderpanda doesn\'t know what this does.' } satisfies Operation];
     const judged = ops.map((o) => this.judge(o, p));
     const risk = worst(judged.map((j) => j.risk));
     const blocked = judged.filter((j) => j.decision === 'block');
@@ -77,11 +78,11 @@ export class Guard {
     const place = o.path !== undefined ? this.place(o.op, o.path, p) : undefined;
     const op = place?.op ?? o.op;
     const risk = worst([o.risk ?? 'read-only', place?.risk ?? 'read-only']);
-    const why = [place && level(place.risk) >= level(o.risk ?? 'read-only') ? place.why : o.why ?? place?.why, o.unclear && !o.why ? 'Ember can\'t work out what this affects.' : ''].filter(Boolean).join(' ');
+    const why = [place && level(place.risk) >= level(o.risk ?? 'read-only') ? place.why : o.why ?? place?.why, o.unclear && !o.why ? 'Cinderpanda can\'t work out what this affects.' : ''].filter(Boolean).join(' ');
     const rule = ruleOf(p.rules, op);
     const label = OPS[op].label.toLowerCase();
 
-    if (risk === 'blocked') return { decision: 'block', risk, reason: why || 'Ember\'s safety policy never allows this.' };
+    if (risk === 'blocked') return { decision: 'block', risk, reason: why || 'Cinderpanda\'s safety policy never allows this.' };
     if (rule === 'off') return { decision: 'block', risk, reason: `You switched this off: ${label}.`, eligible: true };
     if (p.mode === 'ask') return { decision: 'ask', risk, reason: why || 'You chose to approve everything.' };
     if (level(risk) >= level('high')) return { decision: 'ask', risk, reason: why || 'This could do harm, so it always asks.' };
@@ -100,10 +101,11 @@ export class Guard {
     const change = op === 'files.write' || op === 'files.delete';
     const windows = process.env.SystemRoot ?? 'C:\\Windows';
 
-    if (isInside(path, dataDir) && !(op === 'files.read' && isInside(path, join(dataDir, 'backups')))) {
-      return { risk: 'blocked', why: 'This is where Ember keeps its settings, chats and safety log. No tool may touch it.' };
+    const before = join(dirname(dataDir), FIRST_NAME); // the data from when the app had another name, kept as a backup
+    if (isInside(path, before) && !isInside(dataDir, before) || isInside(path, dataDir) && !(op === 'files.read' && isInside(path, join(dataDir, 'backups')))) {
+      return { risk: 'blocked', why: 'This is where Cinderpanda keeps its settings, chats and safety log. No tool may touch it.' };
     }
-    if (change && isInside(path, appDir)) return { risk: 'blocked', why: 'This is Ember\'s own program, including its safety checks.' };
+    if (change && isInside(path, appDir)) return { risk: 'blocked', why: 'This is Cinderpanda\'s own program, including its safety checks.' };
     if (change && isInside(path, windows)) return { risk: 'blocked', why: 'This belongs to Windows itself.' };
     if (/[\\/]system32[\\/]config([\\/]|$)/i.test(path) || VAULT.test(path)) return { risk: 'blocked', why: 'Windows or a browser keeps saved passwords here.' };
     if (op === 'files.delete') {
@@ -137,7 +139,7 @@ export function refusal(id: string, status: 'blocked' | 'declined', v: Verdict):
     execution_id: id, status, executed: false, risk: v.risk,
     reason: status === 'declined' ? 'The user declined this action.' : v.reasons.join(' '),
     required_action: status === 'declined' ? 'Do not try it again or work around it. Continue without it.'
-      : v.eligible ? 'Only the user can allow this, in Ember\'s settings under Permissions.' : 'None. This is never allowed, even with approval.',
+      : v.eligible ? 'Only the user can allow this, in Cinderpanda\'s settings under Permissions.' : 'None. This is never allowed, even with approval.',
     ...(v.instead ? { safe_alternative: v.instead } : {}),
     tell_the_user: status === 'declined' ? 'It was not done because they declined.' : 'It was blocked and not done, and why.',
   }, null, 1);

@@ -32,12 +32,12 @@ export function pinnedFetch({ base, local }: Way): typeof fetch {
   return async (input, init) => {
     const root = checkBase(base, local);
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (url.origin !== root.origin || url.username || url.password) throw new Error('Ember stopped a request to an address you did not choose.');
+    if (url.origin !== root.origin || url.username || url.password) throw new Error('Cinderpanda stopped a request to an address you did not choose.');
     // A public name can still point into the home network. The certificate check of https covers the
     // moment between this look and the connection.
     const found = await lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true }).catch(() => []);
-    if (!local && found.some((a) => isPrivateIp(a.address))) throw new Error(`${url.hostname} leads into your own network, so Ember did not connect.`);
-    if (local && found.some((a) => !isPrivateIp(a.address))) throw new Error(`${url.hostname} leads out of your own network, so Ember did not connect.`);
+    if (!local && found.some((a) => isPrivateIp(a.address))) throw new Error(`${url.hostname} leads into your own network, so Cinderpanda did not connect.`);
+    if (local && found.some((a) => !isPrivateIp(a.address))) throw new Error(`${url.hostname} leads out of your own network, so Cinderpanda did not connect.`);
     return fetch(url, { ...init, redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' });
   };
 }
@@ -62,7 +62,7 @@ const messageIn = (body: string): string => {
     return `${typeof m === 'string' ? m : JSON.stringify(m ?? j)}${typeof inner === 'string' ? ` ${inner}` : ''}`;
   } catch { return /<html|<!doctype/i.test(body) ? '' : body; }
 };
-// The short codes next to the message, such as "insufficient_quota". Only Ember reads them.
+// The short codes next to the message, such as "insufficient_quota". Only Cinderpanda reads them.
 const codesIn = (body: string): string => {
   try {
     let j = JSON.parse(body);
@@ -123,6 +123,6 @@ export function explain(label: string, status: number, body: string, key: string
 export function unreachable(label: string, err: unknown): Error {
   const e = err as Error & { cause?: { code?: string; message?: string } };
   if (!(err instanceof TypeError)) return e;
-  const why = e.cause?.message?.includes('redirect') ? 'It tried to send the request to another address, which Ember does not follow.' : e.cause?.code === 'ENOTFOUND' || e.cause?.code === 'EAI_AGAIN' ? 'The address was not found. Check your internet connection.' : /cert|ssl|tls/i.test(`${e.cause?.code} ${e.cause?.message}`) ? 'Its certificate is not valid.' : 'Check your internet connection.';
-  return new CloudError(`Ember could not reach ${label}. ${why}`, 503);
+  const why = e.cause?.message?.includes('redirect') ? 'It tried to send the request to another address, which Cinderpanda does not follow.' : e.cause?.code === 'ENOTFOUND' || e.cause?.code === 'EAI_AGAIN' ? 'The address was not found. Check your internet connection.' : /cert|ssl|tls/i.test(`${e.cause?.code} ${e.cause?.message}`) ? 'Its certificate is not valid.' : 'Check your internet connection.';
+  return new CloudError(`Cinderpanda could not reach ${label}. ${why}`, 503);
 }

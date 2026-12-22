@@ -1,4 +1,4 @@
-# Texts that Ember's core makes in English and the interface translates when it shows them.
+# Texts that Cinderpanda's core makes in English and the interface translates when it shows them.
 # {0}, {1} stand for the parts that change. Texts only a model reads are not here.
 # ---- steps
 Thinking
@@ -28,7 +28,7 @@ Sent to the model: thinking {0}.
 It used all {0} rounds of the mode {1}.
 It worked for {0} minutes, the time set for Max.
 It used more than {0},000 tokens with a cloud provider.
-Ember asked for the best answer with what is known.
+Cinderpanda asked for the best answer with what is known.
 Choose Continue, or write again, to go on.
 Searching the web for "{0}"
 Opening {0}
@@ -77,30 +77,30 @@ Starting a playtest
 Stopping the playtest
 Running Luau in Studio
 # ---- approvals
-Ember wants to read this on your PC.
-Ember wants to change this file.
-Ember wants to create this file.
-Ember wants to put this on your clipboard.
+Cinderpanda wants to read this on your PC.
+Cinderpanda wants to change this file.
+Cinderpanda wants to create this file.
+Cinderpanda wants to put this on your clipboard.
 This is on your clipboard now. The model gets it only if you approve.
-Ember wants to open this in its browser.
-Ember wants to look at a page in its browser.
-Ember wants to look this up on your PC.
-Ember wants to follow this link.
-Ember wants to click this.
-Ember wants to type this.
-Ember wants to type this and press Enter.
-Ember wants to choose this.
-Ember wants to press a key.
-Ember wants to take a picture of this page. Only of the page, never of your screen.
-Ember wants to run this code on {0}. The line above is the model's own description.
-Ember wants to run this PowerShell script. The line above is the model's own description.
-Ember wants to run this Luau code in {0}.
-Ember wants to do this in {0}.
+Cinderpanda wants to open this in its browser.
+Cinderpanda wants to look at a page in its browser.
+Cinderpanda wants to look this up on your PC.
+Cinderpanda wants to follow this link.
+Cinderpanda wants to click this.
+Cinderpanda wants to type this.
+Cinderpanda wants to type this and press Enter.
+Cinderpanda wants to choose this.
+Cinderpanda wants to press a key.
+Cinderpanda wants to take a picture of this page. Only of the page, never of your screen.
+Cinderpanda wants to run this code on {0}. The line above is the model's own description.
+Cinderpanda wants to run this PowerShell script. The line above is the model's own description.
+Cinderpanda wants to run this Luau code in {0}.
+Cinderpanda wants to do this in {0}.
 It runs with your Windows rights. Read it, and reject it if anything looks odd.
 A copy of the old version is kept, so this can be undone.
 This uploads the pictures to Roblox under your account.
 This opens a web address. The address itself can carry information out.
-This starts Roblox's own assistant, which can act in Studio without asking Ember.
+This starts Roblox's own assistant, which can act in Studio without asking Cinderpanda.
 Allow copying for this chat
 Allow reading in {0} for this chat
 Allow changes in {0} for this chat
@@ -110,8 +110,8 @@ Allow screenshots of {0} for this chat
 Allow script edits in this chat
 Allow playtests in this chat
 # ---- reasons
-This is where Ember keeps its settings, chats and safety log. No tool may touch it.
-This is Ember's own program, including its safety checks.
+This is where Cinderpanda keeps its settings, chats and safety log. No tool may touch it.
+This is Cinderpanda's own program, including its safety checks.
 This belongs to Windows itself.
 Windows or a browser keeps saved passwords here.
 Deleting all of {0} would wreck this PC or your data.
@@ -124,7 +124,7 @@ Windows can run this kind of file.
 {0} is in a folder you allowed.
 You allow reading in this folder, but not changes.
 This is outside the folders you allowed.
-This address is long and came neither from you nor from a page Ember read. It could carry information out.
+This address is long and came neither from you nor from a page Cinderpanda read. It could carry information out.
 This variable looks like a password or key.
 Every command in it only looks at things.
 It reads something that is only decided while it runs.
@@ -134,13 +134,13 @@ Environment variables can hold keys and tokens.
 It changes environment variables.
 Changes the Windows registry.
 This is where certificates and their keys are kept.
-This field is for a password, code or payment details. Ember never fills those in.
+This field is for a password, code or payment details. Cinderpanda never fills those in.
 Changes a script in the open place. Undo in Studio takes it back.
 Opens a web address. The address itself can carry information out.
 This can change anything in the open place.
-Ember has no safety rule for this tool.
+Cinderpanda has no safety rule for this tool.
 Works on another computer.
-It starts another program, and Ember can't see what that program does.
+It starts another program, and Cinderpanda can't see what that program does.
 The clipboard can hold passwords.
 The clipboard can hold passwords or private messages. The model would see all of it.
 Replaces what you copied last.
@@ -156,15 +156,15 @@ It contacts an address that is only decided while it runs.
 Connects to the internet and could send or download data.
 Asks Windows' app catalogue.
 Code in a page can read everything on it, and act as you if you are signed in there.
-Ember doesn't know what this does.
+Cinderpanda doesn't know what this does.
 This address is on your own PC or network. Things there often trust whoever asks.
-{0} does not let programs use its chat, so Ember never controls it.
+{0} does not let programs use its chat, so Cinderpanda never controls it.
 The model in use runs at a cloud provider, so this picture would be sent there.
 This page may show your private e-mail.
 This page may show private messages.
 This page may show payment or bank details.
 This page may show personal details, passwords or keys.
-Ember's safety policy never allows this.
+Cinderpanda's safety policy never allows this.
 You switched this off: {0}.
 You chose to approve everything.
 This could do harm, so it always asks.
@@ -194,13 +194,13 @@ Install Ollama, then come back here to download a model.
 Install LM Studio, download a model in it, then start the server on its Developer page (port 1234).
 Start llama-server with your model on port 8080. Add --jinja so tools work.
 Runs at {0}, with your own key.
-What you write, and what Ember reads for you, is sent to {0}.
+What you write, and what Cinderpanda reads for you, is sent to {0}.
 Free models have daily limits.
 Your account there pays for it.
 It can see pictures, on this PC
 A larger model on this PC
 A stronger model, through its website
-Roblox Studio is switched on in Ember
+Roblox Studio is switched on in Cinderpanda
 Switch it on under Settings, Connections.
 Roblox's MCP server is installed
 Install Roblox Studio from create.roblox.com, or open it once so it can update.
@@ -229,11 +229,11 @@ It ended without writing anything. Try another model.
 Made a test picture
 Windows read the text in it
 Your message reached {0}
-Its reply came back to Ember: "{0}"
+Its reply came back to Cinderpanda: "{0}"
 That is an older reply. Copy the newest one.
 No reply code found.
 There is no reply in that text.
-Ember is not waiting for a reply here.
+Cinderpanda is not waiting for a reply here.
 # ---- errors
 That is not a model name. It should look like qwen3.5:9b.
 That is not a model name. Copy it from the provider's website.
@@ -243,23 +243,23 @@ Only the latest task can be resumed.
 {0} stopped in the middle of its reply.
 {0} declined to answer this.
 {0} did not answer in time.
-Ember could not reach {0}. Start its server, then choose Continue.
+Cinderpanda could not reach {0}. Start its server, then choose Continue.
 {0} is not installed in Ollama. Choose another model, or download it under Models.
 Write a message first.
 The picture "{0}" is gone. Attach it again.
 The connection to this model was removed. Choose another model.
 This conversation no longer exists.
 Stop the task before deleting this conversation.
-Ember is still working in this conversation.
+Cinderpanda is still working in this conversation.
 The local model stopped in the middle of its reply.
 The local model stopped responding.
-Ember could not reach Ollama. Open it from the Start menu, then choose Continue.
-Ember could not reach Ollama. Open it from the Start menu.
-Ember could not open its key storage.
-Ember's key storage is damaged. Delete the key in Settings, API keys, and enter it again.
+Cinderpanda could not reach Ollama. Open it from the Start menu, then choose Continue.
+Cinderpanda could not reach Ollama. Open it from the Start menu.
+Cinderpanda could not open its key storage.
+Cinderpanda's key storage is damaged. Delete the key in Settings, API keys, and enter it again.
 Enter a key first.
-Windows could not encrypt the key, so Ember did not save it.
-Windows could not open this key. That happens when Ember's data was copied from another PC or account. Enter the key again in Settings, API keys.
+Windows could not encrypt the key, so Cinderpanda did not save it.
+Windows could not open this key. That happens when Cinderpanda's data was copied from another PC or account. Enter the key again in Settings, API keys.
 There is no key for this connection. Add it in Settings, API keys.
 That is not a key. A key has no spaces or special characters.
 Stopped without a final answer.
@@ -268,8 +268,8 @@ That folder does not exist.
 {0} is too broad. Choose the folder of one project.
 The model wrote nothing.
 The model finished without giving an answer.
-The model kept sending tool requests Ember could not read.
-The model kept repeating the same action, so Ember stopped it.
+The model kept sending tool requests Cinderpanda could not read.
+The model kept repeating the same action, so Cinderpanda stopped it.
 The answer was cut off too many times.
 That is not a web address. It should look like https://api.example.com/v1.
 {0} answered, but not like an AI provider does. Check the address.
@@ -280,18 +280,18 @@ The address must start with http or https.
 This address is on your own PC or network. Tick "This server is on my own PC or network" if that is right.
 The address must start with https, or your key could be read on the way.
 This file is too large to be a font.
-This is not a font file. Ember can use TTF, OTF, WOFF and WOFF2.
-Ember can use TTF, OTF, WOFF and WOFF2 files.
+This is not a font file. Cinderpanda can use TTF, OTF, WOFF and WOFF2.
+Cinderpanda can use TTF, OTF, WOFF and WOFF2 files.
 This picture is larger than 20 MB.
-Ember could not read this picture.
-Ember's core stopped and was restarted. Please try again.
-That model runs on Ollama's paid cloud, so Ember will not use it.
+Cinderpanda could not read this picture.
+Cinderpanda's core stopped and was restarted. Please try again.
+That model runs on Ollama's paid cloud, so Cinderpanda will not use it.
 Ollama's library has no model with that name.
 The download stopped before it was finished. Start it again to continue.
 Ollama could not delete this model.
 You can rephrase it or switch to another model.
-Ember could not reach {0}.
-It tried to send the request to another address, which Ember does not follow.
+Cinderpanda could not reach {0}.
+It tried to send the request to another address, which Cinderpanda does not follow.
 The address was not found. Check your internet connection.
 Its certificate is not valid.
 Check your internet connection.
@@ -308,7 +308,7 @@ The page could not be opened ({0}).
 There is no earlier page.
 There is no later page.
 You paste and copy each round yourself, and what you paste goes to that website. The site decides which model answers.
-Open websites, search the web, read pages, click and type, take screenshots, and test web apps in Ember's own browser
+Open websites, search the web, read pages, click and type, take screenshots, and test web apps in Cinderpanda's own browser
 It looks something up that is only decided while it runs.
 # Locks, plans and checks of API keys
 Locked: {0} does not offer this model on the plan of your key.
@@ -326,9 +326,9 @@ The answer is still the same.
 {0} reports this about your key.
 {0} refused a model and named the free plan as the reason.
 {0} answered, which {1} only offers on a paid plan.
-{0} refused every model Ember tried, because the account has no credit.
+{0} refused every model Cinderpanda tried, because the account has no credit.
 {0} does not tell apps which plan a key has.
-Ember checks each model in the menu instead.
+Cinderpanda checks each model in the menu instead.
 Credit left: {0} {1}.
 Left on this key: {0}.
 Free models today: {0} of {1} requests left.
@@ -350,11 +350,11 @@ The memory is full.
 Delete something you no longer need first.
 # Whether a model is safe to pick
 How long {0} keeps it, and whether it trains on it, is written in its privacy terms.
-Only Ember and that provider are involved.
+Only Cinderpanda and that provider are involved.
 Nothing goes to anyone else.
 What you paste goes to that website, under your account there.
 Some websites train on chats unless you switch that off in their settings.
-Ember itself sends nothing.
+Cinderpanda itself sends nothing.
 Only what you paste gets there.
 It is a data file, not a program.
 It can't go online or send anything by itself.
@@ -363,10 +363,10 @@ Your permissions decide about those.
 Safe with your chats does not mean always right.
 Check important answers yourself.
 It runs on this PC, in {0}.
-Ember sends your chats to no other address.
+Cinderpanda sends your chats to no other address.
 LM Studio says that chats stay on your PC.
-Ember has not measured that itself.
-You chose this model file yourself, so Ember has not checked it.
+Cinderpanda has not measured that itself.
+You chose this model file yourself, so Cinderpanda has not checked it.
 Ollama itself goes online for downloads and updates.
 It says it never sees what you write to a local model.
 It runs on this PC.
@@ -376,17 +376,17 @@ Measured on {0}: while it answered, Ollama made no connection out of this PC.
 Not measured with this model itself.
 Ollama runs all local models the same way.
 It was uploaded by {0}, not by Ollama.
-Anyone can upload there, and Ember has not checked it.
+Anyone can upload there, and Cinderpanda has not checked it.
 It can't send your chats anywhere, but a stranger's model can be made to give bad answers on purpose.
-It is in Ollama's own library, but Ember has not checked it.
-It runs on this PC, and Ember sends your chats to no other address.
+It is in Ollama's own library, but Cinderpanda has not checked it.
+It runs on this PC, and Cinderpanda sends your chats to no other address.
 Your Ollama is version {0}, which has known security holes.
 Get the newest one from ollama.com.
 Your Ollama also answers other devices in your network.
 Switch that off in Ollama's settings.
 That is not a model name.
 It should look like qwen3.5:9b.
-Ember downloads models only from Ollama's library and from Hugging Face.
+Cinderpanda downloads models only from Ollama's library and from Hugging Face.
 {0} gave no summary of the reasoning
 The answer itself is not affected.
 # ---- workspace, pictures, limits and local models
@@ -395,26 +395,26 @@ Searching the code workspace
 Combining {0} screenshots into one picture
 Looking closely at {0}
 Combined screenshots
-Ember wants to read these pictures on your PC.
+Cinderpanda wants to read these pictures on your PC.
 This is harder than it looked. Now working in the mode {0}
 Shortened older parts to fit {0}
 This chat is longer than the model can take in at once.
 Older tool results or messages were shortened in the copy it gets.
 Nothing was deleted from the chat, and the model can search all of it.
 The provider answered with {0}
-Ember asked for {0}.
+Cinderpanda asked for {0}.
 Which model really answers is decided by the provider.
-{0} thought for very long, so Ember asked for the answer
+{0} thought for very long, so Cinderpanda asked for the answer
 It had not begun to answer yet.
 Choose a higher thinking mode if it should think longer.
 Trying again with a smaller request for {0}
-Ember shortens older parts and keeps what the task needs.
+Cinderpanda shortens older parts and keeps what the task needs.
 Nothing is deleted from the chat.
 The local model stopped in the middle of its reply and did not go on.
 The local model could not be loaded in time.
 This PC probably has too little free memory for it.
 Close other heavy programs, or go on with a smaller model.
-The local model took too long to read the request, so Ember stopped waiting.
+The local model took too long to read the request, so Cinderpanda stopped waiting.
 It is probably too large to run well on this PC.
 This PC could not run the model.
 Ollama said: {0}
@@ -426,11 +426,11 @@ Keeping to the limit of {0}
 This request is too large for {0}.
 Your plan there allows {0} tokens a minute for this model.
 Your plan allows {0} tokens a minute for this model.
-Ember waits {0} seconds, so the request isn't refused.
+Cinderpanda waits {0} seconds, so the request isn't refused.
 You reached a limit at {0}.
 Wait a little, or switch to another model.
 This file is no longer in the workspace.
-Ember changed this file in the meantime.
+Cinderpanda changed this file in the meantime.
 Nothing was saved.
 The workspace of this chat is full ({0} files).
 This file is too large for the workspace.
@@ -456,25 +456,25 @@ Moving files to {0}
 Putting files back
 Checking how this PC is doing
 Checking what starts with Windows
-Ember wants to look through this folder.
-Ember wants to move or rename one file.
-Ember wants to move or rename {0} files.
+Cinderpanda wants to look through this folder.
+Cinderpanda wants to move or rename one file.
+Cinderpanda wants to move or rename {0} files.
 Nothing is deleted or overwritten.
-Ember can put everything back afterwards.
+Cinderpanda can put everything back afterwards.
 Just ask for it.
-Ember wants to undo this: {0}
+Cinderpanda wants to undo this: {0}
 Asked the model to really do what it announced
 # ---- attached documents
 {0} can't be attached.
 {0} is empty.
-{0} is in an older format Ember can't work with. Open it in its program and save it as {1} first.
+{0} is in an older format Cinderpanda can't work with. Open it in its program and save it as {1} first.
 The document "{0}" is gone. Attach it again.
-Reading {0} took too long. Tell Ember where it is and ask to read it instead.
+Reading {0} took too long. Tell Cinderpanda where it is and ask to read it instead.
 This document is not there any more.
 This file is damaged, or not what its name says.
 This file is in an old Office format or protected by a password. Open it in Office and save it as a new, unprotected file.
 This is not a PDF, or it is damaged.
-This PDF is locked with a password. Ember doesn't open those. Save a copy without the password first.
+This PDF is locked with a password. Cinderpanda doesn't open those. Save a copy without the password first.
 # ---- summaries
 Asked the model to read the whole document
 Summarizing {0}
@@ -484,7 +484,7 @@ Read {0} of {1} parts, about 1 minute left
 Putting the notes of {0} parts together
 Reading scanned pages: {0} of {1} done
 # ---- what to know before a document is written
-Ember wants to create {0} files.
+Cinderpanda wants to create {0} files.
 The original stays as it is: {0}
 Formulas became their last results.
 Left out: the sheet {0}.
@@ -495,8 +495,8 @@ Page {0} are scans.
 Text recognition (OCR) read them, and it makes mistakes.
 Important numbers and names should be compared with the original.
 Only the text was taken over, not tables, pictures or the layout.
-Page {0} is a picture with writing Ember could not read.
-Page {0} are pictures with writing Ember could not read.
+Page {0} is a picture with writing Cinderpanda could not read.
+Page {0} are pictures with writing Cinderpanda could not read.
 It may be in a language whose text recognition is not installed in Windows (Settings, Time and language, Language), or handwriting.
 No text was found on page {0}.
 It was too long for one go.
@@ -505,7 +505,7 @@ Text, lists and tables were taken over, not pictures, colors, headers or the exa
 Only the first of {0} tables fits in a CSV file.
 Only the tables were taken over.
 This form calculates some fields by itself.
-Ember does not do that, so check the sums.
+Cinderpanda does not do that, so check the sums.
 At least one of them had a digital signature, which doesn't count for the new file.
 One of the forms had a second, older version of itself for Adobe programs.
 It was left out.
@@ -553,10 +553,10 @@ This changes what Roblox's own assistant is told to do.
 It rewrites a script without keeping a copy of the old version.
 Builds or changes things in the open place. Undo in Studio takes it back.
 Moves or renames one object in the open place. Undo in Studio takes it back.
-Inserts something from the Creator Store. Ember checks its scripts. Undo in Studio takes it back.
-This asset number did not come from a search, so Ember can't tell whether it is the one you want.
+Inserts something from the Creator Store. Cinderpanda checks its scripts. Undo in Studio takes it back.
+This asset number did not come from a search, so Cinderpanda can't tell whether it is the one you want.
 Read this code before you allow it. Save the place first if you are unsure.
-Models from the Creator Store can contain scripts written by strangers. Ember looks through them and switches off suspicious ones.
+Models from the Creator Store can contain scripts written by strangers. Cinderpanda looks through them and switches off suspicious ones.
 Allow deleting objects in this chat
 Allow Roblox's AI to make things in this chat
 This script loads outside code (require {0}).
@@ -575,7 +575,7 @@ It can move players to another place.
 It can start purchases.
 It can load things made by strangers.
 It can upload things or make new places.
-It changes scripts past Ember's backup.
+It changes scripts past Cinderpanda's backup.
 It can open files on this PC.
 It can change what players own.
 It runs code that can't be seen here.
@@ -590,8 +590,8 @@ It can change Studio itself.
 It calls something whose name is worked out while it runs.
 It calls something that another call returned.
 It opens a service whose name is worked out while it runs.
-It uses {0}, which Ember has no rule for.
-It calls {0}, which Ember has no rule for.
+It uses {0}, which Cinderpanda has no rule for.
+It calls {0}, which Cinderpanda has no rule for.
 It calls {0}, and what that is can't be worked out.
 It deletes something in the place. Undo in Studio takes it back.
 Overview of the place
@@ -601,8 +601,8 @@ Change a script
 Write a script
 Read and accept the warning first: {0}.
 # ---- marketplace
-Ember could not read the list of reviewed skills.
-This list of reviewed skills needs a newer version of Ember.
+Cinderpanda could not read the list of reviewed skills.
+This list of reviewed skills needs a newer version of Cinderpanda.
 This skill is not in the marketplace, or its files are not the ones that were reviewed.
 You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.
 This skill did not come from the marketplace.
@@ -612,15 +612,15 @@ That is not a link. It should look like https://github.com/name/repository.
 Only links that start with https://github.com/ work here.
 This link does not lead to a repository. It should look like https://github.com/name/repository.
 Use the link to the repository or to a folder in it, not to a file or another page.
-GitHub sent more than Ember accepts for a skill.
+GitHub sent more than Cinderpanda accepts for a skill.
 This repository was moved or renamed. Open it in your browser and use its new link.
-Ember could not reach GitHub. Check your internet connection and try again.
+Cinderpanda could not reach GitHub. Check your internet connection and try again.
 This repository is empty.
 GitHub allows only a limited number of requests an hour. Try again later.
 GitHub has a problem right now ({0}). Try again later.
 GitHub has no public repository at this address.
 GitHub has no public repository or branch at this address.
-Ember did not understand GitHub's answer.
+Cinderpanda did not understand GitHub's answer.
 This folder is not in the repository.
 GitHub did not send {0}.
 GitHub sent something other than the listed {0}. Try again.
@@ -632,11 +632,11 @@ This listing is gone. Load the skill from GitHub again.
 {0} is not a text file in UTF-8.
 {0} contains characters that don't belong in a text.
 {0} contains invisible characters. They can hide something from a reader.
-{0} is not a picture Ember can show. It takes real PNG and JPEG files up to 1 MB.
+{0} is not a picture Cinderpanda can show. It takes real PNG and JPEG files up to 1 MB.
 There may be only one preview picture.
 SKILL.md has no settings between two lines of three hyphens at its start.
 name in SKILL.md is missing or not allowed. Use a to z in lower case, numbers and hyphens, at most 64 characters.
-Ember has a skill called {0} itself. Choose another name.
+Cinderpanda has a skill called {0} itself. Choose another name.
 There is a verified skill called {0}. An unverified one can't use its name.
 description in SKILL.md is missing or longer than 300 characters.
 version in SKILL.md is missing or not three numbers such as 1.0.0.
@@ -646,3 +646,7 @@ connection in SKILL.md has to be one of these: {0}.
 video in SKILL.md has to be an https link to YouTube or Vimeo.
 SKILL.md has no instructions.
 The instructions in SKILL.md are longer than {0} characters.
+Ember is now called Cinderpanda. Close Ember first, then start Cinderpanda again. It brings your chats, keys and settings with it.
+Your chats, keys and settings could not be copied from the Ember folder. Nothing was deleted or changed there. Make sure there is free space on the drive and start Cinderpanda again.
+Read and accept the terms first.
+The terms were updated just now. Please read the new ones.

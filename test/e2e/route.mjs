@@ -4,13 +4,13 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCore } from '../../src/core/core.ts';
+import { createCore } from '../agreed.ts';
 import { fakeHost, tempDir } from '../helpers.ts';
 
 const [model, folder, question, right, ...modes] = process.argv.slice(2);
 let over;
 const core = createCore({
-  dataDir: mkdtempSync(join(tmpdir(), 'ember-route-')), promptsDir: 'prompts', skillsDir: 'skills', appDir: tempDir(), host: fakeHost(),
+  dataDir: mkdtempSync(join(tmpdir(), 'cinderpanda-route-')), promptsDir: 'prompts', skillsDir: 'skills', appDir: tempDir(), host: fakeHost(),
   emit: (e) => {
     if (e.type === 'approval') setImmediate(() => void core.api.decide({ approvalId: e.approval.id, choice: 'deny' }));
     if (e.type === 'message' && /COMPLETED|FAILED|CANCELLED/.test(e.message.task?.state)) over?.();

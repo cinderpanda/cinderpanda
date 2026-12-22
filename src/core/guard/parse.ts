@@ -144,7 +144,7 @@ export async function parseScript(script: string, signal: AbortSignal = AbortSig
   const src = `$src = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(script, 'utf8').toString('base64')}'))`;
   const out = await runPowerShell(`${src}\n${PARSER}`, { timeoutMs: 30_000, signal });
   const data = /<<<([A-Za-z0-9+/=\s]+)>>>/.exec(out)?.[1];
-  if (!data) throw new ToolError('Ember could not check this script, so it was not run.');
+  if (!data) throw new ToolError('Cinderpanda could not check this script, so it was not run.');
   const raw = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
   return {
     errors: list(raw.errors), redirects: list(raw.redirects), assigns: list(raw.assigns), types: list(raw.types), variables: list(raw.variables), nodes: list(raw.nodes),

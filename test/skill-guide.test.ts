@@ -1,4 +1,4 @@
-// What the guide about own skills promises has to be what Ember does.
+// What the guide about own skills promises has to be what Cinderpanda does.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +41,7 @@ test('the professional example loads by its message only, and is ready to be sub
   assert.deepEqual(inspect(files, new Set()).problems, []);
 });
 
-test('the files of Ember that the guide names exist', () => { for (const f of CODE_FILES) assert.ok(existsSync(f), f); });
+test('the files of Cinderpanda that the guide names exist', () => { for (const f of CODE_FILES) assert.ok(existsSync(f), f); });
 
 test('fields, limits and tool groups are the ones in the guide', () => {
   const change = (from: string, to: string) => parseSkill(EXAMPLE_SKILL.replace(from, to), true);

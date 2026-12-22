@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electronPath from 'electron';
 import { _electron } from 'playwright-core';
-import { settle } from './settle.mjs';
+import { acceptTerms, settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
@@ -30,11 +30,12 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/v1`;
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const start = async () => {
-  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile } });
+  const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
+  await acceptTerms(page);
   await page.locator('.composer').waitFor();
   return { app, page };
 };
@@ -83,7 +84,7 @@ try {
   const files = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); try { return statSync(p).isDirectory() ? files(p) : [p]; } catch { return []; } });
   for (const f of files(profile)) { let data; try { data = readFileSync(f); } catch { continue; } assert.ok(!data.includes(KEY) && !data.includes(Buffer.from(KEY, 'utf16le')), `the key is readable in ${f}`); }
   assert.ok(!(await page.content()).includes(KEY));
-  assert.ok(!JSON.stringify(await page.evaluate(() => window.ember.call('cloud'))).includes(KEY));
+  assert.ok(!JSON.stringify(await page.evaluate(() => window.cinderpanda.call('cloud'))).includes(KEY));
   console.log('ok key is stored encrypted and not in the window');
 
   const think = page.locator('.think-button');
@@ -96,7 +97,7 @@ try {
     if (name === 'High') { await page.waitForTimeout(200); await shot(page, '5-think-menu'); }
     await page.keyboard.press('Escape');
     const n = asked.length;
-    await page.getByLabel('Message Ember').fill(`Hello in ${name}`);
+    await page.getByLabel('Message Cinderpanda').fill(`Hello in ${name}`);
     await page.keyboard.press('Enter');
     await page.getByRole('timer').waitFor();
     await page.waitForFunction(() => document.querySelector('[role=timer]')?.textContent === '00:02');
@@ -111,12 +112,12 @@ try {
   await page.waitForTimeout(200);
   await shot(page, '7-activity');
   assert.ok(!(await page.content()).includes('SECRET THOUGHT'), 'what the model thought is never shown');
-  await page.getByLabel('Message Ember').fill('my key is sk-or-v1-0123456789abcdef0123456789abcdef');
+  await page.getByLabel('Message Cinderpanda').fill('my key is sk-or-v1-0123456789abcdef0123456789abcdef');
   await page.getByText(/looks like an API key/).waitFor();
   await page.getByRole('button', { name: /Take it out/ }).click();
   await page.locator('.key-card').waitFor();
   await page.getByRole('button', { name: 'Close settings' }).click();
-  assert.doesNotMatch(await page.getByLabel('Message Ember').inputValue(), /sk-or/);
+  assert.doesNotMatch(await page.getByLabel('Message Cinderpanda').inputValue(), /sk-or/);
 
   await app.close();
   ({ app, page } = await start());

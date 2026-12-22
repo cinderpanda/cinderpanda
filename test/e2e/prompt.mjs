@@ -5,15 +5,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { EMBER_EXE } from '../../scripts/brand.mjs';
+import { APP_EXE } from '../../scripts/brand.mjs';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-prompt-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-prompt-'));
 const problems = [];
 const start = async () => {
-  const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile } });
+  const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15_000);
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
@@ -23,7 +23,7 @@ const start = async () => {
 let { app, page } = await start();
 const size = (w, h) => app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setContentSize(...s), [w, h]);
 const shot = async (n) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${n}.png`) }); };
-const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.ember.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
+const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.cinderpanda.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
 const open = async (name) => { await page.locator('[data-tour=settings]').click(); await page.locator(`[data-tour=page-${name}]`).click(); };
 const choices = () => page.locator('.prompt-mode [role=radio]');
 const chosen = () => choices().evaluateAll((l) => l.findIndex((b) => b.getAttribute('aria-checked') === 'true'));

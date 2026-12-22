@@ -13,8 +13,8 @@ export class Vault {
 
   private async all(): Promise<Record<string, string>> {
     let text: string;
-    try { text = await readFile(this.file, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw new Error('Ember could not open its key storage.'); }
-    try { return Object.assign(Object.create(null), JSON.parse(text)); } catch { throw new Error('Ember\'s key storage is damaged. Delete the key in Settings, API keys, and enter it again.'); }
+    try { text = await readFile(this.file, 'utf8'); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw new Error('Cinderpanda could not open its key storage.'); }
+    try { return Object.assign(Object.create(null), JSON.parse(text)); } catch { throw new Error('Cinderpanda\'s key storage is damaged. Delete the key in Settings, API keys, and enter it again.'); }
   }
   // One change at a time, written to the side first, so a crash can't leave half a file.
   private change(fn: (keys: Record<string, string>) => void): Promise<void> {
@@ -36,14 +36,14 @@ export class Vault {
     if (!/^[\w-]{1,80}$/.test(id)) throw new Error('Not allowed');
     if (typeof key !== 'string' || !key || key.length > MAX_KEY || /[^\x21-\x7e]/.test(key)) throw new Error('That is not a key. A key has no spaces or special characters.');
     // Without the system's encryption a key would lie in a readable file, so it is not saved at all.
-    if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('Windows could not encrypt the key, so Ember did not save it.');
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('Windows could not encrypt the key, so Cinderpanda did not save it.');
     const sealed = (await safeStorage.encryptStringAsync(key)).toString('base64');
     await this.change((keys) => { keys[id] = sealed; });
   }
   async open(id: string): Promise<string> {
     const sealed = (await this.all())[id];
     if (!sealed) throw new Error('There is no key for this connection. Add it in Settings, API keys.');
-    try { return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result; } catch { throw new Error('Windows could not open this key. That happens when Ember\'s data was copied from another PC or account. Enter the key again in Settings, API keys.'); }
+    try { return (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result; } catch { throw new Error('Windows could not open this key. That happens when Cinderpanda\'s data was copied from another PC or account. Enter the key again in Settings, API keys.'); }
   }
   remove(id: string): Promise<void> { return this.change((keys) => { delete keys[id]; }); }
 }

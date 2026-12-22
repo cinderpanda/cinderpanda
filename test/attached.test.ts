@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { Attached, ownWords, withoutDocuments } from '../src/core/attached.ts';
-import { createCore } from '../src/core/core.ts';
+import { createCore } from './agreed.ts';
 import { makeSheets } from '../src/core/docs/sheets.ts';
 import { makeSlides } from '../src/core/docs/slides.ts';
 import { makeWord, readWord } from '../src/core/docs/word.ts';
@@ -83,7 +83,7 @@ test('reading needs no permission, and works only for what this chat was given',
   }
   const other = await p.shelf.add('secret.pdf', await makePdf(['Other chat'])); // attached, but not in this chat
   for (const path of ['attached/secret.pdf', 'attached/../attached/secret.pdf', `attached/${other.id}/secret.pdf`]) await assert.rejects(p.plan('read_document', { path }), /attached in this chat/);
-  // Its real place is closed like everything else of Ember's.
+  // Its real place is closed like everything else of Cinderpanda's.
   const guard = new Guard(() => ({ ...DEFAULT_PERMISSIONS, mode: 'free' } as never), { dataDir: p.data, appDir: p.dir });
   const direct = await p.plan('read_document', { path: p.shelf.file(other.id)! });
   assert.equal(guard.check(direct.ops).decision, 'block');
@@ -104,7 +104,7 @@ test('a change goes to the original, with permission, and only while it is still
   assert.match(readWord(new Uint8Array(readFileSync(p.at('letter.docx')))), /Dear Grace/);
   assert.match(readWord(new Uint8Array(readFileSync(p.shelf.file(d.id)!))), /Dear Ada/); // the copy stays
   await assert.rejects(p.plan('change_document', args), /changed after it was attached/);
-  // A bare name lands beside the original, and nothing is written into Ember's own folder.
+  // A bare name lands beside the original, and nothing is written into Cinderpanda's own folder.
   const beside = await p.plan('convert_document', { path: 'attached/letter.docx', save_as: 'letter.md' });
   assert.deepEqual(beside.ops.map((o) => 'path' in o && o.path), [p.at('letter.md')]);
   await assert.rejects(p.plan('convert_document', { path: 'attached/letter.docx', save_as: 'attached/x.md' }), /give another path/);

@@ -1,7 +1,7 @@
 // Tools of the file organizer and the PC helper: what fills a folder, what is there twice, and
 // moving and renaming many files at once.
 //
-// Ember works out the single moves itself. A model only says what it wants, such as "by type",
+// Cinderpanda works out the single moves itself. A model only says what it wants, such as "by type",
 // because it would lose or mix up names in a list of hundreds.
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -34,7 +34,7 @@ const LEAVE = /^(\.|~\$)|^(desktop\.ini|thumbs\.db|ntuser\..*)$|\.(lnk|url|crdow
 interface File { path: string; size: number; time: number; cloud: boolean }
 interface Walk { files: File[]; count: number; complete: boolean; closed: number }
 // Goes through a folder without following links. `quick` looks at the folder itself only,
-// `avoid` is where Ember keeps its own data, and `each` takes the files instead of a list.
+// `avoid` is where Cinderpanda keeps its own data, and `each` takes the files instead of a list.
 async function walk(root: string, { quick = false, ms = 45_000, avoid, signal, each }: { quick?: boolean; ms?: number; avoid?: string; signal?: AbortSignal; each?(f: File): void } = {}): Promise<Walk> {
   const until = Date.now() + ms;
   const out: Walk = { files: [], count: 0, complete: true, closed: 0 };
@@ -68,7 +68,7 @@ async function walk(root: string, { quick = false, ms = 45_000, avoid, signal, e
   return out;
 }
 const reading = (folder: string): Pick<Plan, 'ops' | 'show' | 'grant'> => ({
-  ops: [{ op: 'files.read', path: folder }], show: { note: 'Ember wants to look through this folder.', preview: folder, previewKind: 'text' }, grant: folderGrant('read', folder),
+  ops: [{ op: 'files.read', path: folder }], show: { note: 'Cinderpanda wants to look through this folder.', preview: folder, previewKind: 'text' }, grant: folderGrant('read', folder),
 });
 const hashOf = (path: string, bytes: number | undefined, signal: AbortSignal) => new Promise<string>((ok, no) => {
   const h = createHash('sha256');
@@ -86,7 +86,7 @@ const groups = new Map<string, { at: number; list: File[][] }>(); // folder -> w
 export function organizerTools(moves: Moves, avoid?: string): Tool[] {
   const told = (r: MoveResult, verb: string) => [
     `${verb} ${files(r.done.length)}.`, r.done.length ? 'The user can take this back: undo_moves.' : '',
-    r.folders ? `The ${r.folders === 1 ? 'folder' : `${r.folders} folders`} Ember had made for it ${r.folders === 1 ? 'is' : 'are'} gone again.` : '',
+    r.folders ? `The ${r.folders === 1 ? 'folder' : `${r.folders} folders`} Cinderpanda had made for it ${r.folders === 1 ? 'is' : 'are'} gone again.` : '',
     r.failed.length ? `Not done for ${files(r.failed.length)}:\n${r.failed.slice(0, 20).map((f) => `- ${f.file}: ${f.why}`).join('\n')}${r.failed.length > 20 ? `\n- and ${r.failed.length - 20} more` : ''}` : '',
   ].filter(Boolean).join('\n');
 
@@ -96,7 +96,7 @@ export function organizerTools(moves: Moves, avoid?: string): Tool[] {
     try {
       list = await wanted();
       if (!list.length) throw new ToolError('There is nothing to move or rename there.');
-      if (list.length > MOST) throw new ToolError(`That would be ${files(list.length)}. Ember does up to ${MOST} at a time. Choose a smaller part with name.`);
+      if (list.length > MOST) throw new ToolError(`That would be ${files(list.length)}. Cinderpanda does up to ${MOST} at a time. Choose a smaller part with name.`);
       // The folder something goes to can be a link that leads somewhere else.
       const real = new Map<string, string>();
       for (const d of new Set(list.map((m) => dirname(m.to)))) real.set(d, await resolvePath(d));
@@ -112,7 +112,7 @@ export function organizerTools(moves: Moves, avoid?: string): Tool[] {
     return {
       title, input: root,
       ops: list.flatMap((m) => [{ op: 'files.write' as const, path: m.from, undo: 'yes' as const }, { op: 'files.write' as const, path: m.to, undo: 'yes' as const }]),
-      show: { note: `Ember wants to move or rename ${list.length === 1 ? 'one file' : `${list.length} files`}. Nothing is deleted or overwritten.`, preview, previewKind: 'text', caution: 'Ember can put everything back afterwards. Just ask for it.' },
+      show: { note: `Cinderpanda wants to move or rename ${list.length === 1 ? 'one file' : `${list.length} files`}. Nothing is deleted or overwritten.`, preview, previewKind: 'text', caution: 'Cinderpanda can put everything back afterwards. Just ask for it.' },
       grant: list.every((m) => isInside(m.from, root) && isInside(m.to, root)) ? folderGrant('write', root) : undefined,
       run: async (signal) => [told(await moves.run(title, list, signal), 'Moved or renamed'), note, `Now in:\n${[...by].slice(0, 30).map(([d, all]) => `- ${d}: ${files(all.length)}`).join('\n')}`].filter(Boolean).join('\n'),
     };
@@ -134,7 +134,7 @@ export function organizerTools(moves: Moves, avoid?: string): Tool[] {
   };
 
   return [
-    folderOverview(avoid, 'If the user wants it tidied, call organize_folder now. Ember shows them every move and asks for their yes, so don\'t ask in your text. Shortcuts and unfinished downloads stay where they are.'),
+    folderOverview(avoid, 'If the user wants it tidied, call organize_folder now. Cinderpanda shows them every move and asks for their yes, so don\'t ask in your text. Shortcuts and unfinished downloads stay where they are.'),
     {
       name: 'find_duplicates', kind: 'files', doing: 'searching', description: 'Find files that are there more than once, by what is in them and not by name. Looks in all subfolders.',
       params: { folder: str('Where to look', true), name: str('Only names like this. * matches anything, a comma separates several') },
@@ -169,7 +169,7 @@ export function organizerTools(moves: Moves, avoid?: string): Tool[] {
             groups.set(root, { at: Date.now(), list });
             const extra = list.reduce((n, l) => n + l.length - 1, 0);
             return [
-              `${files(w.files.length)} looked at in ${root}.${stopped ? ' Ember ran out of time, so there may be more.' : ''}${online ? ` ${files(online)} that are only online were left out.` : ''}`,
+              `${files(w.files.length)} looked at in ${root}.${stopped ? ' Cinderpanda ran out of time, so there may be more.' : ''}${online ? ` ${files(online)} that are only online were left out.` : ''}`,
               list.length ? `${extra} too many, ${size(list.reduce((n, l) => n + l[0]!.size * (l.length - 1), 0))}. In each group the first one would stay:` : 'No duplicates.',
               ...list.slice(0, 40).map((l) => `- ${size(l[0]!.size)}, ${l.length} times\n${l.slice(0, 6).map((f) => `  ${relative(root, f.path)}`).join('\n')}${l.length > 6 ? `\n  and ${l.length - 6} more` : ''}`),
               list.length > 40 ? `And ${list.length - 40} more groups.` : '', list.length ? 'move_duplicates puts the extra ones into one folder, where the user can look at them and delete them.' : '',
@@ -272,11 +272,11 @@ export function organizerTools(moves: Moves, avoid?: string): Tool[] {
         if (!batch) throw new ToolError('There is nothing to undo.');
         const list = batch.moves;
         // A folder that has become a link since then would lead somewhere else.
-        for (const d of new Set(list.flatMap((m) => [dirname(m.from), dirname(m.to)]))) if ((await resolvePath(d)).toLowerCase() !== d.toLowerCase()) throw new ToolError(`${d} leads somewhere else now, so Ember can't put the files back by itself.`);
+        for (const d of new Set(list.flatMap((m) => [dirname(m.from), dirname(m.to)]))) if ((await resolvePath(d)).toLowerCase() !== d.toLowerCase()) throw new ToolError(`${d} leads somewhere else now, so Cinderpanda can't put the files back by itself.`);
         return {
           title: 'Putting files back', input: batch.label,
           ops: list.flatMap((m) => [{ op: 'files.write' as const, path: m.to, undo: 'yes' as const }, { op: 'files.write' as const, path: m.from, undo: 'yes' as const }]),
-          show: { note: `Ember wants to undo this: ${batch.label}`, preview: list.map((m) => `${m.to}\n  → ${m.from}`).join('\n'), previewKind: 'text' },
+          show: { note: `Cinderpanda wants to undo this: ${batch.label}`, preview: list.map((m) => `${m.to}\n  → ${m.from}`).join('\n'), previewKind: 'text' },
           run: async (signal) => told(await moves.undo(batch, signal), 'Put back').replace('The user can take this back: undo_moves.', ''),
         };
       },
@@ -293,7 +293,7 @@ export const folderOverview = (avoid?: string, next = ''): Tool => ({
     return {
       title: `Measuring ${basename(root) || root}`, input: root, ...reading(root),
       async run(signal) {
-        // Added up on the way. A whole drive has a million files, and Ember has other things to do meanwhile.
+        // Added up on the way. A whole drive has a million files, and Cinderpanda has other things to do meanwhile.
         const add = (by: Map<string, { n: number; s: number }>, key: string, f: File) => { const x = by.get(key); if (x) { x.n++; x.s += f.size; } else by.set(key, { n: 1, s: f.size }); };
         const top = (by: Map<string, { n: number; s: number }>, n: number) => [...by].sort(([, a], [, b]) => b.s - a.s).slice(0, n).map(([k, x]) => `- ${k}: ${size(x.s)}, ${files(x.n)}`);
         const one = new Map(), two = new Map(), types = new Map();
@@ -313,7 +313,7 @@ export const folderOverview = (avoid?: string, next = ''): Tool => ({
           if (largest.length < 12 || f.size > largest.at(-1)!.size) largest = [...largest, f].sort((a, b) => b.size - a.size).slice(0, 12);
         } });
         return [
-          `${root}: ${size(all.s)} in ${files(all.n)}.${w.complete ? '' : ' Ember stopped after two minutes, so this is only a part. Look into single folders for exact numbers.'}${w.closed ? ` ${w.closed} folders are closed to Ember and not counted.` : ''}${online ? ` ${files(online)} are only online and take no room.` : ''}`,
+          `${root}: ${size(all.s)} in ${files(all.n)}.${w.complete ? '' : ' Cinderpanda stopped after two minutes, so this is only a part. Look into single folders for exact numbers.'}${w.closed ? ` ${w.closed} folders are closed to Cinderpanda and not counted.` : ''}${online ? ` ${files(online)} are only online and take no room.` : ''}`,
           one.size ? `Largest subfolders:\n${top(one, 12).join('\n')}` : '',
           two.size ? `One step further:\n${top(two, 12).join('\n')}` : '',
           `Lying directly in it: ${files(direct.n)}, ${size(direct.s)}.`,

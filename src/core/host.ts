@@ -7,7 +7,7 @@ export interface Host {
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;
   combine?(pictures: Uint8Array[], sheet: Sheet): Promise<Uint8Array>; // draws several pictures into one
-  print?(html: string, options: { landscape?: boolean }, signal?: AbortSignal): Promise<Uint8Array>; // a page of Ember's own as a PDF
+  print?(html: string, options: { landscape?: boolean }, signal?: AbortSignal): Promise<Uint8Array>; // a page of Cinderpanda's own as a PDF
   key(id: string): Promise<string>; // one API key, right before it is used
 }
 

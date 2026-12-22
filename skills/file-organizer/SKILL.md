@@ -6,7 +6,7 @@ triggers: organize my, organise my, organize the, organise the, clean up my down
 ---
 # File organizer
 
-Ember works out every single move itself, shows them to the user before anything happens, and can take them back. Nothing is overwritten. Nothing is deleted.
+Cinderpanda works out every single move itself, shows them to the user before anything happens, and can take them back. Nothing is overwritten. Nothing is deleted.
 
 ## Tools
 
@@ -20,7 +20,7 @@ Ember works out every single move itself, shows them to the user before anything
 ## How to work
 
 1. Windows names work: `~\Downloads`, `~\Desktop`, `~\Documents`. If a folder isn't found, it may be in `~\OneDrive`.
-2. If the user only says "tidy up", look with folder_overview, then sort by type. It is the usual choice and can be undone. Don't describe the plan and ask "ready?": call the tool. Ember itself shows the user every move and waits for their yes.
+2. If the user only says "tidy up", look with folder_overview, then sort by type. It is the usual choice and can be undone. Don't describe the plan and ask "ready?": call the tool. Cinderpanda itself shows the user every move and waits for their yes.
 3. One tool call does the whole folder. Never move files one by one, and don't use run_powershell for this.
 4. Names of new folders in the user's language: use `folder_names`, for example `{"Pictures": "Zdjęcia", "Other": "Inne"}`. The keys are Pictures, Videos, Music, Documents, Archives, Programs, Code, Fonts and Other.
 5. Afterwards say in short what went where, what was left out and why, and that it can be undone.

@@ -13,5 +13,5 @@ const { op, params, library } = workerData as { op: keyof PdfOps; params: never;
 try {
   parentPort!.postMessage({ result: await ops[op](params, library) });
 } catch (e) {
-  parentPort!.postMessage({ error: e instanceof DocError ? e.message : `This PDF is damaged or built in a way Ember can't handle: ${e instanceof Error ? e.message : String(e)}` });
+  parentPort!.postMessage({ error: e instanceof DocError ? e.message : `This PDF is damaged or built in a way Cinderpanda can't handle: ${e instanceof Error ? e.message : String(e)}` });
 }

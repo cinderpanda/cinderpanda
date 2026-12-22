@@ -8,7 +8,7 @@ export interface Finding { path: string; line: number; text: string; kind: 'erro
 // Objects that Roblox makes while the game runs, so they are not in the place yet.
 const LATER = new Set(`Humanoid HumanoidRootPart Head Torso UpperTorso LowerTorso LeftHand RightHand LeftFoot RightFoot LeftArm RightArm LeftLeg RightLeg Animator Animate PlayerGui PlayerScripts PlayerModule ControlModule CameraModule Backpack StarterGear
   leaderstats Character Camera CurrentCamera RootJoint Motor6D Health HealthDisplay face Handle Terrain Sound Chat DefaultChatSystemChatEvents TextChannels RBXGeneral RBXSystem TouchInterest Status`.split(/\s+/));
-const MEMBERS = new Set('Name Parent ClassName Archivable ChildAdded ChildRemoved DescendantAdded DescendantRemoving Changed Destroying AncestryChanged AttributeChanged UniqueId Capabilities Sandboxed ResetPlayerGuiOnSpawn ScreenOrientation ShowDevelopmentGui VirtualCursorMode LoadStringEnabled'.split(' '));
+const MCINDERPANDAS = new Set('Name Parent ClassName Archivable ChildAdded ChildRemoved DescendantAdded DescendantRemoving Changed Destroying AncestryChanged AttributeChanged UniqueId Capabilities Sandboxed ResetPlayerGuiOnSpawn ScreenOrientation ShowDevelopmentGui VirtualCursorMode LoadStringEnabled'.split(' '));
 const HOLDERS = new Set(['ReplicatedStorage', 'ServerStorage', 'ServerScriptService', 'StarterGui']);
 
 // The events that game scripts commonly wait for, to tell an invented one from a real one.
@@ -49,7 +49,7 @@ export function lint(scripts: ScriptFacts[], names: string[], remotes: string[] 
       const member = is(i - 1, '.') || is(i - 1, ':');
       if (HOLDERS.has(x.text) && is(i + 1, '.') && t[i + 2]?.kind === 'name' && !is(i + 3, '(')) {
         const n = t[i + 2]!.text;
-        if (!known.has(n) && !MEMBERS.has(n) && !spoken.has(n)) add(x.line, 'missing', `${x.text}.${n}, but nothing in the place is called ${n}${near(n, names)}`);
+        if (!known.has(n) && !MCINDERPANDAS.has(n) && !spoken.has(n)) add(x.line, 'missing', `${x.text}.${n}, but nothing in the place is called ${n}${near(n, names)}`);
       }
       // A name some script sets itself, such as a signal in a table, is its own business.
       if (is(i - 1, '.') && is(i + 1, ':') && /^(Connect|Once|Wait)$/.test(t[i + 2]?.text ?? '') && /^[A-Z]/.test(x.text) && !EVENT_SET.has(x.text) && !known.has(x.text) && !spoken.has(x.text) && !made.has(x.text)) {

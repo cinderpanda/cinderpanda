@@ -47,14 +47,14 @@ export class Library {
         }
         if (s.kind === 'cloud') {
           const [maker, rest] = m.id.includes('/') ? m.id.split('/') : [s.label, ''];
-          cards.push({ ...base, maker: rest ? maker : s.label, categories: ['cloud', ...(m.caps.thinking ? ['reasoning' as const] : []), 'general'], caps: m.caps, efforts: m.efforts, context: m.context, free: m.free, price: m.price, strengths: `Runs at ${s.label}, with your own key.`, limits: `What you write, and what Ember reads for you, is sent to ${s.label}.${m.free ? ' Free models have daily limits.' : ' Your account there pays for it.'}` });
+          cards.push({ ...base, maker: rest ? maker : s.label, categories: ['cloud', ...(m.caps.thinking ? ['reasoning' as const] : []), 'general'], caps: m.caps, efforts: m.efforts, context: m.context, free: m.free, price: m.price, strengths: `Runs at ${s.label}, with your own key.`, limits: `What you write, and what Cinderpanda reads for you, is sent to ${s.label}.${m.free ? ' Free models have daily limits.' : ' Your account there pays for it.'}` });
           continue;
         }
         const known = s.id === 'ollama' ? CATALOG.find((c) => c.model === m.id) : undefined;
         cards.push({
           ...base, maker: known?.maker ?? '', params: known?.params ?? m.params, quant: m.quant ?? known?.quant, sizeGb: m.sizeGb ?? known?.sizeGb, context: m.context ?? known?.context, caps: m.caps, efforts: m.efforts,
           categories: ['local', ...(known?.categories ?? guess(m.caps, m.sizeGb))], tested: known?.tested,
-          strengths: known?.strengths ?? 'You added this one yourself, so Ember has no notes about it.', limits: known?.limits ?? (m.caps.tools ? 'Not known.' : 'Cannot use tools.'),
+          strengths: known?.strengths ?? 'You added this one yourself, so Cinderpanda has no notes about it.', limits: known?.limits ?? (m.caps.tools ? 'Not known.' : 'Cannot use tools.'),
           fit: m.sizeGb ? fitOf(m.sizeGb, hw) : undefined,
         });
       }

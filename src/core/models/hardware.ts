@@ -31,7 +31,7 @@ async function detect(): Promise<Hardware> {
 }
 
 // Besides the file itself, a loaded model needs room for the conversation. Measured here with
-// Qwen 3.5 4B at Ember's context size: a 3.3 GB file used about 5.2 GB.
+// Qwen 3.5 4B at Cinderpanda's context size: a 3.3 GB file used about 5.2 GB.
 const WORKING_GB = 1.9;
 const WINDOWS_GB = 6;
 

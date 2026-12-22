@@ -20,12 +20,12 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
 function Preview({ vars, children }: { vars: Record<string, string>; children?: ReactNode }) {
   return (
     <div className="preview-pane" style={vars as CSSProperties} aria-label={t('Preview')}>
-      <div className="pv-side"><b>{t('Ember')}</b><span className="on">{t('Inventory script')}</span><span>{t('Weekend plans')}</span></div>
+      <div className="pv-side"><b>{t('Cinderpanda')}</b><span className="on">{t('Inventory script')}</span><span>{t('Weekend plans')}</span></div>
       <div className="pv-main">
         <p className="pv-user">{t('Why does my sword hit twice?')}</p>
         <div className="pv-reply"><p>{t('The {0} event fires for every body part. Add a short {1}:').split(/(\{\d\})/).map((x) => (x === '{0}' ? <strong key={x}>Touched</strong> : x === '{1}' ? <a key={x}>cooldown</a> : x))}</p>
           <pre><span className="hljs-keyword">if</span> cooldown[player] <span className="hljs-keyword">then return end</span>{'\n'}cooldown[player] = <span className="hljs-literal">true</span> <span className="hljs-comment">-- 0.5 s, zażółć</span></pre></div>
-        <div className="pv-box"><span>{t('Ask Ember anything')}</span><i /></div>
+        <div className="pv-box"><span>{t('Ask Cinderpanda anything')}</span><i /></div>
         {children}
       </div>
     </div>
@@ -53,19 +53,19 @@ export function ThemePage({ settings, dark, onSave }: Props) {
           <ul className="colors">{COLOR_NAMES.map(([key, name]) => (
             <li key={key}><label><input type="color" value={draft.colors[key]} onChange={(e) => setDraft({ ...draft, colors: { ...draft.colors, [key]: e.target.value } })} /><span>{t(name)}</span><code>{draft.colors[key]}</code></label></li>
           ))}</ul>
-          <div><Preview vars={themeVars(draft, a)} /><p className="hint">{t('If a text colour would be hard to read, Ember shifts it just enough.')}</p></div>
+          <div><Preview vars={themeVars(draft, a)} /><p className="hint">{t('If a text colour would be hard to read, Cinderpanda shifts it just enough.')}</p></div>
         </div>
         <div className="row">
           <button className="primary" onClick={() => { const t = { ...draft, name: draft.name.trim() || 'My theme' }; choose(t, { custom: exists ? a.custom.map((c) => (c.id === t.id ? t : c)) : [...a.custom, t] }); setDraft(undefined); }}>{t('Save and use')}</button>
           <button className="quiet" onClick={() => setDraft(undefined)}>{t('Cancel')}</button>
-          {exists && <button className="quiet push" onClick={() => { save({ custom: a.custom.filter((c) => c.id !== draft.id), ...(a.light === draft.id ? { light: 'ember-day' } : {}), ...(a.dark === draft.id ? { dark: 'ember-night' } : {}) }); setDraft(undefined); }}><Trash2 size={15} />{t('Delete theme')}</button>}
+          {exists && <button className="quiet push" onClick={() => { save({ custom: a.custom.filter((c) => c.id !== draft.id), ...(a.light === draft.id ? { light: 'cinder-day' } : {}), ...(a.dark === draft.id ? { dark: 'cinder-night' } : {}) }); setDraft(undefined); }}><Trash2 size={15} />{t('Delete theme')}</button>}
         </div>
       </div>
     );
   }
   return (
     <>
-      <div className="field"><span>{t('Brightness')}<small>{t('With "Like Windows", Ember keeps one light and one dark theme and switches between them')}</small></span>
+      <div className="field"><span>{t('Brightness')}<small>{t('With "Like Windows", Cinderpanda keeps one light and one dark theme and switches between them')}</small></span>
         <Segments label={t('Brightness')} value={settings.theme} options={[['system', t('Like Windows')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={(theme) => onSave({ theme })} /></div>
       <div className="theme-groups">
         <section><h4>{t('Yours')}</h4><div className="themes">
@@ -78,7 +78,7 @@ export function ThemePage({ settings, dark, onSave }: Props) {
       <div className="field"><span>{t('Density')}</span><Segments label={t('Density')} value={a.density} options={[['compact', t('Compact')], ['comfortable', t('Comfortable')], ['spacious', t('Spacious')]]} onChange={(density) => save({ density })} /></div>
       <Slider label={t('Contrast')} value={a.contrast} min={0} max={100} step={5} show={a.contrast === 50 ? t('Normal') : `${a.contrast > 50 ? '+' : ''}${a.contrast - 50}`} onChange={(contrast) => save({ contrast })} />
       <Slider label={t('Rounded corners')} value={a.radius} min={0} max={20} show={`${a.radius} px`} onChange={(radius) => save({ radius })} />
-      <div className="row"><button onClick={() => onSave({ theme: 'system', appearance: { ...a, light: 'ember-day', dark: 'ember-night', ...DEFAULT_LOOK } })}><RotateCcw size={15} />{t('Back to Ember\'s look')}</button></div>
+      <div className="row"><button onClick={() => onSave({ theme: 'system', appearance: { ...a, light: 'cinder-day', dark: 'cinder-night', ...DEFAULT_LOOK } })}><RotateCcw size={15} />{t('Back to Cinderpanda\'s look')}</button></div>
     </>
   );
 }

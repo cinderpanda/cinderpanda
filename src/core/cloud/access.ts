@@ -82,6 +82,6 @@ export function tierFrom(c: CloudConnection, results: [string, Probe][]): Tier {
   const paid = results.find(([id, r]) => r.access?.open && PAID_ONLY[c.provider]?.test(id));
   if (paid) return { level: 'paid', why: `${paid[0]} answered, which ${c.label} only offers on a paid plan.` };
   const tried = results.filter(([, r]) => r.access);
-  if (tried.length && tried.every(([, r]) => r.access!.kind === 'credit')) return { level: 'empty', why: `${c.label} refused every model Ember tried, because the account has no credit.` };
-  return { level: 'unknown', why: `${c.label} does not tell apps which plan a key has. Ember checks each model in the menu instead.` };
+  if (tried.length && tried.every(([, r]) => r.access!.kind === 'credit')) return { level: 'empty', why: `${c.label} refused every model Cinderpanda tried, because the account has no credit.` };
+  return { level: 'unknown', why: `${c.label} does not tell apps which plan a key has. Cinderpanda checks each model in the menu instead.` };
 }

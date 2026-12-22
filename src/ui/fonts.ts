@@ -1,4 +1,4 @@
-// The fonts that come with Ember. All use the SIL Open Font License and are stored with the app,
+// The fonts that come with Cinderpanda. All use the SIL Open Font License and are stored with the app,
 // so nothing is fetched from the internet. Each loads only when it is shown.
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import '@fontsource-variable/cascadia-code';

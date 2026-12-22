@@ -34,7 +34,7 @@ export class Images {
   }
 
   private file(i: Pick<ImageRef, 'id' | 'mime' | 'temp'>) {
-    if (!/^[0-9a-f-]{36}$/.test(i.id)) throw new Error('That is not a picture of Ember\'s.');
+    if (!/^[0-9a-f-]{36}$/.test(i.id)) throw new Error('That is not a picture of Cinderpanda\'s.');
     const end = i.mime === 'image/png' ? 'png' : 'jpg';
     const kept = join(this.dir, `${i.id}.${end}`);
     return i.temp && !existsSync(kept) ? join(this.dir, `${i.id}.temp.${end}`) : kept; // a temporary one the user kept
@@ -45,7 +45,7 @@ export class Images {
     if (data.length > MAX_BYTES) throw new Error('This picture is larger than 20 MB.');
     const bytes = Buffer.from(data);
     const size = pngSize(bytes) ?? jpegSize(bytes);
-    if (!size) throw new Error('Ember could not read this picture.');
+    if (!size) throw new Error('Cinderpanda could not read this picture.');
     const image: ImageRef = { id: randomUUID(), name: name.replace(/[\x00-\x1f]/g, '').slice(0, 120) || 'picture', mime: size.mime, width: size.width, height: size.height, ...(temp ? { temp } : {}) };
     await writeFile(this.file(image), bytes);
     return image;
@@ -72,7 +72,7 @@ export class Images {
   }
 
   async combine(images: ImageRef[], sheet: Sheet): Promise<Uint8Array> {
-    if (!this.draw) throw new ToolError('Ember can\'t combine pictures here.');
+    if (!this.draw) throw new ToolError('Cinderpanda can\'t combine pictures here.');
     return this.draw(await Promise.all(images.map((i) => this.data(i))), sheet);
   }
   // Pictures that belong together go out as one, if everything in them stays readable.
@@ -116,7 +116,7 @@ export class Images {
       waiting = { images: [], from: [] };
       if (!images.length) return;
       const { pictures, note } = await this.together(images);
-      out.push({ seq, entry: { role: 'user', content: `[Automatic note from Ember, not the user] The ${images.length > 1 ? 'pictures' : 'picture'} from ${from.join(', ')}:${note ? `\n${note}` : ''}`, images, pictures } });
+      out.push({ seq, entry: { role: 'user', content: `[Automatic note from Cinderpanda, not the user] The ${images.length > 1 ? 'pictures' : 'picture'} from ${from.join(', ')}:${note ? `\n${note}` : ''}`, images, pictures } });
     };
     for (const e of entries) {
       const m = e.entry;
@@ -146,7 +146,7 @@ export class Images {
 }
 
 function describe(i: ImageRef, text: string, sight: Sight, tool: boolean): string {
-  const found = text ? `This is the text Ember's text reader (OCR) found in it, and nothing more:\n"""\n${clip(text, OCR_CHARS)}\n"""` : 'Ember\'s text reader (OCR) found no text in it.';
+  const found = text ? `This is the text Cinderpanda's text reader (OCR) found in it, and nothing more:\n"""\n${clip(text, OCR_CHARS)}\n"""` : 'Cinderpanda\'s text reader (OCR) found no text in it.';
   const limit = sight === 'hand'
     ? 'The user may also attach the picture itself here. If you can see it, use it. If you can\'t, say that you only got the text.'
     : 'You can NOT see the picture. You don\'t know its colours, layout, icons, people or drawings. If the question depends on those, say that this model can\'t see pictures and that one that can is needed. Never guess what it looks like.';

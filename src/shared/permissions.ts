@@ -1,4 +1,4 @@
-// The kinds of things Ember can do, and the settings that decide which of them need the user.
+// The kinds of things Cinderpanda can do, and the settings that decide which of them need the user.
 // Used by the guard (which enforces them) and by the settings page (which shows them).
 
 export type Mode = 'ask' | 'auto' | 'restricted';
@@ -20,8 +20,8 @@ export const OPS = {
   'files.write': { group: 'Files', label: 'Create and change files', note: 'By itself only in folders where changes are allowed' },
   'files.delete': { group: 'Files', label: 'Delete files', note: 'Asks every time', always: true },
   secrets: { group: 'Files', label: 'Places that hold passwords or keys', note: 'Asks every time', always: true },
-  'powershell.read': { group: 'PowerShell', label: 'Scripts that only look', note: 'Ember checks every command in the script first' },
-  'powershell.run': { group: 'PowerShell', label: 'All other scripts', note: 'A script Ember can\'t fully check always asks' },
+  'powershell.read': { group: 'PowerShell', label: 'Scripts that only look', note: 'Cinderpanda checks every command in the script first' },
+  'powershell.run': { group: 'PowerShell', label: 'All other scripts', note: 'A script Cinderpanda can\'t fully check always asks' },
   'system.read': { group: 'This PC', label: 'Look at system information', note: 'Windows version, memory, installed apps, running programs' },
   'system.change': { group: 'This PC', label: 'Change Windows settings', note: 'Asks every time', always: true },
   software: { group: 'This PC', label: 'Install or remove programs', note: 'Asks every time', always: true },
@@ -31,20 +31,20 @@ export const OPS = {
   'pictures.send': { group: 'Browser', label: 'Send screenshots to a cloud model', note: 'Only with your own API keys. Off: the model gets a description made on this PC, or only text' },
   'browser.act': { group: 'Browser', label: 'Click, type and fill in forms', note: 'Buying, sending and deleting always ask' },
   'browser.script': { group: 'Browser', label: 'Run code in a page', note: 'Asks every time', always: true },
-  'browser.clipboard': { group: 'Clipboard', label: 'Let pages in Ember\'s browser copy', note: 'Pages can never read your clipboard', binary: true },
+  'browser.clipboard': { group: 'Clipboard', label: 'Let pages in Cinderpanda\'s browser copy', note: 'Pages can never read your clipboard', binary: true },
   'clipboard.write': { group: 'Clipboard', label: 'Put text on your clipboard', note: 'Replaces what you copied last' },
   'clipboard.read': { group: 'Clipboard', label: 'Read your clipboard', note: 'Asks every time and shows you the text', always: true },
   'roblox.read': { group: 'Roblox Studio (MCP)', label: 'Look at the open place', note: 'Objects, scripts, the Output window, screenshots', usual: 'alone' },
   'roblox.edit': { group: 'Roblox Studio (MCP)', label: 'Change scripts', note: 'Studio\'s Undo can take it back', usual: 'checked', danger: 'Scripts that reach the internet or ask players to buy something would also be written without asking you.' },
   'roblox.play': { group: 'Roblox Studio (MCP)', label: 'Start and stop playtests', note: 'Runs the game in Studio, only on this PC', usual: 'alone' },
-  'roblox.build': { group: 'Roblox Studio (MCP)', label: 'Build and change things in the place', note: 'Ember checks the code first', usual: 'checked', danger: 'A mistake by the AI could change many things in your place at once.', was: 'roblox.run' },
+  'roblox.build': { group: 'Roblox Studio (MCP)', label: 'Build and change things in the place', note: 'Cinderpanda checks the code first', usual: 'checked', danger: 'A mistake by the AI could change many things in your place at once.', was: 'roblox.run' },
   'roblox.delete': { group: 'Roblox Studio (MCP)', label: 'Delete things in the place', note: 'Studio\'s Undo brings them back until you close the place', usual: 'asks', danger: 'The AI could delete the wrong thing. After you close the place, Undo can\'t bring it back.', was: 'roblox.build' },
-  'roblox.insert': { group: 'Roblox Studio (MCP)', label: 'Insert things from the Creator Store', note: 'Ember looks through their scripts and switches off suspicious ones', usual: 'checked', danger: 'Things made by strangers can contain harmful scripts, and Ember\'s check can miss some.', was: 'roblox.build' },
+  'roblox.insert': { group: 'Roblox Studio (MCP)', label: 'Insert things from the Creator Store', note: 'Cinderpanda looks through their scripts and switches off suspicious ones', usual: 'checked', danger: 'Things made by strangers can contain harmful scripts, and Cinderpanda\'s check can miss some.', was: 'roblox.build' },
   'roblox.generate': { group: 'Roblox Studio (MCP)', label: 'Make things with Roblox\'s AI', note: 'Sends the description to Roblox, which may keep the result in your account', usual: 'asks', danger: 'Descriptions would go to Roblox, and results could be kept in your account, without asking you.', was: 'roblox.build' },
   'roblox.save': { group: 'Roblox Studio (MCP)', label: 'Save the place', note: 'Replaces the last saved version. It does not publish the game', usual: 'asks', danger: 'A mistake by the AI could replace your last good version.', was: 'roblox.build' },
   'roblox.upload': { group: 'Roblox Studio (MCP)', label: 'Upload to Roblox and change live games', note: 'Asks every time', always: true, was: 'roblox.run' },
   'roblox.place': { group: 'Roblox Studio (MCP)', label: 'Open and close places', note: 'Asks every time. Changes that were not saved could be lost', always: true, was: 'roblox.run' },
-  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Code Ember can\'t check, plugins and unknown tools', note: 'Asks every time', always: true },
+  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Code Cinderpanda can\'t check, plugins and unknown tools', note: 'Asks every time', always: true },
 } as const satisfies Record<string, OpInfo>;
 export type Op = keyof typeof OPS;
 export const infoOf = (op: Op): OpInfo => OPS[op];
@@ -88,7 +88,7 @@ export const DEFAULT_PERMISSIONS: Permissions = { mode: 'auto', rules: { 'browse
 
 export const MODES: Record<Mode, { label: string; short: string; note: string }> = {
   ask: { label: 'Ask every time', short: 'Asks every time', note: 'Nothing runs until you approve it, not even looking something up. The slowest and most transparent.' },
-  auto: { label: 'Automatic with safety checks', short: 'Automatic, checked', note: 'Looking things up and work inside your folders runs by itself after a safety check. Anything that could do harm, or that Ember can\'t fully check, asks you.' },
+  auto: { label: 'Automatic with safety checks', short: 'Automatic, checked', note: 'Looking things up and work inside your folders runs by itself after a safety check. Anything that could do harm, or that Cinderpanda can\'t fully check, asks you.' },
   restricted: { label: 'Only what I allow', short: 'Only what you allow', note: 'Runs only the actions you set to Allow below. Everything else asks you.' },
 };
 

@@ -12,7 +12,7 @@ export const clipboardTools = (host: Host, mayRead: () => boolean): Tool[] => [
     plan: ({ text }) => ({
       title: 'Copying text to your clipboard', input: text,
       ops: [{ op: 'clipboard.write', risk: 'moderate', target: 'Your clipboard', undo: 'no', why: 'Replaces what you copied last.' }],
-      show: { note: 'Ember wants to put this on your clipboard.', preview: text, previewKind: 'text' },
+      show: { note: 'Cinderpanda wants to put this on your clipboard.', preview: text, previewKind: 'text' },
       grant: { key: 'clipboard.write', label: 'Allow copying for this chat', covers: (k) => k.has('clipboard.write') },
       run: async () => { await host.writeClipboard(text); return `Copied ${text.length} characters.`; },
     }),

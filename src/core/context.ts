@@ -32,7 +32,7 @@ export function withoutTools(entries: Entry[]): Entry[] {
 
 // What the user wrote, as opposed to notes and results that only travel as a user message. An
 // automatic note must never count as a new request, or the real one could be cut away before it.
-const AUTOMATIC = ['[Automatic note from Ember', '[Result of '];
+const AUTOMATIC = ['[Automatic note from Cinderpanda', '[Result of '];
 export const isRequest = (e: ModelMessage) => e.role === 'user' && !AUTOMATIC.some((a) => e.content.startsWith(a));
 
 // Leaves out what a model has no more use for: long results of earlier requests, and whole files it
@@ -143,7 +143,7 @@ function apply(entries: Entry[], { from, skipTo, shortBefore, state, recap: reco
   const newest = entries.filter((e) => isRequest(e.entry)).at(-1)?.seq;
   const list = entries.filter((e) => (from === undefined || e.seq >= from) && !(skipTo !== undefined && newest !== undefined && e.seq > newest && e.seq < skipTo))
     .map((e) => (shortBefore !== undefined && e.entry.role === 'tool' && e.seq < shortBefore ? { ...e, entry: { ...e.entry, content: clip(e.entry.content, SHORT_RESULT) } } : e));
-  const before = from === undefined ? '' : `[Earlier messages were left out to save space.${record ? ` Ember kept this record of them. What the user wanted there still counts, unless they changed it:\n${record}\n\nThe newest messages follow.` : ''}]\n\n`;
-  const after = skipTo === undefined ? '' : `\n\n[The first steps of this task were left out here to save space. Ember kept this record of them.]\n${state ?? ''}`;
+  const before = from === undefined ? '' : `[Earlier messages were left out to save space.${record ? ` Cinderpanda kept this record of them. What the user wanted there still counts, unless they changed it:\n${record}\n\nThe newest messages follow.` : ''}]\n\n`;
+  const after = skipTo === undefined ? '' : `\n\n[The first steps of this task were left out here to save space. Cinderpanda kept this record of them.]\n${state ?? ''}`;
   return list.map((e, i) => ((i === 0 && before) || (e.seq === newest && after)) && e.entry.role === 'user' ? { ...e, entry: { ...e.entry, content: `${i === 0 ? before : ''}${e.entry.content}${e.seq === newest ? after : ''}` } } : e);
 }

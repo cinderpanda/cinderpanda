@@ -1,5 +1,5 @@
 // Keeps to the tokens a key may use per minute. Providers say in every answer how much is left, so
-// Ember can wait a moment by itself instead of sending a request that is sure to be refused.
+// Cinderpanda can wait a moment by itself instead of sending a request that is sure to be refused.
 export interface Allowance { limit: number; left: number; at: number }
 
 export function allowance(h: Headers): Allowance | undefined {

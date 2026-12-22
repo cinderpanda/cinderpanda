@@ -14,6 +14,7 @@ import { MemoryPage } from './Memory.tsx';
 import { Models } from './Models.tsx';
 import { PermissionsPage } from './Permissions.tsx';
 import { Switch } from './Switch.tsx';
+import { TermsPart } from '../Terms.tsx';
 
 export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections' | 'market';
 const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['market', m('Marketplace'), Store], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
@@ -60,22 +61,22 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
   const c = settings.companion;
   return (
     <>
-      <label className="field"><span>{t('Language')}<small>{t('Of the interface. Ember answers in the language you write in')}</small></span>
+      <label className="field"><span>{t('Language')}<small>{t('Of the interface. Cinderpanda answers in the language you write in')}</small></span>
         <select value={settings.language} onChange={(e) => onSave({ language: e.target.value })} aria-label={t('Language')}>
           <option value="system">{t('Like Windows ({0})', LANGUAGES.find(([id]) => id === systemLanguage())![1])}</option>
           {LANGUAGES.map(([id, name]) => <option key={id} value={id} lang={id}>{name}</option>)}
         </select>
       </label>
-      <label className="field stack"><span>{t('Your instructions')}<small>{t('Ember follows these in every chat')}</small></span>
+      <label className="field stack"><span>{t('Your instructions')}<small>{t('Cinderpanda follows these in every chat')}</small></span>
         <textarea rows={5} value={custom} onChange={(e) => setCustom(e.target.value)} onBlur={() => { if (custom !== settings.customInstructions) onSave({ customInstructions: custom }); }} placeholder={t('For example: Keep answers short. I build games in Roblox Studio.')} />
       </label>
       {settings.systemPrompt !== 'full' && <p className="hint">{t('Not sent at the moment, because of the system prompt chosen in Settings, Models.')}</p>}
-      <Switch label={t('Keep browser screenshots')} note={t('Off: pictures Ember takes in its browser are deleted when the task ends')} checked={settings.keepScreenshots} onChange={(keepScreenshots) => onSave({ keepScreenshots })} />
+      <Switch label={t('Keep browser screenshots')} note={t('Off: pictures Cinderpanda takes in its browser are deleted when the task ends')} checked={settings.keepScreenshots} onChange={(keepScreenshots) => onSave({ keepScreenshots })} />
       <h3>{t('While a model works')}</h3>
       <Switch label={t('Show how busy this PC is')} note={t('At the top of the chat while a model on this PC answers. Processor, graphics card, memory and speed')} checked={settings.monitor} onChange={(monitor) => onSave({ monitor })} />
-      <Switch label={t('Show a model\'s reasoning')} note={t('A closed section under the status line, only when the model gives Ember something to show')} checked={settings.reasoning} onChange={(reasoning) => onSave({ reasoning })} />
+      <Switch label={t('Show a model\'s reasoning')} note={t('A closed section under the status line, only when the model gives Cinderpanda something to show')} checked={settings.reasoning} onChange={(reasoning) => onSave({ reasoning })} />
       <ReasoningModels />
-      <Switch label={t('Fade in new words')} note={t('While Ember writes, each new word appears softly, from left to right')} checked={settings.fadeText} onChange={(fadeText) => onSave({ fadeText })} />
+      <Switch label={t('Fade in new words')} note={t('While Cinderpanda writes, each new word appears softly, from left to right')} checked={settings.fadeText} onChange={(fadeText) => onSave({ fadeText })} />
       <h3>{t('Introduction')}</h3>
       <Switch label={t('Show it again at the next start')} note={t('The welcome and the tour. Your chats, keys, models and settings stay as they are')} checked={settings.tour.again} onChange={(again) => onSave({ tour: { welcomed: true, again } })} />
       <div className="row"><button onClick={() => onIntro('welcome')}>{t('Show it now')}</button><button onClick={() => onIntro({})}>{t('Only the tour')}</button></div>
@@ -84,11 +85,12 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
       <div className="companion-settings">
         <div className="companion-sample"><PandaOnSwing pose={c.show ? 'idle' : 'thinking'} /></div>
         <div>
-          <Switch label={t('Show the panda')} note={t('It shows what Ember is doing: thinking, searching, reading, coding')} checked={c.show} onChange={(show) => onSave({ companion: { ...c, show } })} />
+          <Switch label={t('Show the panda')} note={t('It shows what Cinderpanda is doing: thinking, searching, reading, coding')} checked={c.show} onChange={(show) => onSave({ companion: { ...c, show } })} />
           <Switch label={t('Calm movement')} note={t('It changes poses but doesn\'t swing or look around')} checked={c.calm} onChange={(calm) => onSave({ companion: { ...c, calm } })} />
         </div>
       </div>
-      <p className="about">{t('Ember 0.4, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Ember type in the browser.')}</p>
+      <TermsPart />
+      <p className="about">{t('Cinderpanda 0.4, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Cinderpanda type in the browser.')}</p>
     </>
   );
 }
@@ -139,14 +141,14 @@ function Connections({ settings, permissions, onMarket, onSave, onError }: PageP
         </section>
       ))}
       <h3>{t('Skills')}</h3>
-      <p className="hint">{t('A skill is written know-how that Ember loads when a chat needs it. The connection above provides the tools.')}</p>
+      <p className="hint">{t('A skill is written know-how that Cinderpanda loads when a chat needs it. The connection above provides the tools.')}</p>
       <div className="row"><button onClick={onMarket}><Store size={15} />{t('Open the marketplace')}</button></div>
       <ul className="skills">{data.skills.map((s) => (
         <li key={`${s.name} ${s.custom}`}>
           <b>{s.name}</b><p>{s.custom ? s.description : tc(s.description)}</p>
           {s.custom && (
             <>
-              <Switch label={t('Use this skill')} note={s.unverified ? t('Unverified, from {0}. Nobody has checked it for Ember. It switches off when its file changes', s.unverified) : s.withdrawn ? t('From the marketplace, but taken off the list since. Better switch it off') : s.reviewed ? t('From the marketplace, verified version {0}. It switches off when its file changes', s.reviewed) : t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
+              <Switch label={t('Use this skill')} note={s.unverified ? t('Unverified, from {0}. Nobody has checked it for Cinderpanda. It switches off when its file changes', s.unverified) : s.withdrawn ? t('From the marketplace, but taken off the list since. Better switch it off') : s.reviewed ? t('From the marketplace, verified version {0}. It switches off when its file changes', s.reviewed) : t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
               <details><summary>{t('What it says')}</summary><pre>{s.text}</pre></details>
             </>
           )}

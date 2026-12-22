@@ -188,8 +188,8 @@ function lookOf(o: Open): Look & { finish(): void } {
       if (!styles) return `Heading${level}`;
       const found = all(styles, 'style').find((x) => (attr(kid(x, 'name'), 'val') ?? '').toLowerCase() === `heading ${level}`);
       if (found) return attr(found, 'styleId')!;
-      addXml(styles.documentElement!, headingStyle(level, `EmberHeading${level}`), NS);
-      return `EmberHeading${level}`;
+      addXml(styles.documentElement!, headingStyle(level, `CinderpandaHeading${level}`), NS);
+      return `CinderpandaHeading${level}`;
     },
     link: (url) => addRel(o.parts, o.main, 'hyperlink', url, true),
     number(list, ordered, start) {

@@ -18,7 +18,7 @@ export class Connections {
   private store: Store; private host: Host; private providers: Map<string, Provider>; private changed: () => void;
   constructor(store: Store, host: Host, providers: Map<string, Provider>, changed: () => void) {
     this.store = store; this.host = host; this.providers = providers; this.changed = changed;
-    // Asking for the keys now lets Ember recognise them in files and pages from the first task on.
+    // Asking for the keys now lets Cinderpanda recognise them in files and pages from the first task on.
     for (const c of store.getConnections()) { this.register(c.id); void this.key(c).catch(() => {}); }
   }
 
@@ -52,7 +52,7 @@ export class Connections {
     if (!ID.test(p.id)) throw new Error('Not allowed');
     const known = cloudById(p.provider);
     const old = this.list().find((c) => c.id === p.id);
-    if (!known && p.provider !== 'custom') throw new Error('Ember does not know this provider.');
+    if (!known && p.provider !== 'custom') throw new Error('Cinderpanda does not know this provider.');
     const c: CloudConnection = old ? { ...old, ending: p.ending } : {
       id: p.id, provider: p.provider, label: (known?.label ?? p.label?.trim() ?? '').slice(0, 60) || 'Own server', base: known?.base ?? String(p.base ?? '').trim().replace(/\/+$/, ''),
       protocol: known?.protocol ?? (PROTOCOLS.includes(p.protocol!) ? p.protocol! : 'chat'), local: !known && !!p.local, ending: p.ending, addedAt: Date.now(), models: [], shown: [],
@@ -68,7 +68,7 @@ export class Connections {
     return this.get(next.id);
   }
 
-  // Tries out which models the key may use, in the background. `fill`: the menu was filled by Ember,
+  // Tries out which models the key may use, in the background. `fill`: the menu was filled by Cinderpanda,
   // so models that turn out to be locked get company from others, up to the limit of one go.
   private check(id: string, key: string, wanted: string[], fill = false) {
     const c = this.get(id);

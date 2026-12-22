@@ -8,7 +8,7 @@ import { language, m, t, tc } from './i18n/index.ts';
 import { Picture } from './pictures.tsx';
 
 const ICONS = { thinking: Sparkle, note: MessageSquareText, relay: ClipboardCopy, system: MonitorCog, files: FileText, powershell: Terminal, roblox: Blocks, skill: BookOpen, model: ArrowLeftRight, browser: Globe, clipboard: ClipboardList, plan: ListTodo, image: Image, memory: BookHeart };
-// What a model wrote itself stays in its language; only Ember's own titles are translated.
+// What a model wrote itself stays in its language; only Cinderpanda's own titles are translated.
 const titleOf = (s: Step) => (s.kind === 'powershell' ? t(s.title) : tc(s.title, s.kind === 'note'));
 const STATUS: Record<Step['status'], string> = {
   running: m('Running'), waiting: m('Waiting for you'), ok: '', failed: m('Failed'), denied: m('You rejected this'), blocked: m('Blocked, did not run'), cancelled: m('Stopped'), unknown: m('Interrupted, result unknown'),
@@ -34,7 +34,7 @@ function useNow(active: boolean) {
 // Thinking steps without a note are from older versions and have nothing to say.
 const worthShowing = (s: Step) => s.kind !== 'thinking' || !!s.note || s.status === 'running';
 
-// The status line while Ember works, and the way into what it did.
+// The status line while Cinderpanda works, and the way into what it did.
 export function Activity({ task, writing, reasoning }: { task: Task; writing: boolean; reasoning?: boolean }) {
   const [open, setOpen] = useState(false);
   const live = !isFinal(task.state);

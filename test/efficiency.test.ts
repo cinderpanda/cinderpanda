@@ -25,7 +25,7 @@ test('how hard a request is decides how much the model thinks', () => {
   assert.equal(fitAuto('simple', ['low', 'medium', 'high']), 'simple');
 });
 
-test('a task that is harder than it looked is moved up, but only when Ember chose the mode', async () => {
+test('a task that is harder than it looked is moved up, but only when Cinderpanda chose the mode', async () => {
   const bad = tool('look', () => { throw new Error('no'); });
   const script = () => [1, 2, 3].map((n) => ({ toolCalls: [call('look', { n })] }));
   const a = setup([...script(), { text: 'Done.' }], [bad], undefined, undefined, [], {}, { effortsOf: () => ['none', 'on'] });
@@ -61,7 +61,7 @@ test('a long chat sends a record of its beginning instead of all of it, also whe
   const got = fitContext([...list, user(999, 'newest')], 300_000);
   const size = JSON.stringify(got).length;
   assert.ok(size < 45_000, String(size));
-  assert.match(got[0].entry.content, /Ember kept this record[\s\S]*Question 0[\s\S]*more\)/);
+  assert.match(got[0].entry.content, /Cinderpanda kept this record[\s\S]*Question 0[\s\S]*more\)/);
   assert.equal(got.at(-1)!.entry.content, 'newest');
 });
 

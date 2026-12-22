@@ -45,7 +45,7 @@ export const saver = (backupDir: string) => async (path: string, data: string | 
   await mkdir(dirname(path), { recursive: true });
   const temp = `${path}.${randomUUID().slice(0, 8)}.tmp`;
   try { await writeFile(temp, data); await rename(temp, path); } catch (e) {
-    if (['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw new ToolError(`Windows doesn't let Ember save ${path}. It is probably open in another program, such as Word or a PDF reader. Ask the user to close it there, then try again. Nothing was changed.`);
+    if (['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw new ToolError(`Windows doesn't let Cinderpanda save ${path}. It is probably open in another program, such as Word or a PDF reader. Ask the user to close it there, then try again. Nothing was changed.`);
     throw e;
   } finally { await rm(temp, { force: true }); }
   return `Saved ${path} (${kb(typeof data === 'string' ? Buffer.byteLength(data) : data.length)}).${note}`;

@@ -12,7 +12,7 @@ import { settle } from './settle.mjs';
 
 const [, , shots, real, web] = process.argv;
 mkdirSync(shots, { recursive: true });
-const work = join(mkdtempSync(join(tmpdir(), 'ember-e2e-files-')), 'Mess');
+const work = join(mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-files-')), 'Mess');
 mkdirSync(work);
 const at = (...n) => join(work, ...n);
 for (const [n, text] of Object.entries({ 'IMG_1.jpg': 'one', 'IMG_2.jpg': 'two', 'IMG_2 (1).jpg': 'two', 'invoice.pdf': 'i', 'song.mp3': 's', 'setup.zip': 'z', 'keep.lnk': 'l' })) writeFileSync(at(n), text);
@@ -38,9 +38,9 @@ const server = createServer((req, res) => {
   });
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: mkdtempSync(join(tmpdir(), 'ember-e2e-')), ...(real ? {} : { EMBER_OLLAMA: `http://127.0.0.1:${server.address().port}` }) } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-')), ...(real ? {} : { CINDERPANDA_OLLAMA: `http://127.0.0.1:${server.address().port}` }) } });
 const page = await app.firstWindow();
-const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.ember.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
+const call = (method, params = {}) => page.evaluate(async ([m, p]) => { const r = await window.cinderpanda.call(m, p); if (r.error) throw new Error(r.error); return r.ok; }, [method, params]);
 let chat;
 let cards = 0;
 async function ask(text, steps = [], fresh = false) {

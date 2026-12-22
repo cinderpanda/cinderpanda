@@ -37,7 +37,7 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
       <dl className="facts">
         <dt>{t('Why it asks')}</dt><dd>{a.reasons.length ? a.reasons.map((r) => <p key={r}>{tc(r)}</p>) : t('You want to be asked about this.')}</dd>
         {a.targets.length > 0 && <><dt>{t('Affects')}</dt><dd>{a.targets.slice(0, a.targets.length > 8 ? 3 : 8).map((x) => <code key={x}>{x}</code>)}{a.targets.length > 8 && <details><summary>{t('{0} more', a.targets.length - 3)}</summary>{a.targets.slice(3).map((x) => <code key={x}>{x}</code>)}</details>}</dd></>}
-        <dt>{t('Undo')}</dt><dd>{a.undo ? t(UNDO[a.undo]) : a.risk === 'read-only' || restricted ? t('It changes nothing.') : t('Ember can\'t tell whether this can be undone.')}</dd>
+        <dt>{t('Undo')}</dt><dd>{a.undo ? t(UNDO[a.undo]) : a.risk === 'read-only' || restricted ? t('It changes nothing.') : t('Cinderpanda can\'t tell whether this can be undone.')}</dd>
       </dl>
       {a.caution && <p className="card-small">{tc(a.caution)}</p>}
       {details && (
@@ -56,7 +56,7 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
       </div>
       {(a.grantLabel || a.trustable) && (
         <div className="row small">
-          {a.grantLabel && <button className="link" disabled={locked} onClick={() => decide('conversation')} title={t('Until you close Ember')}>{tc(a.grantLabel)}</button>}
+          {a.grantLabel && <button className="link" disabled={locked} onClick={() => decide('conversation')} title={t('Until you close Cinderpanda')}>{tc(a.grantLabel)}</button>}
           {a.trustable && <button className="link" disabled={locked} onClick={() => decide('always')} title={t('You can take this back in Settings, Permissions')}>{t('Always allow exactly this script')}</button>}
         </div>
       )}
@@ -96,7 +96,7 @@ export function RelayCard({ relay: r, copied, onError }: { relay: RelayRequest; 
             </div>
           </li>
         )}
-        <li className={step}><span className="num">{r.images.length ? 4 : 3}</span><span>{t('When the reply is finished, press {0}\'s copy button. Ember picks it up by itself', r.siteName)}</span></li>
+        <li className={step}><span className="num">{r.images.length ? 4 : 3}</span><span>{t('When the reply is finished, press {0}\'s copy button. Cinderpanda picks it up by itself', r.siteName)}</span></li>
       </ol>
       {manual ? (
         <div className="manual">

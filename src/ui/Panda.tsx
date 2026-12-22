@@ -1,5 +1,5 @@
-// Ember's mascot: a red panda drawn from a few flat shapes so it stays readable at 16 px.
-// The tuft between the ears is the ember flame.
+// Cinderpanda's mascot: a red panda drawn from a few flat shapes so it stays readable at 16 px.
+// The tuft between the ears is the cinderpanda flame.
 export type Mood = 'idle' | 'thinking' | 'searching' | 'reading' | 'working' | 'waiting' | 'done' | 'error';
 
 const INK = '#2b1712';

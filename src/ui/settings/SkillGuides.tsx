@@ -20,13 +20,13 @@ export function CreateSkill({ onConnections, onNext }: { onConnections(): void; 
   return (
     <>
       <h3>{t('Create a skill')}</h3>
-      <p>{t('A skill is a text file with know-how for one kind of task. When a chat needs it, Ember gives the text to the AI together with its own instructions. You don\'t have to be a programmer.')}</p>
+      <p>{t('A skill is a text file with know-how for one kind of task. When a chat needs it, Cinderpanda gives the text to the AI together with its own instructions. You don\'t have to be a programmer.')}</p>
       <Needs rows={[[t('Program'), t('A text editor, such as Notepad')], [t('Account'), t('Not needed')], [t('Files'), t('One folder with one file in it, SKILL.md')]]} />
 
       <h4>{t('What a skill can and can\'t do')}</h4>
       <ul className="plain">
         <li>{t('It can explain how to do something well: steps, rules, examples, and how the answer should look.')}</li>
-        <li>{t('It can bring one of Ember\'s tool groups into the chat, such as the browser. Ember\'s safety checks and your permissions still decide about every action.')}</li>
+        <li>{t('It can bring one of Cinderpanda\'s tool groups into the chat, such as the browser. Cinderpanda\'s safety checks and your permissions still decide about every action.')}</li>
         <li>{t('It can\'t run by itself, add new tools or change permissions.')}</li>
         <li>{t('It can still give the AI bad advice. So use only skills you have read.')}</li>
       </ul>
@@ -34,12 +34,12 @@ export function CreateSkill({ onConnections, onNext }: { onConnections(): void; 
 
       <h4>{t('Step by step')}</h4>
       <Steps>
-        <li><p>{t('Open File Explorer, type {0} into the address bar and press Enter. If there is no folder named {1}, create it.', '%APPDATA%\\Ember', 'skills')}</p></li>
+        <li><p>{t('Open File Explorer, type {0} into the address bar and press Enter. If there is no folder named {1}, create it.', '%APPDATA%\\Cinderpanda', 'skills')}</p></li>
         <li><p>{t('In it, create a folder for your skill. For this example, name it {0}. In the end it looks like this:', EXAMPLE_NAME)}</p><pre>{`skills\n└ ${EXAMPLE_NAME}\n   └ SKILL.md`}</pre></li>
         <li><p>{t('Open Notepad, paste this example and save it in that folder as SKILL.md. Choose all files as the file type when you save, or Notepad makes it SKILL.md.txt.')}</p><Sample text={EXAMPLE_SKILL} /></li>
         <li><p>{t('Open Connections. Your skill is in the list at the bottom. Read "What it says", then switch on "Use this skill".')}</p><button onClick={onConnections}>{t('Open Connections')}</button></li>
         <li><p>{t('Test it: start a new chat and send a message with one of its trigger words, such as this one. The answer should follow the rules in the file.')}</p><Sample text={EXAMPLE_MESSAGE} /></li>
-        <li><p>{t('Now put in your own text and test again. After each change Ember switches the skill off. Read it once more and switch it on again.')}</p></li>
+        <li><p>{t('Now put in your own text and test again. After each change Cinderpanda switches the skill off. Read it once more and switch it on again.')}</p></li>
       </Steps>
 
       <h4>{t('What is in SKILL.md')}</h4>
@@ -61,10 +61,10 @@ export function CreateSkill({ onConnections, onNext }: { onConnections(): void; 
       </ul>
 
       <Trouble rows={[
-        [t('The skill is not in the list'), t('Ember leaves out files it can\'t read. Check three things: the file is named SKILL.md and not SKILL.md.txt, its first line is three hyphens, and name and description are filled in the way it says above.')],
+        [t('The skill is not in the list'), t('Cinderpanda leaves out files it can\'t read. Check three things: the file is named SKILL.md and not SKILL.md.txt, its first line is three hyphens, and name and description are filled in the way it says above.')],
         [t('The AI ignores the skill'), t('Check that it is switched on, and use one of its trigger words. If that is not it, make the instructions shorter and clearer.')],
         [t('The skill switched itself off'), t('Its file was changed. Read it and switch it on again. This way nobody can change a skill without you noticing.')],
-        [t('It has the same name as one of Ember\'s skills'), t('Yours replaces Ember\'s as long as it is switched on. If you don\'t want that, choose another name.')],
+        [t('It has the same name as one of Cinderpanda\'s skills'), t('Yours replaces Cinderpanda\'s as long as it is switched on. If you don\'t want that, choose another name.')],
       ]} />
       <button onClick={onNext}>{t('Next: make a professional skill')}</button>
     </>
@@ -103,22 +103,22 @@ export function ProSkill({ onNext }: { onNext(): void }) {
         <li>{t('Nothing private is in the files, and everything in them is yours or may be passed on.')}</li>
       </ul>
 
-      <h4>{t('Look into Ember\'s code')}</h4>
-      <p>{t('Ember\'s code is not public yet, but it is planned to become open source. Then you can check how Ember handles skills, and build your own version of Ember, for example with a tool group of your own. These files matter most:')}</p>
+      <h4>{t('Look into Cinderpanda\'s code')}</h4>
+      <p>{t('Cinderpanda\'s code is not public yet, but it is planned to become open source. Then you can check how Cinderpanda handles skills, and build your own version of Cinderpanda, for example with a tool group of your own. These files matter most:')}</p>
       <Needs long rows={[
         [path(CODE_FILES[0]), t('Reads SKILL.md and decides when a skill loads')],
         [path(CODE_FILES[1]), t('What a skill file may contain')],
         [path(CODE_FILES[2]), t('The tools that come with a skill')],
         [path(CODE_FILES[3]), t('Decides what may run. Never the AI, and never a skill')],
       ]} />
-      <p className="hint">{t('A skill itself is always text. Code of your own works only in your own version of Ember, and nobody has checked that version.')}</p>
+      <p className="hint">{t('A skill itself is always text. Code of your own works only in your own version of Cinderpanda, and nobody has checked that version.')}</p>
 
       <h4>{t('What is not allowed')}</h4>
       <ul className="plain">
         <li>{t('Anything illegal, or that helps others break the law')}</li>
         <li>{t('Stealing or secretly collecting passwords, keys or private data')}</li>
         <li>{t('Damaging files, programs or accounts, or breaking into those of others')}</li>
-        <li>{t('Hidden orders for the AI, or attempts to get around Ember\'s permissions')}</li>
+        <li>{t('Hidden orders for the AI, or attempts to get around Cinderpanda\'s permissions')}</li>
         <li>{t('Work of other people without their permission')}</li>
       </ul>
       <Banned />
@@ -153,10 +153,10 @@ export function SubmitSkill() {
       ]} />
 
       <h4>{t('Two possible ways')}</h4>
-      <p>{t('It is not decided yet which of these Ember will use. Your files are the same for both.')}</p>
+      <p>{t('It is not decided yet which of these Cinderpanda will use. Your files are the same for both.')}</p>
       <div className="ways">
         <section><h4>{t('Through GitHub')}</h4><p>{t('You put the folder into a public repository and send in its link. Questions and answers are there for everyone to see.')}</p></section>
-        <section><h4>{t('Through a website of Ember')}</h4><p>{t('You upload the folder as a ZIP file and fill in a form. The answer comes to the contact you gave.')}</p></section>
+        <section><h4>{t('Through a website of Cinderpanda')}</h4><p>{t('You upload the folder as a ZIP file and fill in a form. The answer comes to the contact you gave.')}</p></section>
       </div>
 
       <h4>{t('How a skill is reviewed')}</h4>

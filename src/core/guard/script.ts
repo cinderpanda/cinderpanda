@@ -1,6 +1,6 @@
 // Decides what a PowerShell script would do, from its parsed structure.
 //
-// Commands Ember knows are turned into operations with real targets. Everything else (unknown
+// Commands Cinderpanda knows are turned into operations with real targets. Everything else (unknown
 // programs, values worked out while running, code built from text) makes the script "unclear", and
 // unclear scripts always need the user. So a trick this file misses leads to a question, not to
 // something running by itself.
@@ -58,7 +58,7 @@ const GUARDS = /^(windefend|wdnissvc|sense|wscsvc|securityhealthservice|mpssvc|b
 const SECURITY_KEYS = /windows defender|\\policies\\system(\\|$)|\\control\\(lsa|securityproviders|safeboot|deviceguard)|\\windowsfirewall|image file execution options|\\winlogon(\\|$)|\\(sam|security)(\\|\s|"|$)/i;
 const BLOCKED = {
   disk: 'This can wipe a disk or stop Windows from starting.', guard: 'This would turn off or weaken Windows\' protection.', backups: 'This removes backups and restore points.', logs: 'This erases logs.',
-  admin: 'This asks for administrator rights. Ember never runs anything as administrator.', hidden: 'This hides what it runs, so nobody can check it first.',
+  admin: 'This asks for administrator rights. Cinderpanda never runs anything as administrator.', hidden: 'This hides what it runs, so nobody can check it first.',
 };
 const BY_HAND = 'The user can do it in an administrator window. Or find a way that needs no such rights.';
 
@@ -136,13 +136,13 @@ class Analysis {
     }
     for (const m of p.methods) await this.method(m);
     for (const r of p.redirects) if (r === null || !/^(\$null|nul)$/i.test(r)) await this.place('files.write', r, 'no');
-    for (const a of p.assigns) if (a === '*' || a.includes(':') || /^(PSDefaultParameterValues|OutputEncoding|ExecutionContext|PSModuleAutoLoadingPreference)$/i.test(a)) this.unclear('It changes settings or objects in a way Ember can\'t follow.');
-    for (const t of p.types) if (!SAFE_TYPES.test(t)) this.unclear(`It uses ${t}, which Ember has no safety rule for.`);
+    for (const a of p.assigns) if (a === '*' || a.includes(':') || /^(PSDefaultParameterValues|OutputEncoding|ExecutionContext|PSModuleAutoLoadingPreference)$/i.test(a)) this.unclear('It changes settings or objects in a way Cinderpanda can\'t follow.');
+    for (const t of p.types) if (!SAFE_TYPES.test(t)) this.unclear(`It uses ${t}, which Cinderpanda has no safety rule for.`);
     for (const v of p.variables) {
       if (/^(ExecutionContext|PSCmdlet|Host|PSDefaultParameterValues)$/i.test(v)) this.unclear(`It uses $${v}.`);
       if (/^env:/i.test(v) && SECRET_NAME.test(v)) this.add({ op: 'secrets', risk: 'restricted', target: `$${v}`, why: 'This variable looks like a password or key.' });
     }
-    if (p.nodes.some((n) => !PLAIN.has(n))) this.unclear('It uses parts of PowerShell that Ember has no safety rule for.');
+    if (p.nodes.some((n) => !PLAIN.has(n))) this.unclear('It uses parts of PowerShell that Cinderpanda has no safety rule for.');
   }
 
   // A script that does nothing but look is its own, harmless kind of action.
@@ -207,17 +207,17 @@ class Analysis {
     if (DISK.test(name)) return this.block(BLOCKED.disk, { target: c.text });
     if (LOGS.test(name)) return this.block(BLOCKED.logs);
     if (/^(set|add)-mppreference$/.test(name)) return this.block(BLOCKED.guard, { instead: 'The user can change this in the Windows Security app.' });
-    if (name === 'get-credential' || name === 'convertfrom-securestring') return this.block('Ember never asks for or unlocks passwords.');
+    if (name === 'get-credential' || name === 'convertfrom-securestring') return this.block('Cinderpanda never asks for or unlocks passwords.');
     if (c.splat) this.unclear(`The options of ${c.name} are only decided while it runs.`);
-    if (c.bad) this.unclear(`Ember could not match the options of ${c.name}.`);
-    if (param(c, ['OutVariable', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'PipelineVariable'])) this.unclear('It stores results in a way Ember can\'t follow.');
+    if (c.bad) this.unclear(`Cinderpanda could not match the options of ${c.name}.`);
+    if (param(c, ['OutVariable', 'ErrorVariable', 'WarningVariable', 'InformationVariable', 'PipelineVariable'])) this.unclear('It stores results in a way Cinderpanda can\'t follow.');
     if (param(c, ['CimSession', 'Session']) || (param(c, ['ComputerName']) && !NET.test(name) && name !== 'test-connection')) this.add({ op: 'network', risk: 'high', target: names('ComputerName'), why: 'Works on another computer.' });
 
     if (name === 'set-netfirewallprofile' && param(c, ['Enabled']) && !/^(true|1)$/i.test(names('Enabled') ?? '')) return this.block(BLOCKED.guard, { instead: 'Allow one program through the firewall instead of turning it off.' });
     if (/-service$/.test(name) && !LOOK.has(name) && param(c, ['Name', 'DisplayName', 'InputObject'])?.v?.some((n) => GUARDS.test(n))) return this.block(BLOCKED.guard);
     if (name === 'start-process') {
       if (param(c, ['Verb']) && !/^(open|print|edit)$/i.test(names('Verb') ?? '')) return this.block(BLOCKED.admin, { instead: BY_HAND });
-      return this.add({ op: 'powershell.run', risk: 'moderate', unclear: true, target: names('FilePath'), why: 'It starts another program, and Ember can\'t see what that program does.' });
+      return this.add({ op: 'powershell.run', risk: 'moderate', unclear: true, target: names('FilePath'), why: 'It starts another program, and Cinderpanda can\'t see what that program does.' });
     }
     if (name === 'invoke-expression') {
       if (this.downloads) return this.block('This downloads code and runs it at once, so nobody can look at it first.', { instead: 'Save the download to a file and read it. Then ask to run that file.' });
@@ -255,12 +255,12 @@ class Analysis {
     if (/^(set|push|pop)-location$/.test(name)) return; // harmless itself; see `moves`
     if (name === 'new-object') {
       const type = names('TypeName');
-      if (!type || !/^(system\.)?(collections\.\S+|text\.(stringbuilder|utf8encoding)|psobject|pscustomobject|datetime|timespan|object)$/i.test(type)) this.unclear(`It creates ${type ?? 'something'}, which Ember has no safety rule for.`);
+      if (!type || !/^(system\.)?(collections\.\S+|text\.(stringbuilder|utf8encoding)|psobject|pscustomobject|datetime|timespan|object)$/i.test(type)) this.unclear(`It creates ${type ?? 'something'}, which Cinderpanda has no safety rule for.`);
       return;
     }
     if (name === 'foreach-object' && param(c, ['MemberName'])) return this.method({ type: null, name: names('MemberName') ?? null, args: [] });
-    if (name === 'tee-object') return param(c, PATHS) ? this.places(c, 'files.write', PATHS, 'no') : param(c, ['Variable']) ? this.unclear('It stores results in a way Ember can\'t follow.') : undefined;
-    if (!LOOK.has(name)) this.unclear(`Ember has no safety rule for ${c.name}.`);
+    if (name === 'tee-object') return param(c, PATHS) ? this.places(c, 'files.write', PATHS, 'no') : param(c, ['Variable']) ? this.unclear('It stores results in a way Cinderpanda can\'t follow.') : undefined;
+    if (!LOOK.has(name)) this.unclear(`Cinderpanda has no safety rule for ${c.name}.`);
   }
 
   // Just asking for a name can carry something out, hidden in the name. A short, fixed one can't.
@@ -309,7 +309,7 @@ class Analysis {
     if (real && ((name === 'reg.exe' && /^query$/i.test(first ?? '')) || (name === 'sc.exe' && /^(query|queryex|qc)$/i.test(first ?? '')))) return this.add({ op: 'powershell.read', target: line });
     if (SETTING_PROGRAMS.has(name)) return this.add({ op: 'system.change', risk: 'high', target: line, undo: 'partly', why: 'Changes how Windows is set up.' });
     if (NET_PROGRAMS.has(name)) return this.add({ op: 'network', risk: 'high', target: line, why: 'Connects to the internet and could send or download data.' });
-    this.unclear(`It starts ${label}. Ember can't see what that program does.`);
+    this.unclear(`It starts ${label}. Cinderpanda can't see what that program does.`);
   }
 
   private async method(m: Method): Promise<void> {
@@ -328,7 +328,7 @@ class Analysis {
       return this.unclear('It unpacks encoded data.');
     } else if (m.type ? SAFE_STATIC.test(m.type) : SAFE_METHODS.has(name)) return;
     else if (!m.type && /^(delete|remove|kill|movetodirectory|moveto)/.test(name)) return this.add({ op: 'files.delete', risk: 'high', unclear: true, undo: 'no', why: `It calls ${m.name}() on something that is only decided while it runs.` });
-    this.unclear(`It calls ${m.type ? `${m.type}.` : ''}${m.name}(), which Ember has no safety rule for.`);
+    this.unclear(`It calls ${m.type ? `${m.type}.` : ''}${m.name}(), which Cinderpanda has no safety rule for.`);
   }
 }
 

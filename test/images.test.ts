@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { createCore } from '../src/core/core.ts';
+import { createCore } from './agreed.ts';
 import { Images } from '../src/core/images.ts';
 import { OllamaProvider } from '../src/core/providers/ollama.ts';
 import { LOCAL_RUNTIMES, OpenAiLocalProvider } from '../src/core/providers/openai-local.ts';
@@ -17,7 +17,7 @@ import { fakeHost, tempDir } from './helpers.ts';
 const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
 const user = (seq: number, images: ImageRef[]) => ({ seq, entry: { role: 'user' as const, content: `q${seq}`, images } });
 
-test('only real pictures are kept, under names Ember chooses', async () => {
+test('only real pictures are kept, under names Cinderpanda chooses', async () => {
   const dir = tempDir();
   const images = new Images(dir, async () => '');
   const i = await images.save('../../evil\n.png', PNG);
@@ -25,7 +25,7 @@ test('only real pictures are kept, under names Ember chooses', async () => {
   assert.match(readdirSync(dir).join(), /^[0-9a-f-]{36}\.png$/);
   await assert.rejects(images.save('x', new TextEncoder().encode('<svg onload=alert(1)>')), /could not read/);
   await assert.rejects(images.save('x', new Uint8Array(20_000_001)), /20 MB/);
-  assert.throws(() => images.data({ id: '../../ember.db', mime: 'image/png' }), /not a picture/);
+  assert.throws(() => images.data({ id: '../../cinderpanda.db', mime: 'image/png' }), /not a picture/);
   await images.remove([i]);
   assert.equal(readdirSync(dir).length, 0);
 });
@@ -85,7 +85,7 @@ test('Ollama and the OpenAI-style servers get pictures in their own format', asy
 });
 
 test('a database from the last version opens with everything in it', () => {
-  const file = join(tempDir(), 'ember.db');
+  const file = join(tempDir(), 'cinderpanda.db');
   const old = new DatabaseSync(file);
   old.exec(`CREATE TABLE conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, role TEXT NOT NULL, intro TEXT, content TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -123,7 +123,7 @@ test('deleting a chat deletes its pictures', async () => {
   for (let i = 0; i < 100 && (await core.api.messages({ conversationId })).some((m: any) => m.task && !/COMPLETED|FAILED|CANCELLED/.test(m.task.state)); i++) await new Promise((r) => setTimeout(r, 50));
   await core.api.remove({ conversationId });
   assert.ok(!readdirSync(join(dataDir, 'images')).length);
-  assert.ok(readFileSync(join(dataDir, 'ember.db')).length);
+  assert.ok(readFileSync(join(dataDir, 'cinderpanda.db')).length);
   await core.close();
 });
 

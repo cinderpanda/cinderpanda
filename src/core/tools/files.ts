@@ -10,13 +10,13 @@ const SKIP = new Set(['node_modules', '.git', '$recycle.bin', 'system volume inf
 
 const reading = (path: string, folder: string): Pick<Plan, 'ops' | 'show' | 'grant'> => ({
   ops: [{ op: 'files.read', path }],
-  show: { note: 'Ember wants to read this on your PC.', preview: path, previewKind: 'text' },
+  show: { note: 'Cinderpanda wants to read this on your PC.', preview: path, previewKind: 'text' },
   grant: folderGrant('read', folder),
 });
 const writing = (path: string, preview: string, previewKind: 'text' | 'diff', exists: boolean): Pick<Plan, 'ops' | 'show' | 'grant'> => ({
   ops: [{ op: 'files.write', path, undo: 'yes' }],
   show: {
-    note: exists ? 'Ember wants to change this file.' : 'Ember wants to create this file.', preview, previewKind,
+    note: exists ? 'Cinderpanda wants to change this file.' : 'Cinderpanda wants to create this file.', preview, previewKind,
     caution: exists ? 'A copy of the old version is kept, so this can be undone.' : undefined,
   },
   grant: folderGrant('write', dirname(path)),
@@ -77,7 +77,7 @@ function replaceOnce(before: string, find: string, replace: string): { text: str
   if (count === 1) return { text: before.replace(fix(find), () => fix(replace)) };
   return { problem: count ? `That text appears ${count} times. Include more around it.` : 'That text is not in the file. Read the file and copy it exactly.' };
 }
-const wholeOnly = (text: string) => { if (LEFT_OUT.test(text)) throw new ToolError('This text has a note in it that something was left out. The note is from Ember and not part of the file. Read the file, then change only the part you mean with edit_file.'); };
+const wholeOnly = (text: string) => { if (LEFT_OUT.test(text)) throw new ToolError('This text has a note in it that something was left out. The note is from Cinderpanda and not part of the file. Read the file, then change only the part you mean with edit_file.'); };
 
 // `work` is the code workspace of one chat. Paths that begin with workspace/ stay inside it and never
 // touch the PC, so there is nothing to approve.

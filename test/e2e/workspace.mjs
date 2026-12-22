@@ -12,8 +12,8 @@ import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'ember-e2e-code-'));
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-'));
+const work = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-code-'));
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const disk = join(work, 'door.lua');
 writeFileSync(disk, 'local open = false\n');
 
@@ -43,7 +43,7 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 
-const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile, EMBER_OLLAMA: `http://127.0.0.1:${server.address().port}` } });
+const app = await _electron.launch({ executablePath: electronPath, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_OLLAMA: `http://127.0.0.1:${server.address().port}` } });
 const page = await app.firstWindow();
 const problems = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
@@ -51,16 +51,16 @@ page.on('pageerror', (e) => problems.push(String(e)));
 const size = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h]);
 const shot = async (n) => { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${n}.png`) }); };
 const ok = (n) => console.log('  ok', n);
-const ask = async (t) => { const n = asked.length; await page.getByLabel('Message Ember').fill(t); await page.keyboard.press('Enter'); await until('the model was asked', () => asked.length > n); };
+const ask = async (t) => { const n = asked.length; await page.getByLabel('Message Cinderpanda').fill(t); await page.keyboard.press('Enter'); await until('the model was asked', () => asked.length > n); };
 const idle = () => page.locator('.send.stop').waitFor({ state: 'detached', timeout: 60_000 });
-const files = () => page.evaluate(async () => { const [c] = (await window.ember.call('conversations', {})).ok; return (await window.ember.call('files', { conversationId: c.id })).ok; });
+const files = () => page.evaluate(async () => { const [c] = (await window.cinderpanda.call('conversations', {})).ok; return (await window.cinderpanda.call('files', { conversationId: c.id })).ok; });
 const pick = async (name) => { await page.locator('[data-tour=model] .picker-button').click(); await page.getByRole('menuitemradio', { name }).click(); };
 const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await page.waitForTimeout(100); } throw new Error(`Never happened: ${what}`); };
 
 try {
   await settle(page);
   await size(1500, 900);
-  await page.evaluate(() => window.ember.call('saveSettings', { provider: 'ollama', model: 'alpha:8b', theme: 'dark' }));
+  await page.evaluate(() => window.cinderpanda.call('saveSettings', { provider: 'ollama', model: 'alpha:8b', theme: 'dark' }));
   await page.reload();
   await page.locator('.composer').waitFor();
 

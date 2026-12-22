@@ -93,7 +93,7 @@ test('the user\'s own changes are kept, and can be taken back', async () => {
   await assert.rejects(run('write_file', { path: 'workspace/a.lua', content: 'three' }), /user changed a\.lua/);
   await run('read_file', { path: 'workspace/a.lua' });
   await run('write_file', { path: 'workspace/a.lua', content: 'three' });
-  await assert.rejects(work.save(f.id, 'late', 'two, by the user'), /Ember changed this file/);
+  await assert.rejects(work.save(f.id, 'late', 'two, by the user'), /Cinderpanda changed this file/);
   assert.equal((await work.undo(f.id)).text, 'two, by the user');
   assert.match(work.note('c')!, /workspace\/a\.lua \(changed by the user\)/);
   assert.equal(work.add('c', 'a.lua').name, 'a-2.lua');
@@ -119,7 +119,7 @@ test('files on the PC appear with what they were before, and saving them checks 
 test('long code in an answer becomes a file, short code stays, and an excerpt never replaces a file', () => {
   const { work } = space();
   const first = work.lift('c', `Here:\n\n\`\`\`lua\n-- car.lua\n${lines(40)}\n\`\`\`\n\nShort:\n\n\`\`\`lua\nprint(1)\n\`\`\``);
-  assert.match(first, /^Here:\n\n```ember-file\ncar\.lua\n```\n\nShort:\n\n```lua\nprint\(1\)\n```$/);
+  assert.match(first, /^Here:\n\n```cinderpanda-file\ncar\.lua\n```\n\nShort:\n\n```lua\nprint\(1\)\n```$/);
   assert.equal(work.lift('c', first), first);
   const part = `\`\`\`lua\n-- car.lua\n${lines(16, 'warn')}\n\`\`\``;
   assert.equal(work.lift('c', part), part);
@@ -128,7 +128,7 @@ test('long code in an answer becomes a file, short code stays, and an excerpt ne
   assert.match(work.list('c')[0].text, /warn\(1\)/);
   assert.match(work.list('c')[0].previous!, /print\(1\)/);
   assert.match(work.unfold('c', first), /\*\*car\.lua\*\*\n\n````\n-- car\.lua/);
-  assert.equal(work.lift('c', `\`\`\`\n${lines(40)}\n\`\`\``).includes('ember-file'), false); // output, not code
+  assert.equal(work.lift('c', `\`\`\`\n${lines(40)}\n\`\`\``).includes('cinderpanda-file'), false); // output, not code
   const two = work.lift('c', `\`\`\`js\n${lines(20, 'a')}\n\`\`\`\nand\n\`\`\`js\n${lines(20, 'b')}\n\`\`\``);
   assert.deepEqual([...two.matchAll(/script\S*\.js/g)].map((m) => m[0]), ['script.js', 'script-2.js']);
 });

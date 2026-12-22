@@ -105,22 +105,22 @@ export function App() {
         case 'models': return refreshProviders();
         case 'message': {
           const m = e.message;
-          if (m.task?.state === 'COMPLETED') notify(t('Ember is done'), m.content.slice(0, 120));
+          if (m.task?.state === 'COMPLETED') notify(t('Cinderpanda is done'), m.content.slice(0, 120));
           if (m.conversationId !== currentRef.current) return;
           return setMessages((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
         }
         case 'task': return setMessages((l) => l.map((m) => (m.id === e.task.messageId ? { ...m, task: e.task } : m)));
         case 'load': return setLoad(e.load);
         case 'draft': return setDrafts((d) => ({ ...d, [e.taskId]: e.text }));
-        case 'approval': notify(t('Ember needs your approval'), tc(e.approval.title)); return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
+        case 'approval': notify(t('Cinderpanda needs your approval'), tc(e.approval.title)); return setApprovals((l) => [...l.filter((a) => a.id !== e.approval.id), e.approval]);
         case 'approval-closed': return setApprovals((l) => l.filter((a) => a.id !== e.id));
         case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
         case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
         case 'file':
           putFile(e.file);
-          // What Ember is working on is shown, unless the user closed the panel or is busy elsewhere.
-          if (e.file.conversationId === currentRef.current && e.file.by === 'ember' && !pageRef.current && !document.activeElement?.closest('.editor') && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) { setFile(e.file.id); setView('code'); if (innerWidth > 900) setPanel(true); }
+          // What Cinderpanda is working on is shown, unless the user closed the panel or is busy elsewhere.
+          if (e.file.conversationId === currentRef.current && e.file.by === 'cinderpanda' && !pageRef.current && !document.activeElement?.closest('.editor') && (!hiddenDuring.current || hiddenDuring.current !== runningRef.current)) { setFile(e.file.id); setView('code'); if (innerWidth > 900) setPanel(true); }
           return;
         case 'file-gone': return setFiles((l) => l.filter((f) => f.id !== e.id));
         case 'document': {
@@ -140,7 +140,7 @@ export function App() {
           bootstrap().catch(fail);
           setLoad(null);
           if (currentRef.current) loadMessages(currentRef.current);
-          return setError(t('Ember\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
+          return setError(t('Cinderpanda\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
       }
     });
   }, [bootstrap, fail, loadMessages, putFile, refreshList, refreshProviders]);
@@ -194,7 +194,7 @@ export function App() {
   }, [open]);
 
   const save = (patch: Partial<Settings>) => api('saveSettings', patch).then(setSettings).catch(fail);
-  const depth = settings?.autoDepth ? undefined : settings?.depth; // without one, Ember looks at the request itself
+  const depth = settings?.autoDepth ? undefined : settings?.depth; // without one, Cinderpanda looks at the request itself
   const send = async (d: Draft) => {
     setError('');
     try {
@@ -241,7 +241,7 @@ export function App() {
     <div className={`app${sidebar ? '' : ' narrow'}${panel ? ' browsing' : ''}`} style={panel ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
       <aside className="sidebar" inert={!sidebar} data-tour="sidebar">
         <div className="brand">
-          <Panda size={30} /><b>{t('Ember')}</b>
+          <Panda size={30} /><b>{t('Cinderpanda')}</b>
           <button className="icon" onClick={() => setSidebar(false)} aria-label={t('Hide sidebar')}><PanelLeft size={18} /></button>
         </div>
         <button className="new" data-tour="new" onClick={() => open()}><Plus size={17} />{t('New chat')}<kbd>{t('Ctrl N')}</kbd></button>
@@ -275,7 +275,7 @@ export function App() {
             <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label={t('Save chat as a file')} title={t('Save chat as a file')}><Download size={17} /></button>
           )}
           {!panel && <button className="icon" onClick={() => openPanel('code')} aria-label={t('Open the code workspace')} title={t('Open the code workspace')}><Code size={17} /></button>}
-          {!panel && <button className="icon" data-tour="browser" onClick={() => openPanel('web')} aria-label={t('Open Ember\'s browser')} title={t('Open Ember\'s browser')}><Globe size={17} /></button>}
+          {!panel && <button className="icon" data-tour="browser" onClick={() => openPanel('web')} aria-label={t('Open Cinderpanda\'s browser')} title={t('Open Cinderpanda\'s browser')}><Globe size={17} /></button>}
         </header>
         {current ? (
           <FilesOfChat value={chatFiles}>
@@ -368,7 +368,7 @@ function DeleteDialog({ chat, onClose, onDelete }: { chat: Conversation; onClose
   return (
     <dialog ref={ref} className="confirm" onCancel={onClose} aria-labelledby="delete-title">
       <h2 id="delete-title">{t('Delete this chat?')}</h2>
-      <p>{t('"{0}" and its activity history will be gone for good. Files Ember changed stay as they are.', chat.title)}</p>
+      <p>{t('"{0}" and its activity history will be gone for good. Files Cinderpanda changed stay as they are.', chat.title)}</p>
       <div className="row end"><button onClick={onClose} autoFocus>{t('Keep it')}</button><button className="danger" onClick={onDelete}>{t('Delete chat')}</button></div>
     </dialog>
   );

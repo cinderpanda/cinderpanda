@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, session, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,20 +7,41 @@ import type { Permissions } from '../shared/permissions.ts';
 import type { CoreEvent, RelayRequest } from '../shared/types.ts';
 import { randomUUID } from 'node:crypto';
 import type { CloudConnection, NewConnection } from '../shared/cloud.ts';
+import { TERMS_SITE } from '../shared/terms.ts';
 import { withoutSecrets } from '../core/redact.ts';
 import { paint, type Sheet } from '../shared/sheet.ts';
-import { EmberBrowser } from './browser.ts';
+import { CinderpandaBrowser } from './browser.ts';
 import { Vault } from './vault.ts';
 import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
 import { print } from './print.ts';
+import { bringOver } from './move.ts';
+import { FIRST_NAME } from '../shared/first-name.ts';
 
-if (process.env.EMBER_PROFILE) app.setPath('userData', process.env.EMBER_PROFILE);
+// Both are only for tests: a throwaway profile, or a whole folder in place of AppData.
+if (process.env.CINDERPANDA_PROFILE) app.setPath('userData', process.env.CINDERPANDA_PROFILE);
+else if (process.env.CINDERPANDA_APPDATA) { app.setPath('appData', process.env.CINDERPANDA_APPDATA); app.setPath('userData', join(process.env.CINDERPANDA_APPDATA, 'Cinderpanda')); }
+const testing = !!(process.env.CINDERPANDA_PROFILE || process.env.CINDERPANDA_APPDATA);
 introduce();
 
 const root = app.getAppPath();
 const page = join(root, 'dist', 'ui', 'index.html');
 const pageUrl = pathToFileURL(page).href;
 let win: BrowserWindow | undefined;
+
+// Before anything reads the data folder. Starting empty would look as if all chats were lost, so it rather doesn't start.
+function comeOver() {
+  let problem = '';
+  try { if (bringOver(join(app.getPath('appData'), FIRST_NAME), app.getPath('userData')) === 'open') problem = 'Ember is now called Cinderpanda. Close Ember first, then start Cinderpanda again. It brings your chats, keys and settings with it.'; }
+  catch (e) { console.error(e); problem = 'Your chats, keys and settings could not be copied from the Ember folder. Nothing was deleted or changed there. Make sure there is free space on the drive and start Cinderpanda again.'; }
+  if (!problem) return;
+  if (testing) console.error(problem); else dialog.showErrorBox('Cinderpanda', said(problem));
+  app.exit(1);
+  process.exit(1);
+}
+// The window isn't there yet, so its language files are read directly. Without one it stays English.
+function said(text: string): string {
+  try { return JSON.parse(readFileSync(join(app.getAppPath(), 'src', 'ui', 'i18n', `${Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2)}.json`), 'utf8'))[text] ?? text; } catch { return text; }
+}
 
 // ---- core process ----
 // Conversations, models and tools run outside the window's process, so heavy work never freezes it.
@@ -31,9 +53,9 @@ const calls = new Map<number, { resolve(v: any): void; reject(e: Error): void }>
 
 function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
-    serviceName: 'Ember core',
+    serviceName: 'Cinderpanda core',
     // More threads for files, or measuring a whole drive takes minutes.
-    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills'), EMBER_MARKET: (process.env.EMBER_PROFILE && process.env.EMBER_MARKET) || join(root, 'market'), EMBER_GITHUB: (process.env.EMBER_PROFILE && process.env.EMBER_GITHUB) || '' },
+    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), CINDERPANDA_DATA: app.getPath('userData'), CINDERPANDA_TERMS: testing ? process.env.CINDERPANDA_TERMS ?? '' : TERMS_SITE, CINDERPANDA_APP: root, CINDERPANDA_PROMPTS: join(root, 'prompts'), CINDERPANDA_SKILLS: join(root, 'skills'), CINDERPANDA_MARKET: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_MARKET) || join(root, 'market'), CINDERPANDA_GITHUB: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_GITHUB) || '' },
   });
   core = child;
   ready = new Promise((resolve) => {
@@ -48,7 +70,7 @@ function startCore() {
     });
   });
   child.on('exit', () => {
-    for (const c of calls.values()) c.reject(new Error('Ember\'s core stopped and was restarted. Please try again.'));
+    for (const c of calls.values()) c.reject(new Error('Cinderpanda\'s core stopped and was restarted. Please try again.'));
     calls.clear();
     relays.clear();
     if (quitting) return;
@@ -66,9 +88,9 @@ async function callCore(method: string, params?: unknown): Promise<any> {
   });
 }
 
-// ---- Ember's browser and the clipboard, for the core ----
+// ---- Cinderpanda's browser and the clipboard, for the core ----
 let permissions: Permissions | undefined;
-const browser = new EmberBrowser({
+const browser = new CinderpandaBrowser({
   window: () => win, mayCopy: () => permissions?.rules['browser.clipboard'] === 'allow',
   changed: (state, reveal) => toWindow({ type: 'browser', state, reveal }),
 });
@@ -102,7 +124,7 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
   } catch (e) { child.postMessage({ hostReply: id, error: e instanceof Error ? e.message : String(e) }); } finally { hostCalls.delete(id); }
 }
 
-const toWindow = (e: unknown) => { if (win && !win.isDestroyed()) win.webContents.send('ember:event', e); };
+const toWindow = (e: unknown) => { if (win && !win.isDestroyed()) win.webContents.send('cinderpanda:event', e); };
 
 // ---- relay mode: clipboard ----
 // The clipboard is read only while a relay message is waiting. Text without the one-time reply
@@ -128,7 +150,7 @@ async function onRelay(relay: RelayRequest) {
     lastSeen = now;
     watcher = setInterval(() => void checkClipboard(), 400);
   }
-  // Put the next message on the clipboard right away, but only over the reply Ember just took.
+  // Put the next message on the clipboard right away, but only over the reply Cinderpanda just took.
   // Anything else the user copied in the meantime is left alone.
   if (!relay.fresh && lastReply && now === lastReply && relays.has(relay.taskId)) {
     await copyRelay(relay.taskId, false);
@@ -143,7 +165,7 @@ async function checkClipboard() {
     const text = await clipboard.readText();
     if (text === lastSeen) return;
     lastSeen = text;
-    const match = [...relays.values()].find((r) => new RegExp(`ember:${r.code}:(done|continue)`, 'i').test(text));
+    const match = [...relays.values()].find((r) => new RegExp(`cinderpanda:${r.code}:(done|continue)`, 'i').test(text));
     if (!match) return;
     lastReply = text;
     await callCore('relayReply', { taskId: match.taskId, text, manual: false });
@@ -163,7 +185,7 @@ const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your 
 export type Words = typeof words;
 
 function notify(title: string, body: string) {
-  if (!win || win.isFocused() || !Notification.isSupported() || process.env.EMBER_PROFILE) return;
+  if (!win || win.isFocused() || !Notification.isSupported() || testing) return;
   const n = new Notification({ title, body, icon: join(root, 'assets', 'icon.png'), silent: true });
   n.on('click', () => { win?.show(); win?.focus(); });
   n.on('show', () => { setTimeout(() => mendShortcut(root), 1000); }); // Electron has just written its own again
@@ -178,7 +200,7 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
     try { return { ok: await fn(...args) }; } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
   });
 }
-handle('ember:call', async (method: string, params) => {
+handle('cinderpanda:call', async (method: string, params) => {
   if (['importFont', 'connectCloud', 'removeCloud'].includes(method)) throw new Error('Not allowed'); // these have their own way in, below
   const result = await callCore(method, params);
   if (method === 'bootstrap') permissions = result.permissions;
@@ -187,7 +209,7 @@ handle('ember:call', async (method: string, params) => {
 });
 // A key comes in here and never goes back to the window. It is tried out under another name first,
 // so a key that works is only replaced by one that works too.
-handle('ember:save-key', async (p: NewConnection & { id?: string; key: string }): Promise<CloudConnection> => {
+handle('cinderpanda:save-key', async (p: NewConnection & { id?: string; key: string }): Promise<CloudConnection> => {
   const id = p.id ?? `cloud-${randomUUID()}`;
   if (!/^cloud-[\w-]{8,60}$/.test(id)) throw new Error('Not allowed');
   const key = String(p.key ?? '').trim();
@@ -201,28 +223,28 @@ handle('ember:save-key', async (p: NewConnection & { id?: string; key: string })
     return done;
   } finally { if (slot) await vault.remove(slot).catch(() => {}); }
 });
-handle('ember:remove-key', async (id: string) => {
+handle('cinderpanda:remove-key', async (id: string) => {
   await vault.remove(String(id)); // the key first: whatever happens next, it is gone
   await callCore('removeCloud', { id });
 });
-handle('ember:copy-relay', async (taskId: string, open: boolean, fresh: boolean) => {
+handle('cinderpanda:copy-relay', async (taskId: string, open: boolean, fresh: boolean) => {
   const url = await copyRelay(taskId, fresh);
-  if (open && !process.env.EMBER_PROFILE) await shell.openExternal(url); // url comes from Ember's fixed site list
+  if (open && !testing) await shell.openExternal(url); // url comes from Cinderpanda's fixed site list
 });
 // With `html`, programs like Word get the formatting and everything else gets the plain text.
-handle('ember:copy-text', async (text: string, html?: string) => {
+handle('cinderpanda:copy-text', async (text: string, html?: string) => {
   lastSeen = String(text);
   if (html) await clipboard.write([new ClipboardItem({ 'text/plain': lastSeen, 'text/html': String(html) })]); else await clipboard.writeText(lastSeen);
 });
-handle('ember:copy-image', async (image: { id: string; mime: string }) => {
+handle('cinderpanda:copy-image', async (image: { id: string; mime: string }) => {
   const data: Uint8Array = await callCore('imageData', { image });
   const png = nativeImage.createFromBuffer(Buffer.from(data)).toPNG();
   await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
 });
-handle('ember:notify', (title: string, body: string) => notify(String(title).slice(0, 100), String(body).slice(0, 200)));
-handle('ember:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); });
-handle('ember:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: words.folder, properties: ['openDirectory'] })).filePaths[0] ?? null);
-handle('ember:browser', async (action: string, value?: any) => {
+handle('cinderpanda:notify', (title: string, body: string) => notify(String(title).slice(0, 100), String(body).slice(0, 200)));
+handle('cinderpanda:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); });
+handle('cinderpanda:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: words.folder, properties: ['openDirectory'] })).filePaths[0] ?? null);
+handle('cinderpanda:browser', async (action: string, value?: any) => {
   switch (action) {
     case 'state': return browser.state();
     case 'layout': {
@@ -238,7 +260,7 @@ handle('ember:browser', async (action: string, value?: any) => {
     default: throw new Error('Not allowed');
   }
 });
-handle('ember:export', async (conversationId: string) => {
+handle('cinderpanda:export', async (conversationId: string) => {
   const { name, text } = await callCore('exportMarkdown', { conversationId });
   const { filePath } = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), `${name}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] });
   if (!filePath) return false;
@@ -247,14 +269,14 @@ handle('ember:export', async (conversationId: string) => {
 });
 
 // A file from the code workspace, to the place the user picks in the dialog.
-handle('ember:save-as', async (name: string, text: string) => {
+handle('cinderpanda:save-as', async (name: string, text: string) => {
   const { filePath } = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), basename(String(name)).slice(0, 120)) });
   if (!filePath) return false;
   await writeFile(filePath, String(text), 'utf8');
   return true;
 });
 
-handle('ember:import-font', async () => {
+handle('cinderpanda:import-font', async () => {
   const { filePaths } = await dialog.showOpenDialog(win!, { title: words.font, properties: ['openFile'], filters: [{ name: words.fonts, extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
   return filePaths[0] ? callCore('importFont', { path: filePaths[0] }) : null;
 });
@@ -262,7 +284,7 @@ handle('ember:import-font', async () => {
 // ---- window ----
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240, height: 820, minWidth: 420, minHeight: 520, show: false, title: 'Ember',
+    width: 1240, height: 820, minWidth: 420, minHeight: 520, show: false, title: 'Cinderpanda',
     icon: iconOf(root),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1412' : '#fcfbfa',
     autoHideMenuBar: true,
@@ -286,11 +308,12 @@ function createWindow() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  if (!process.env.CINDERPANDA_PROFILE) comeOver(); // now, because Electron opens its own files in the folder right after this script
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
   void app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
-    if (!process.env.EMBER_PROFILE) mendShortcut(root);
+    if (!testing) mendShortcut(root);
     startCore();
     createWindow();
   });

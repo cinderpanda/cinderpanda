@@ -1,4 +1,4 @@
-// Ember's own browser: real web pages in a panel, driven through Chromium's debugging protocol.
+// Cinderpanda's own browser: real web pages in a panel, driven through Chromium's debugging protocol.
 //
 // It has its own profile, so it shares no cookies, logins or history with Firefox. This file only
 // carries out single, already permitted steps. What may be done is decided in the core, and each
@@ -11,10 +11,10 @@ import { CURSOR } from './cursor.ts';
 import { outline } from './outline.ts';
 import { cover, DIAGNOSE, SIGNATURE, SURVEY, type Survey } from './survey.ts';
 
-const PROFILE = 'persist:ember-browser';
+const PROFILE = 'persist:cinderpanda-browser';
 const PARKED = { x: -20_000, y: 0, width: 1000, height: 760 }; // pages keep working while the panel is closed
 const TABS = 8;
-const WORLD = 'ember';
+const WORLD = 'cinderpanda';
 const CDP_MS = 8000;
 
 interface Entry { level: string; text: string }
@@ -34,7 +34,7 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, r
 const isWeb = (url: string) => /^(https?:|about:blank$|file:)/i.test(url);
 const originOf = (url: string) => { try { const u = new URL(url); return u.protocol === 'file:' ? u.href.split(/[?#]/)[0] : u.origin; } catch { return url; } };
 
-export class EmberBrowser {
+export class CinderpandaBrowser {
   private tabs: Tab[] = [];
   private active?: Tab;
   private nextId = 1;
@@ -108,7 +108,7 @@ export class EmberBrowser {
     this.place();
     this.tell();
   }
-  // Signs out everywhere and forgets everything in Ember's browser.
+  // Signs out everywhere and forgets everything in Cinderpanda's browser.
   async forget() { this.close(); this.inside.clear(); await this.profile().clearStorageData(); await this.profile().clearCache(); }
 
   // ---- tabs ----
@@ -121,14 +121,14 @@ export class EmberBrowser {
     s.webRequest.onBeforeRequest((d, done) => {
       if (!/^(https?|wss?):/i.test(d.url)) return done({});
       void this.allowed(d.url, d.resourceType === 'mainFrame', d.webContents?.getURL()).then((ok) => {
-        if (!ok && d.webContents) this.notice(d.webContents, `Ember stopped the way to ${new URL(d.url).host}. It leads into your own network, and nobody approved that.`);
+        if (!ok && d.webContents) this.notice(d.webContents, `Cinderpanda stopped the way to ${new URL(d.url).host}. It leads into your own network, and nobody approved that.`);
         done({ cancel: !ok });
       });
     });
-    s.on('will-download', (e, item, wc) => { e.preventDefault(); this.notice(wc, `The page tried to download "${item.getFilename()}". Ember's browser does not download files.`); });
+    s.on('will-download', (e, item, wc) => { e.preventDefault(); this.notice(wc, `The page tried to download "${item.getFilename()}". Cinderpanda's browser does not download files.`); });
     return s;
   }
-  // A public page, a redirect, or a public name that points to a device at home must not get Ember's
+  // A public page, a redirect, or a public name that points to a device at home must not get Cinderpanda's
   // browser to open something in the home network. What was approved there may load its own parts.
   private async atHome(hostname: string): Promise<boolean> {
     if (isLocalHost(hostname) || (isIP(hostname) && isPrivateIp(hostname))) return true;
@@ -157,7 +157,7 @@ export class EmberBrowser {
 
   private create(): Tab {
     const win = this.hooks.window();
-    if (!win) throw new Error('Ember\'s window is closed.');
+    if (!win) throw new Error('Cinderpanda\'s window is closed.');
     if (this.tabs.length >= TABS) throw new Error(`There are already ${TABS} tabs open. Close one first.`);
     const view = new WebContentsView({ webPreferences: { session: this.profile(), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false } });
     view.setBackgroundColor('#ffffff');
@@ -192,7 +192,7 @@ export class EmberBrowser {
       if (method === 'Log.entryAdded' && p.entry.source !== 'console-api') log(p.entry.level, `${p.entry.text}${p.entry.url ? ` (${p.entry.url})` : ''}`);
       if (method === 'Page.javascriptDialogOpening') {
         // Questions are answered with No: agreeing to something is the user's decision.
-        tab.notices.push(p.type === 'alert' ? `The page showed a message: "${p.message}"` : `The page asked "${p.message}". Ember answered No. If it should be Yes, the user has to do this step in the browser panel.`);
+        tab.notices.push(p.type === 'alert' ? `The page showed a message: "${p.message}"` : `The page asked "${p.message}". Cinderpanda answered No. If it should be Yes, the user has to do this step in the browser panel.`);
         void d.sendCommand('Page.handleJavaScriptDialog', { accept: p.type === 'alert' || p.type === 'beforeunload' }).catch(() => {});
       }
     });
@@ -238,12 +238,12 @@ export class EmberBrowser {
     const { frameTree } = await this.cdp(t, 'Page.getFrameTree');
     return (await this.cdp(t, 'Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: WORLD })).executionContextId;
   }
-  // Runs Ember's own code in its separate world. The cursor is only decoration, so it may fail.
+  // Runs Cinderpanda's own code in its separate world. The cursor is only decoration, so it may fail.
   private async own(t: Tab, code: string) {
     const contextId = await this.world(t);
     return (await this.cdp(t, 'Runtime.evaluate', { contextId, expression: `${CURSOR}; ${code}`, awaitPromise: true, returnByValue: true })).result?.value;
   }
-  private cursor(t: Tab, code: string) { return this.own(t, `__ember.${code}`).catch(() => {}); }
+  private cursor(t: Tab, code: string) { return this.own(t, `__cinderpanda.${code}`).catch(() => {}); }
 
   // ---- finding things ----
 
@@ -319,7 +319,7 @@ export class EmberBrowser {
     for (let i = 0; i < 60 && !t.wc.isDestroyed() && t.wc.isLoadingMainFrame(); i++) await wait(250, signal);
     const now = this.active ?? t;
     if (now !== t) { await now.ready; for (let i = 0; i < 40 && now.wc.isLoadingMainFrame(); i++) await wait(250, signal); }
-    const copied = await this.own(t, '(() => { const c = !!globalThis.__emberCopied; globalThis.__emberCopied = false; return c; })()').catch(() => false);
+    const copied = await this.own(t, '(() => { const c = !!globalThis.__cinderpandaCopied; globalThis.__cinderpandaCopied = false; return c; })()').catch(() => false);
     if (copied) t.notices.push('The page tried to copy something to the clipboard. That is switched off in Settings, Permissions.');
     const notices = [...t.notices, ...(now !== t ? now.notices : [])];
     t.notices = []; now.notices = [];
@@ -356,7 +356,7 @@ export class EmberBrowser {
     await shown;
     t.mouse = { x, y };
   }
-  private async quiet(t: Tab) { if (!this.hooks.mayCopy()) await this.own(t, 'globalThis.__emberQuiet = Date.now() + 6000; 0').catch(() => {}); }
+  private async quiet(t: Tab) { if (!this.hooks.mayCopy()) await this.own(t, 'globalThis.__cinderpandaQuiet = Date.now() + 6000; 0').catch(() => {}); }
 
   private async press(t: Tab, ref: number, count: number, signal: AbortSignal) {
     const at = await this.spot(t, ref);
@@ -467,15 +467,15 @@ export class EmberBrowser {
 
   private async survey(t: Tab): Promise<Survey> {
     const s = await this.own(t, SURVEY).catch(() => undefined);
-    // Without this look Ember doesn't know what is on the page, so there is no picture either.
-    if (!s) throw new Error('Ember could not check this page for private details, so it took no picture.');
+    // Without this look Cinderpanda doesn't know what is on the page, so there is no picture either.
+    if (!s) throw new Error('Cinderpanda could not check this page for private details, so it took no picture.');
     return s;
   }
 
   private async screenshot({ whole, url }: any) {
     const t = this.tab();
     if (url) this.still(t, url);
-    if (this.hooks.window()?.isMinimized()) throw new Error('Ember\'s window is minimized, so there is nothing to take a picture of. Ask the user to bring it back.');
+    if (this.hooks.window()?.isMinimized()) throw new Error('Cinderpanda\'s window is minimized, so there is nothing to take a picture of. Ask the user to bring it back.');
     this.tell(true);
     try {
       const size = await this.own(t, '({ x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, full: document.documentElement.scrollHeight })');
@@ -509,7 +509,7 @@ export class EmberBrowser {
     this.still(t, url);
     this.tell(true);
     const { frameTree } = await this.cdp(t, 'Page.getFrameTree');
-    const { executionContextId: contextId } = await this.cdp(t, 'Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'ember-script' });
+    const { executionContextId: contextId } = await this.cdp(t, 'Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'cinderpanda-script' });
     const r = await this.cdp(t, 'Runtime.evaluate', { contextId, expression: `(async () => {\n${code}\n})()`, awaitPromise: true, returnByValue: true, timeout: 10_000 }, 12_000);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result?.value === undefined ? '(no result)' : typeof r.result.value === 'string' ? r.result.value : JSON.stringify(r.result.value, null, 1);

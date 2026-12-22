@@ -41,7 +41,7 @@ for (const f of languages) test(`${f} has every text, with the same placeholders
     assert.equal(holes(v), holes(k), `placeholders in: ${k}`);
     assert.doesNotMatch(v, /—/, k);
     // A text that names a button has to name it the way the button does.
-    for (const [, name] of k.matchAll(/"([^"]+)"/g)) if (have[name!] && name !== 'Ember') {
+    for (const [, name] of k.matchAll(/"([^"]+)"/g)) if (have[name!] && name !== 'Cinderpanda') {
       const button = have[name!]!.split(/\{\d\}/).map((x) => x.trim()).filter(Boolean);
       for (const part of button) assert.ok(v.toLowerCase().includes(part.toLowerCase()), `${k}\n  should name the button "${have[name!]}" but says: ${v}`);
     }

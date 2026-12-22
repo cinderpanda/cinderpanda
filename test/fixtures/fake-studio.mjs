@@ -1,5 +1,5 @@
 // Stands in for Roblox's MCP server. Argument: how many Studio windows are open, or "crash".
-// It can't run Luau. It knows Ember's own pieces of code by a word in them and answers as Studio would.
+// It can't run Luau. It knows Cinderpanda's own pieces of code by a word in them and answers as Studio would.
 const [mode] = process.argv.slice(2);
 if (mode === 'crash') { console.error('could not bind port'); process.exit(1); }
 const studio = { studio_id: { type: 'string', description: 'Which Studio' } };

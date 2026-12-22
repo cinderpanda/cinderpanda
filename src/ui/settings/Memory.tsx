@@ -1,4 +1,4 @@
-// What Ember remembers across chats. Everything here belongs to the user: read, add, change, delete.
+// What Cinderpanda remembers across chats. Everything here belongs to the user: read, add, change, delete.
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { MEMORY_KINDS, type Memory, type MemoryKind, type MemorySettings, type Settings } from '../../shared/types.ts';
@@ -23,18 +23,18 @@ export function MemoryPage({ settings, onSave, onError }: Props) {
   const found = list.filter((m) => words.every((w) => m.text.toLowerCase().includes(w)));
   return (
     <>
-      <p className="hint">{t('Short facts that Ember keeps from one chat to the next, such as how you like answers or what you are building. They are stored on this PC, apart from your chats, so deleting a chat does not delete them.')}</p>
+      <p className="hint">{t('Short facts that Cinderpanda keeps from one chat to the next, such as how you like answers or what you are building. They are stored on this PC, apart from your chats, so deleting a chat does not delete them.')}</p>
       <Switch label={t('Use memory')} note={t('Off: nothing is remembered or used. What is stored stays until you delete it')} checked={s.on} onChange={(on) => set({ on })} />
       {s.on && (
         <>
-          <Switch label={t('Let Ember remember things by itself')} note={t('Only what you write in a chat yourself, never what a website or file says, and never keys or passwords. The chat shows it each time')} checked={s.auto} onChange={(auto) => set({ auto })} />
+          <Switch label={t('Let Cinderpanda remember things by itself')} note={t('Only what you write in a chat yourself, never what a website or file says, and never keys or passwords. The chat shows it each time')} checked={s.auto} onChange={(auto) => set({ auto })} />
           <Switch label={t('Also use memories with cloud models and websites')} note={t('On: the memories that fit your message are sent to that provider. Off: only models on this PC get them')} checked={s.cloud} onChange={(cloud) => set({ cloud })} />
         </>
       )}
       {s.on && s.auto && (
         <>
-          <Wish label={t('What Ember should remember')} note={t('In your own words')} value={s.focus} placeholder={t('For example: my Roblox projects, and which programs I use')} onSave={(focus) => set({ focus })} />
-          <Wish label={t('What Ember must never remember')} note={t('Separate with commas. A fact with these words is refused, whatever the model wants')} value={s.never} placeholder={t('For example: school, family, health')} onSave={(never) => set({ never })} />
+          <Wish label={t('What Cinderpanda should remember')} note={t('In your own words')} value={s.focus} placeholder={t('For example: my Roblox projects, and which programs I use')} onSave={(focus) => set({ focus })} />
+          <Wish label={t('What Cinderpanda must never remember')} note={t('Separate with commas. A fact with these words is refused, whatever the model wants')} value={s.never} placeholder={t('For example: school, family, health')} onSave={(never) => set({ never })} />
         </>
       )}
       {settings.systemPrompt !== 'full' && <p className="hint">{t('Not sent at the moment, because of the system prompt chosen in Settings, Models.')}</p>}

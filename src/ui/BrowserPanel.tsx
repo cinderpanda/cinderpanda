@@ -1,4 +1,4 @@
-// The panel beside the chat that shows Ember's browser. The page itself is drawn by the main
+// The panel beside the chat that shows Cinderpanda's browser. The page itself is drawn by the main
 // process on top of the empty area here; this only tells it where that area is.
 import { t, tc } from './i18n/index.ts';
 import { ArrowLeft, ArrowRight, Maximize2, Minimize2, PanelRightClose, Plus, RotateCw, ShieldCheck, Square, X } from 'lucide-react';
@@ -59,7 +59,7 @@ export function BrowserPanel({ state, task, wide, onView, onWide, onHide, onStop
 
   const step = task?.steps.findLast((s) => (s.status === 'running' || s.status === 'waiting') && s.kind === 'browser');
   return (
-    <section className="browser" aria-label={t('Ember\'s browser')}>
+    <section className="browser" aria-label={t('Cinderpanda\'s browser')}>
       <PanelEdge onResize={onResize} onDragging={setDragging} />
       <div className="browser-tabs" role="tablist" aria-label={t('Tabs')}>
         <PanelSwitch view="web" onView={onView} />
@@ -82,7 +82,7 @@ export function BrowserPanel({ state, task, wide, onView, onWide, onHide, onStop
           aria-label={t('Address or search')} placeholder={t('Address or search')} spellCheck={false} />
       </form>
       <div className="browser-area" ref={area}>
-        {!state.open && <p>{t('Type an address above, or ask Ember to open a page.')}</p>}
+        {!state.open && <p>{t('Type an address above, or ask Cinderpanda to open a page.')}</p>}
       </div>
       <footer className="browser-foot" aria-live="polite">
         {step ? <><span className={step.status === 'running' ? 'shimmer' : ''}>{step.status === 'waiting' ? t('Waiting for you in the chat: {0}', tc(step.title)) : step.title}</span><button onClick={onStop}><Square size={12} fill="currentColor" />{t('Stop')}</button></>

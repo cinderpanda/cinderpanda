@@ -1,5 +1,5 @@
 // Looks at a page before and after a step: what on it is private, and what could be in the way.
-// Everything here runs in Ember's own separate world inside the page and changes nothing there.
+// Everything here runs in Cinderpanda's own separate world inside the page and changes nothing there.
 import { nativeImage } from 'electron';
 import { PRIVATE_FIELD } from '../shared/browser.ts';
 

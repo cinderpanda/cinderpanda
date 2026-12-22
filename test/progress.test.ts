@@ -47,8 +47,8 @@ test('what a model already read stays the same from round to round', () => {
   assert.ok(same >= 28, `the beginning changed in ${40 - same} of 40 rounds`);
 });
 
-test('a note from Ember is never taken for a new request', () => {
-  const list: Entry[] = [{ seq: 1, entry: { role: 'user', content: GOAL } }, ...Array.from({ length: 10 }, (_, i): Entry[] => [{ seq: 10 + i * 3, entry: { role: 'assistant', content: 'x'.repeat(900) } }, { seq: 11 + i * 3, entry: { role: 'user', content: '[Automatic note from Ember, not the user] go on' } }]).flat()];
+test('a note from Cinderpanda is never taken for a new request', () => {
+  const list: Entry[] = [{ seq: 1, entry: { role: 'user', content: GOAL } }, ...Array.from({ length: 10 }, (_, i): Entry[] => [{ seq: 10 + i * 3, entry: { role: 'assistant', content: 'x'.repeat(900) } }, { seq: 11 + i * 3, entry: { role: 'user', content: '[Automatic note from Cinderpanda, not the user] go on' } }]).flat()];
   assert.ok(fitContext(list, 4000)[0].entry.content.includes(GOAL));
 });
 

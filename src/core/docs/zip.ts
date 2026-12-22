@@ -19,7 +19,7 @@ export function unzip(data: Uint8Array): Parts {
     return unzipSync(data, {
       filter(f) {
         total += f.originalSize;
-        if (++files > MAX_FILES || f.originalSize > MAX_PART || total > MAX_ALL) throw new DocError('This file unpacks to far more than its size suggests, so Ember did not open it.');
+        if (++files > MAX_FILES || f.originalSize > MAX_PART || total > MAX_ALL) throw new DocError('This file unpacks to far more than its size suggests, so Cinderpanda did not open it.');
         return !f.name.endsWith('/');
       },
     });
@@ -30,7 +30,7 @@ export const zip = (parts: Parts): Uint8Array => zipSync(parts, { level: 6 });
 export function parseXml(data: Uint8Array | undefined, what = 'file'): Document {
   if (!data) throw new DocError(`A part of this ${what} is missing.`);
   const text = data[0] === 0xff && data[1] === 0xfe ? new TextDecoder('utf-16le').decode(data) : strFromU8(data);
-  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new DocError('This file contains something Office files never have, so Ember did not open it.');
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new DocError('This file contains something Office files never have, so Cinderpanda did not open it.');
   try {
     return new DOMParser({ onError: (level, msg) => { if (level !== 'warning') throw new Error(msg); } }).parseFromString(text.replace(/^\ufeff/, ''), 'text/xml');
   } catch { throw new DocError(`This ${what} is damaged.`); }

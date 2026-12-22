@@ -5,13 +5,13 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { EMBER_EXE } from '../../scripts/brand.mjs';
+import { APP_EXE } from '../../scripts/brand.mjs';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'ember-e2e-skill-'));
-const app = await _electron.launch({ executablePath: EMBER_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, EMBER_PROFILE: profile } });
+const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-skill-'));
+const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
 const page = await app.firstWindow();
 const problems = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
@@ -43,7 +43,7 @@ try {
   const mine = page.locator('.skills li', { hasText: 'meeting-notes' });
   await mine.getByText('What it says').click();
   await mine.getByText('Never make one up').waitFor();
-  const on = async () => (await page.evaluate(() => window.ember.call('connections', {}))).ok.skills.find((s) => s.name === 'meeting-notes').on;
+  const on = async () => (await page.evaluate(() => window.cinderpanda.call('connections', {}))).ok.skills.find((s) => s.name === 'meeting-notes').on;
   assert.equal(await on(), false);
   await mine.getByRole('switch', { name: 'Use this skill' }).click();
   await page.waitForTimeout(300);
@@ -73,7 +73,7 @@ try {
   const words = Object.fromEntries(readdirSync('src/ui/i18n').filter((f) => /^[a-z]{2}\.json$/.test(f)).map((f) => [f.slice(0, 2), JSON.parse(readFileSync(join('src/ui/i18n', f), 'utf8'))]));
   for (const id of Object.keys(words)) {
     await size(1280, 900);
-    await page.evaluate((language) => window.ember.call('saveSettings', { language }), id);
+    await page.evaluate((language) => window.cinderpanda.call('saveSettings', { language }), id);
     await page.reload();
     await page.locator('[data-tour=settings]').click();
     await page.locator('[data-tour=page-guides]').click();

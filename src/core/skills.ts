@@ -1,7 +1,7 @@
 // Skills are folders with a SKILL.md: instructions a model gets only when a chat needs them.
 // A skill never adds abilities. It can name a connection, and that connection brings the tools.
 //
-// What a skill says goes to the model with Ember's own instructions. So one from the user's folder is
+// What a skill says goes to the model with Cinderpanda's own instructions. So one from the user's folder is
 // not used until they switched it on, and no longer after its file changed.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';

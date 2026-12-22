@@ -161,7 +161,7 @@ test('secrets in tool output are hidden from the model and the panel', async () 
   assert.doesNotMatch(seen, /hunter2|ghp_a/);
 });
 
-test('closing Ember stops a task cleanly and it can be continued later', async () => {
+test('closing Cinderpanda stops a task cleanly and it can be continued later', async () => {
   const t = setup([{ toolCalls: [call('slow')] }, { text: 'Back again.' }], [tool('slow', (signal) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('x')))))]);
   void t.ask();
   await new Promise((r) => setTimeout(r, 30));

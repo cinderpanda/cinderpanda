@@ -4,7 +4,7 @@ description: Turn rough notes into clear meeting notes with decisions and tasks
 triggers: meeting notes, minutes
 connection: documents
 version: 1.0.0
-author: Ember tests
+author: Cinderpanda tests
 license: MIT
 video: https://www.youtube.com/watch?v=example
 ---

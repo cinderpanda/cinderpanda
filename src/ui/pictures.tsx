@@ -1,4 +1,4 @@
-// Pictures in the window: reading what the user attaches, and showing what Ember keeps.
+// Pictures in the window: reading what the user attaches, and showing what Cinderpanda keeps.
 import { Copy, FileSpreadsheet, FileText, Presentation, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DocRef, ImageRef, TextPart } from '../shared/types.ts';
@@ -50,7 +50,7 @@ async function redraw(blob: Blob): Promise<Uint8Array> {
 export async function attach(file: File): Promise<Attachment> {
   const key = crypto.randomUUID();
   if (DOCUMENT.test(file.name)) {
-    if (file.size > MAX_DOCUMENT) throw new Error(t('{0} is too large to attach. Tell Ember where it is and ask to read it instead.', file.name));
+    if (file.size > MAX_DOCUMENT) throw new Error(t('{0} is too large to attach. Tell Cinderpanda where it is and ask to read it instead.', file.name));
     return { key, doc: await api('addDocument', { name: file.name, data: new Uint8Array(await file.arrayBuffer()), origin: placeOf(file) || undefined }) };
   }
   if (/^(image\/(?!svg)|$)/.test(file.type) && !/\.(txt|md|json|log|lua|luau)$/i.test(file.name)) {
@@ -58,11 +58,11 @@ export async function attach(file: File): Promise<Attachment> {
       if (file.type) throw new Error(e instanceof DOMException ? t('{0} could not be opened as a picture. PNG, JPEG, WebP, GIF, BMP and AVIF work.', file.name) : String((e as Error).message));
     }
   }
-  if (file.size > MAX_TEXT) throw new Error(t('{0} is too large to attach. Tell Ember where it is and ask to read it instead.', file.name));
+  if (file.size > MAX_TEXT) throw new Error(t('{0} is too large to attach. Tell Cinderpanda where it is and ask to read it instead.', file.name));
   const bytes = new Uint8Array(await file.arrayBuffer());
   let text: string;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = '\0'; }
-  if (text.includes('\0')) throw new Error(t('{0} can\'t be attached. Ember takes pictures, PDF, Word, Excel, PowerPoint and text files.', file.name));
+  if (text.includes('\0')) throw new Error(t('{0} can\'t be attached. Cinderpanda takes pictures, PDF, Word, Excel, PowerPoint and text files.', file.name));
   return { key, file: { name: file.name, text } };
 }
 

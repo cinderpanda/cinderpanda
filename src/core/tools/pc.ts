@@ -72,7 +72,7 @@ if ($tasks) { ''; 'Tasks from other programs that also run at sign-in or at the 
 const tool = (name: string, title: string, what: string, script: string, description: string): Tool => ({
   name, kind: 'system', doing: 'reading', params: {}, description,
   plan: () => ({
-    title, ops: [{ op: 'system.read', target: what }], show: { note: 'Ember wants to look this up on your PC.', preview: what, previewKind: 'text' },
+    title, ops: [{ op: 'system.read', target: what }], show: { note: 'Cinderpanda wants to look this up on your PC.', preview: what, previewKind: 'text' },
     run: (signal) => runPowerShell(script, { timeoutMs: 90_000, signal }),
   }),
 });

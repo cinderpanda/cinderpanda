@@ -1,4 +1,4 @@
-// What Ember adds to the tools of Roblox's server: it looks before a change, checks afterwards what
+// What Cinderpanda adds to the tools of Roblox's server: it looks before a change, checks afterwards what
 // really happened, and turns raw answers into something a small model can work with.
 import type { Op } from '../../shared/permissions.ts';
 import type { Operation } from '../guard/guard.ts';
@@ -10,7 +10,7 @@ import * as probe from './probes.ts';
 export interface Asset { id: string; name: string; type: string; creator: string; free: boolean; own: boolean; url?: string; price?: string; about?: string }
 export interface Bench {
   target: string; // which Studio window, in words
-  mine: Set<string>; // names in Workspace of things Ember inserted itself, as long as no other has the same
+  mine: Set<string>; // names in Workspace of things Cinderpanda inserted itself, as long as no other has the same
   assets: Map<string, Asset>; // everything a search really returned, so a made-up number is noticed
   call(tool: string, args: Args, signal?: AbortSignal): Promise<{ text: string; images: Uint8Array[]; failed: boolean }>;
   keep?(name: string, text: string): Promise<string>; // saves a copy on this PC, gives back where
@@ -21,7 +21,7 @@ export interface Work extends Partial<Pick<Plan, 'title' | 'grant'>> { ops?: Ope
 // The words Studio puts in front of an error say where its own code is, not where the mistake is.
 export const plain = (text: string) => text.replace(/(?:^|\n)(?:\S*sabuiltin_\S*?:\d+:\s*)+/g, (m) => (m.startsWith('\n') ? '\n' : '')).replace(/\bAssistantCommand:(\d+):/g, 'Line $1:').trim();
 
-// Runs one of Ember's own pieces of Luau and reads its answer.
+// Runs one of Cinderpanda's own pieces of Luau and reads its answer.
 async function look<T = any>(b: Bench, code: string, signal?: AbortSignal): Promise<T> {
   const r = await b.call('execute_luau', { code, datamodel_type: 'Edit' }, signal);
   if (r.failed) throw new ToolError(`Studio could not look this up: ${plain(r.text).slice(0, 300) || 'no reason given'}`);
@@ -146,7 +146,7 @@ export function editScript(b: Bench, args: Args, full: Args, edits?: (old: Old) 
       const found = lint([now], names).filter((f) => f.kind !== 'hint' && !before.has(f.text));
       return [
         `${old.missing ? 'Created' : 'Changed'} ${now.path} (${now.class}, ${now.source.split('\n').length} lines).${copy ? ` The version before is saved at ${copy}` : ''}`,
-        found.length ? `Ember looked it over and found:\n${found.slice(0, 8).map((f) => `- ${f.line ? `line ${f.line}: ` : ''}${f.text}`).join('\n')}${now.problem ? `\n${around(now.source, syntaxOf(now.problem).line, 3)}` : ''}\nFix what is wrong before you go on.` : 'Luau can read it and nothing is obviously wrong. Only a playtest shows whether it does the right thing.',
+        found.length ? `Cinderpanda looked it over and found:\n${found.slice(0, 8).map((f) => `- ${f.line ? `line ${f.line}: ` : ''}${f.text}`).join('\n')}${now.problem ? `\n${around(now.source, syntaxOf(now.problem).line, 3)}` : ''}\nFix what is wrong before you go on.` : 'Luau can read it and nothing is obviously wrong. Only a playtest shows whether it does the right thing.',
       ].join('\n');
     },
   };
@@ -259,14 +259,14 @@ export async function insertAsset(b: Bench, args: Args, full: Args, signal?: Abo
     known = { id, name: info.name ?? `Asset ${id}`, type: KINDS[info.type ?? 0] ?? '', creator: info.creator ?? 'unknown', free: true, own: false };
     sure = false;
   }
-  if (!known.free) throw new ToolError(`"${known.name}" costs ${known.price ?? 'money'}. Ember never buys anything. Take a free one, or give the user this link: ${known.url ?? ''}`);
+  if (!known.free) throw new ToolError(`"${known.name}" costs ${known.price ?? 'money'}. Cinderpanda never buys anything. Take a free one, or give the user this link: ${known.url ?? ''}`);
   const parent = tidy(args.parentPath) || 'Workspace';
   const asset = known;
   return {
     title: `Inserting ${asset.name}`.slice(0, 120),
     preview: `"${asset.name}"${asset.type ? ` (${asset.type})` : ''}\nby ${asset.creator}\nassetId: ${id}\ninto: ${parent}`,
-    caution: 'Models from the Creator Store can contain scripts written by strangers. Ember looks through them and switches off suspicious ones.',
-    ops: [{ op: 'roblox.insert', risk: sure ? 'low' : 'moderate', target: b.target, undo: 'yes', why: sure ? 'Inserts something from the Creator Store. Ember checks its scripts. Undo in Studio takes it back.' : 'This asset number did not come from a search, so Ember can\'t tell whether it is the one you want.' }],
+    caution: 'Models from the Creator Store can contain scripts written by strangers. Cinderpanda looks through them and switches off suspicious ones.',
+    ops: [{ op: 'roblox.insert', risk: sure ? 'low' : 'moderate', target: b.target, undo: 'yes', why: sure ? 'Inserts something from the Creator Store. Cinderpanda checks its scripts. Undo in Studio takes it back.' : 'This asset number did not come from a search, so Cinderpanda can\'t tell whether it is the one you want.' }],
     run: async (stop) => {
       const before = await look<{ missing?: boolean; ids?: string[]; names?: string[] }>(b, probe.children(parent), stop);
       if (before.missing) throw new ToolError(`There is nothing at ${parent} to insert it into.`);
@@ -282,14 +282,14 @@ export async function insertAsset(b: Bench, args: Args, full: Args, signal?: Abo
       return [
         ...came.map((c) => `Inserted and found in the place: ${c.path} (${c.class}${c.parts ? `, ${c.parts} parts` : ''}${c.size ? `, size ${at(c.size)}` : ''}${c.at ? `, at ${at(c.at)}` : ''}).`),
         scripts.length ? `It brought ${scripts.length} scripts: ${scripts.slice(0, 8).map((s) => s.path).join(', ')}.` : 'It brought no scripts.',
-        ...(odd.length ? [`Careful, tell the user about this:\n${odd.slice(0, 8).map((x) => `- ${x.s.path} ${x.why.join(', ')}`).join('\n')}\n${done === off.length ? (off.length ? `Ember switched off ${done} of these scripts, so they don't run.` : '') : `Ember could switch off only ${done} of ${off.length}. Don't start a playtest before the rest is gone.`}${odd.length > off.length ? ' A ModuleScript can\'t be switched off, but it runs only when another script loads it.' : ''}`] : []),
+        ...(odd.length ? [`Careful, tell the user about this:\n${odd.slice(0, 8).map((x) => `- ${x.s.path} ${x.why.join(', ')}`).join('\n')}\n${done === off.length ? (off.length ? `Cinderpanda switched off ${done} of these scripts, so they don't run.` : '') : `Cinderpanda could switch off only ${done} of ${off.length}. Don't start a playtest before the rest is gone.`}${odd.length > off.length ? ' A ModuleScript can\'t be switched off, but it runs only when another script loads it.' : ''}`] : []),
         'Now put it where the user wants it, with the right size. To have many, clone this one.',
       ].join('\n');
     },
   };
 }
 
-// ---- Ember's own tools next to those of the server ----
+// ---- Cinderpanda's own tools next to those of the server ----
 
 export interface Extra { name: string; title: string; op: Op; doing: 'reading' | 'searching' | 'coding'; description: string; params: Record<string, ToolParam>; heading(a: Args): string; work(b: Bench, a: Args): Work }
 const reading = (b: Bench): Operation[] => [{ op: 'roblox.read', target: b.target }];
@@ -308,13 +308,13 @@ export const EXTRAS: Extra[] = [
   },
   {
     name: 'edit_script', title: 'Change a script', op: 'roblox.edit', doing: 'coding', heading: (a) => `Editing ${last(a.path)}`,
-    description: 'Change a piece of a script in Studio. Read the script first. Ember keeps the old version and checks the result.',
+    description: 'Change a piece of a script in Studio. Read the script first. Cinderpanda keeps the old version and checks the result.',
     params: { path: { type: 'string', required: true, description: 'Such as ServerScriptService.Main' }, find: { type: 'string', required: true, description: 'The lines to replace, copied from the script, enough to be found only once' }, replace: { type: 'string', required: true, description: 'The new lines' } },
     work: (b, a) => replaceIn(b, a),
   },
   {
     name: 'write_script', title: 'Write a script', op: 'roblox.edit', doing: 'coding', heading: (a) => `Writing ${last(a.path)}`,
-    description: 'Make a new script in Studio, or replace all of an old one. This is how code gets into the game. Ember keeps the old version and checks the result.',
+    description: 'Make a new script in Studio, or replace all of an old one. This is how code gets into the game. Cinderpanda keeps the old version and checks the result.',
     params: { path: { type: 'string', required: true, description: 'Where it goes and its name, such as ServerScriptService.Coins' }, source: { type: 'string', required: true, description: 'The complete Luau code' }, type: { type: 'string', description: 'Script (server), LocalScript (player\'s device) or ModuleScript. Default Script' } },
     work: (b, a) => writeWhole(b, a),
   },

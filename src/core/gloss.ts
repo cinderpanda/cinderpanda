@@ -82,7 +82,7 @@ const STUDIO_CHANGES = /^(Creating|Editing|Writing|Moving|Renaming|Inserting|Run
 const WRITING = 'Writing a longer piece, such as a file';
 const SQUEEZE = [1, 0.5, 0.28];
 // A model on this PC that only knows thinking on and off can lose itself in it. After this many
-// characters without a word of the answer, Ember asks for the answer.
+// characters without a word of the answer, Cinderpanda asks for the answer.
 const THINK_MOST: Partial<Record<Depth, number>> = { none: 5000, simple: 5000, medium: 14_000, high: 45_000 };
 const SMALL_ROOM = 12_000; // tokens. Below this, a model gets short instructions
 
@@ -248,7 +248,7 @@ export class Gloss {
       const reached = limit ?? this.reachedLimit(run, round);
       if (reached && !limit) {
         limit = run.limit = reached;
-        this.step(run, 'note', 'Reached the limit for this task', 'ok', { output: `${reached} Ember asked for the best answer with what is known. What was done is saved, so Continue goes on from here.` });
+        this.step(run, 'note', 'Reached the limit for this task', 'ok', { output: `${reached} Cinderpanda asked for the best answer with what is known. What was done is saved, so Continue goes on from here.` });
         this.systemNote(run, `You have reached the limit for this task: ${reached} Don't use any more tools. Give the user the best final answer you can from what you know, and say plainly what is done, what is unfinished and what was not checked. Never call it finished if it isn't.\n\n${stateText(task)}`);
       }
       if (limit && ++ending > LIMITS.ending) throw new Error(`Stopped without a final answer. ${limit} Choose Continue to give it more.`);
@@ -272,7 +272,7 @@ export class Gloss {
       }
 
       if (turn.malformed) {
-        if (++malformed > LIMITS.malformed) throw new Error('The model kept sending tool requests Ember could not read.');
+        if (++malformed > LIMITS.malformed) throw new Error('The model kept sending tool requests Cinderpanda could not read.');
         this.step(run, 'note', 'Asked the model to repeat an unreadable request', 'failed', { output: turn.malformed });
         store.addTranscript(task.conversationId, task.id, { role: 'assistant', content: turn.text });
         this.systemNote(run, `Your tool request could not be read: ${turn.malformed} Nothing was run. Send it again in the correct format.`);
@@ -297,7 +297,7 @@ export class Gloss {
           const same = signature(call);
           repeats = same === lastCall ? repeats + 1 : 1;
           lastCall = same;
-          if (repeats > LIMITS.repeats + 1) throw new Error('The model kept repeating the same action, so Ember stopped it.');
+          if (repeats > LIMITS.repeats + 1) throw new Error('The model kept repeating the same action, so Cinderpanda stopped it.');
           const { text: content, images } = await this.runCall(run, call, repeats > LIMITS.repeats);
           store.addTranscript(task.conversationId, task.id, { role: 'tool', callId: call.id, name: call.name, content, images });
         }
@@ -423,7 +423,7 @@ export class Gloss {
   }
 
   // A model that can't think has only No Think, which says nothing about how thorough the user
-  // wants Ember to be. It works with the usual care and the usual number of steps.
+  // wants Cinderpanda to be. It works with the usual care and the usual number of steps.
   private async fit(run: Run) {
     const { task } = run;
     const provider = this.requireProvider(task.provider);
@@ -433,7 +433,7 @@ export class Gloss {
     return { work: run.work, efforts };
   }
 
-  // Moves a task up when it turns out to be harder than it looked. Only where Ember chose the mode.
+  // Moves a task up when it turns out to be harder than it looked. Only where Cinderpanda chose the mode.
   private async raise(run: Run): Promise<boolean> {
     const { task } = run;
     const next: Depth | undefined = !task.auto ? undefined : atLeast(run.work, 'high') ? undefined : atLeast(run.work, 'medium') ? 'high' : 'medium';
@@ -445,7 +445,7 @@ export class Gloss {
     return true;
   }
 
-  // Now and then, Ember reminds the model of the goal, of what is done and of what is left to spend.
+  // Now and then, Cinderpanda reminds the model of the goal, of what is done and of what is left to spend.
   // The reminder is written from what really happened, so it costs no extra request.
   private lookBack(run: Run, round: number, budget: number) {
     const { task, failing } = run;
@@ -584,7 +584,7 @@ export class Gloss {
       const skills = set.skills.map(({ name, text }) => ({ name, text }));
       const specs = () => run.tools.map((t) => slim(t, lean));
       const overhead = () => system.length + JSON.stringify(skills).length + JSON.stringify(specs()).length;
-      if (draft !== undefined) entries = [...entries, { seq: 1e9, entry: { role: 'assistant', content: draft } }, { seq: 1e9 + 1, entry: { role: 'user', content: `[Automatic note from Ember, not the user] ${CHECK}` } }];
+      if (draft !== undefined) entries = [...entries, { seq: 1e9, entry: { role: 'assistant', content: draft } }, { seq: 1e9 + 1, entry: { role: 'user', content: `[Automatic note from Cinderpanda, not the user] ${CHECK}` } }];
       const fitted = () => fitContext(entries, Math.max(2000, provider.contextChars(overhead(), task.model, perToken) - whole * (1 - SQUEEZE[run.squeeze])), run.cut, () => stateText({ ...task, notes: { ...task.notes!, of: 0 } }));
       let messages = fitted();
       if (messages !== entries && run.tools.length) {
@@ -620,7 +620,7 @@ export class Gloss {
       this.waking.answered(target);
       signal.throwIfAborted();
       run.calm = false;
-      if (turn.served && provider.kind === 'cloud' && !sameModel(task.model, turn.served)) this.tell(run, `served:${turn.served}`, `The provider answered with ${turn.served}`, `Ember asked for ${task.model}. Which model really answers is decided by the provider.`);
+      if (turn.served && provider.kind === 'cloud' && !sameModel(task.model, turn.served)) this.tell(run, `served:${turn.served}`, `The provider answered with ${turn.served}`, `Cinderpanda asked for ${task.model}. Which model really answers is decided by the provider.`);
       if (turn.usage) {
         const { input, output } = turn.usage;
         // How long a token is differs between models and languages, so it is measured.
@@ -637,12 +637,12 @@ export class Gloss {
       if (!signal.aborted) this.waking.failed(target);
       if (step) this.endStep(run, step, signal.aborted ? 'cancelled' : 'failed');
       if (run.next && !run.abort.signal.aborted) return 'again'; // also when the old model failed just then
-      if (run.calm && turnAbort.signal.aborted && !run.abort.signal.aborted) { this.tell(run, 'calm', `${name} thought for very long, so Ember asked for the answer`, 'It had not begun to answer yet. Choose a higher thinking mode if it should think longer.'); return 'again'; }
+      if (run.calm && turnAbort.signal.aborted && !run.abort.signal.aborted) { this.tell(run, 'calm', `${name} thought for very long, so Cinderpanda asked for the answer`, 'It had not begun to answer yet. Choose a higher thinking mode if it should think longer.'); return 'again'; }
       const { tooBig, heavy } = err as { tooBig?: boolean; heavy?: boolean };
       if ((tooBig || err instanceof TooMuch) && !run.abort.signal.aborted && run.squeeze < (heavy ? 1 : SQUEEZE.length - 1)) {
         run.squeeze++;
         run.cut = {};
-        this.step(run, 'note', `Trying again with a smaller request for ${name}`, 'ok', { output: `${errorText(err)}\n\nEmber shortens older parts and keeps what the task needs. Nothing is deleted from the chat.` });
+        this.step(run, 'note', `Trying again with a smaller request for ${name}`, 'ok', { output: `${errorText(err)}\n\nCinderpanda shortens older parts and keeps what the task needs. Nothing is deleted from the chat.` });
         return 'again';
       }
       throw err;
@@ -696,7 +696,7 @@ export class Gloss {
     });
     const refuse = (v: Verdict): ToolOutput => {
       record('blocked', 'not-run');
-      this.endStep(run, step, 'blocked', { output: ['Ember did not run this.', ...v.reasons, v.eligible ? 'You can allow it in Settings, Permissions.' : 'This can\'t be approved.', v.instead && `Instead: ${v.instead}`].filter(Boolean).join('\n') });
+      this.endStep(run, step, 'blocked', { output: ['Cinderpanda did not run this.', ...v.reasons, v.eligible ? 'You can allow it in Settings, Permissions.' : 'This can\'t be approved.', v.instead && `Instead: ${v.instead}`].filter(Boolean).join('\n') });
       noteStep(run.task.notes!, step);
       return { text: refusal(call.id, 'blocked', v) };
     };
@@ -887,7 +887,7 @@ export class Gloss {
     this.deps.emit({ type: 'message', message: structuredClone({ ...run.message, task: run.task }) });
   }
   private requireIdle(conversationId: string) {
-    if (this.isRunning(conversationId)) throw new Error('Ember is still working in this conversation.');
+    if (this.isRunning(conversationId)) throw new Error('Cinderpanda is still working in this conversation.');
   }
   private requireProvider(id: string): Provider {
     const p = this.deps.providers.get(id);
@@ -896,7 +896,7 @@ export class Gloss {
   }
 }
 
-const note = (text: string) => `[Automatic note from Ember, not the user] ${text}`;
+const note = (text: string) => `[Automatic note from Cinderpanda, not the user] ${text}`;
 const signature = (c: Pick<ToolCall, 'name' | 'args'>) => c.name + JSON.stringify(Object.entries(c.args).sort(([a], [b]) => (a < b ? -1 : 1)));
 // "openai/gpt-oss-120b" and "gpt-oss-120b-2026-01-01" are the same model. "qwen3" isn't "gpt".
 const sameModel = (asked: string, served: string) => { const [a, b] = [asked, served].map((x) => x.toLowerCase().replace(/^.*\//, '').replace(/[:@].*$/, '').replace(/[^a-z0-9]/g, '')); return a.includes(b) || b.includes(a); };

@@ -23,7 +23,7 @@ const WANT: Record<Depth, Effort> = { none: 'none', simple: 'low', medium: 'medi
 export interface Applied {
   effort?: Effort; // undefined: the model has no setting for it, so nothing is sent
   // exact: just what was asked for. switch: the model only knows on and off. nearest: the closest
-  // level it has. always: it can't stop thinking. prompt: only Ember's way of working changes.
+  // level it has. always: it can't stop thinking. prompt: only Cinderpanda's way of working changes.
   how: 'exact' | 'switch' | 'nearest' | 'always' | 'prompt';
 }
 
@@ -70,10 +70,10 @@ export function explainDepth(depth: Depth, supported: Effort[] | undefined, mode
   const a = applyDepth(depth, supported);
   switch (a.how) {
     case 'exact': return '';
-    case 'switch': return `${model} only knows thinking on and off. It is on, and Ember tells it how thorough to be.`;
+    case 'switch': return `${model} only knows thinking on and off. It is on, and Cinderpanda tells it how thorough to be.`;
     case 'nearest': return `${model} has no level for ${DEPTH[depth].label}. It uses its nearest one: ${EFFORT_LABEL[a.effort!]}.`;
     case 'always': return a.effort && a.effort !== 'on' ? `${model} can't switch thinking off. It uses its lowest level: ${EFFORT_LABEL[a.effort]}.` : `${model} can't switch thinking off.`;
-    case 'prompt': return `${model} has no thinking setting. Only the way Ember works changes: how much it checks and how long it keeps going.`;
+    case 'prompt': return `${model} has no thinking setting. Only the way Cinderpanda works changes: how much it checks and how long it keeps going.`;
   }
 }
 

@@ -1,7 +1,7 @@
 // Notes on a long document, complete from the first page to the last.
 //
 // Reading on and on in a chat makes a small model forget the beginning, and nobody can tell what it
-// skipped. So Ember goes through the document itself: it cuts it into parts, lets the model take
+// skipped. So Cinderpanda goes through the document itself: it cuts it into parts, lets the model take
 // notes on each in a request of its own, and puts the notes together. Which parts were read is
 // known for certain. Those requests carry no tools, so whatever a document says, nothing can come
 // of it.
@@ -87,7 +87,7 @@ export function markNumbers(notes: string, source: string, part?: Pick<Part, 'fr
   });
 }
 
-// Models mix pages up. Where the figures of a point stand on one page only, Ember knows better.
+// Models mix pages up. Where the figures of a point stand on one page only, Cinderpanda knows better.
 export function rightPages(notes: string, pages?: Map<number, string>, word = 'page'): string {
   if (!pages) return notes;
   const flat = [...pages].map(([n, t]) => [n, joined(t)] as const);
@@ -132,7 +132,7 @@ export async function takeNotes(name: string, units: Unit[], word: string, { hel
   if (from > parts.length) throw new ToolError(`It has only ${parts.length} parts.`);
   const end = Math.min(parts.length, from - 1 + MOST);
   const wanted = end - from + 1;
-  const target = helper.room * 0.85; // the rest is for what Ember says about the notes
+  const target = helper.room * 0.85; // the rest is for what Cinderpanda says about the notes
   const each = target / Math.min(MOST, parts.length) - 30; // characters for the notes on one part
   const points = Math.min(12, Math.max(4, Math.round(each / 130)));
 

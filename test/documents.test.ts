@@ -131,7 +131,7 @@ test('PDF files: pages, splitting, merging, marks and forms', async () => {
   const copy = await p.run('read_document', { path: p.at('copy.pdf') });
   assert.match(copy, /PDF with 2 pages/); assert.equal(copy.match(/Copy/g)?.length, 2);
   await p.run('fill_pdf_form', { path: p.at('a.pdf'), values: { Name: 'Zoë' } });
-  assert.match(await p.run('read_document', { path: p.at('a.pdf') }), /= "Zoë"[\s\S]*page 2, highlight by Ember: why\?[\s\S]*Page 3/);
+  assert.match(await p.run('read_document', { path: p.at('a.pdf') }), /= "Zoë"[\s\S]*page 2, highlight by Cinderpanda: why\?[\s\S]*Page 3/);
   assert.equal(p.backups().length, 2);
 });
 

@@ -12,7 +12,7 @@ export const textOfObject = (o: unknown) => (o instanceof PDFString || o instanc
 export async function load(data: Uint8Array): Promise<PDFDocument> {
   let doc: PDFDocument;
   try { doc = await PDFDocument.load(data, { updateMetadata: false, ignoreEncryption: true, parseSpeed: 2000 }); } catch { throw new DocError('This is not a PDF, or it is damaged.'); }
-  if (doc.context.trailerInfo.Encrypt) throw new DocError('This PDF is locked or protected against changes. Ember doesn\'t change those. Save a copy without protection first.');
+  if (doc.context.trailerInfo.Encrypt) throw new DocError('This PDF is locked or protected against changes. Cinderpanda doesn\'t change those. Save a copy without protection first.');
   let n = 0;
   try { n = doc.getPageCount(); } catch { /* said below */ }
   if (!n) throw new DocError('This is not a PDF, or it is damaged.');

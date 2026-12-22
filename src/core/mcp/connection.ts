@@ -24,7 +24,7 @@ export class McpConnection {
 
   // Safe to call often: it connects once and reconnects only after the server stopped.
   connect(): Promise<void> {
-    if (this.ended) return Promise.reject(new Error('Ember is closing.'));
+    if (this.ended) return Promise.reject(new Error('Cinderpanda is closing.'));
     if (this.client) return Promise.resolve();
     return this.opening ??= this.start().finally(() => { this.opening = undefined; });
   }
@@ -33,7 +33,7 @@ export class McpConnection {
     this.log = '';
     const transport = new StdioClientTransport({ command: this.command, args: this.args, stderr: 'pipe' });
     transport.stderr?.on('data', (d: unknown) => { this.log = (this.log + String(d)).slice(-2000); });
-    const client = new Client({ name: 'ember', version: '0.4.0' });
+    const client = new Client({ name: 'cinderpanda', version: '0.4.0' });
     client.onclose = () => { if (this.client === client) { this.client = undefined; this.tools = []; } };
     this.starting = client;
     try {
@@ -56,7 +56,7 @@ export class McpConnection {
     await this.connect();
     const r = await this.client!.callTool({ name, arguments: args }, { signal, timeout });
     const parts = r.content as { type: string; text?: string; data?: string }[];
-    const text = parts.filter((c) => c.type !== 'image').map((c) => (c.type === 'text' ? c.text : `[${c.type} left out: Ember can only pass text and pictures to models]`)).join('\n');
+    const text = parts.filter((c) => c.type !== 'image').map((c) => (c.type === 'text' ? c.text : `[${c.type} left out: Cinderpanda can only pass text and pictures to models]`)).join('\n');
     return { text, images: parts.filter((c) => c.type === 'image' && c.data).map((c) => new Uint8Array(Buffer.from(c.data!, 'base64'))), failed: !!r.isError };
   }
 

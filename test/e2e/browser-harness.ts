@@ -1,4 +1,4 @@
-// Started by browser-safety.mjs: Ember's real browser class in a bare window, with small servers on
+// Started by browser-safety.mjs: Cinderpanda's real browser class in a bare window, with small servers on
 // this PC that play a device in the home network.
 import { app, BrowserWindow, nativeImage } from 'electron';
 import { createServer } from 'node:http';
@@ -6,9 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EmberBrowser } from '../../src/main/browser.ts';
+import { CinderpandaBrowser } from '../../src/main/browser.ts';
 
-const dir = process.env.EMBER_TEST_DIR!;
+const dir = process.env.CINDERPANDA_TEST_DIR!;
 app.setPath('userData', join(dir, 'profile'));
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP sneaky.example.com 127.0.0.1');
 const results: [string, boolean, string][] = [];
@@ -27,7 +27,7 @@ void app.whenReady().then(async () => {
   for (const s of [device, site]) await new Promise<void>((ok) => { s.listen(0, '127.0.0.1', ok); });
   const win = new BrowserWindow({ width: 1200, height: 900, show: true });
   await win.loadURL('about:blank');
-  const b = new EmberBrowser({ window: () => win, changed() {}, mayCopy: () => false });
+  const b = new CinderpandaBrowser({ window: () => win, changed() {}, mayCopy: () => false });
   b.layout({ x: 0, y: 0, width: 1000, height: 800 });
   const run = (op: string, p: object = {}) => b.run(op, p, AbortSignal.timeout(40_000)) as Promise<any>;
   const fails = (p: Promise<unknown>) => p.then((x) => `NO ERROR ${JSON.stringify(x)}`, (e) => String(e.message));
