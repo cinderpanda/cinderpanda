@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "Les modèles les plus intelligents, d'OpenAI, Anthropic, Google et d'autres. Ils peuvent vous facturer.",
  "A website, by paste and copy": "Un site web, en collant et copiant",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Des modèles intelligents avec un compte gratuit, comme DeepSeek. Vous transportez chaque message vous-même.",
- "Make it yours": "À votre goût",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Choisissez une apparence. Les Réglages offrent plus de thèmes, toutes les couleurs et plus de trente polices.",
  "Brightness": "Luminosité",
  "Like Windows": "Comme Windows",
  "Light": "Clair",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Arrêt de la tâche {0}",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda veut exécuter ce script PowerShell en arrière-plan. La ligne ci-dessus est la description du modèle lui-même.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Il s’exécute avec vos droits Windows, à côté de la discussion, jusqu’à ce qu’il se termine, que vous l’arrêtiez ou que Cinderpanda soit fermé. Lisez-le et refusez-le si quelque chose semble étrange.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "{0} tâches en arrière-plan sont déjà en cours. Attendez que l’une se termine ou exécutez ceci sans arrière-plan."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "{0} tâches en arrière-plan sont déjà en cours. Attendez que l’une se termine ou exécutez ceci sans arrière-plan.",
+ "Dark and neutral": "Sombre et neutre",
+ "Which theme do you like?": "Quel thème vous plaît ?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Tant que vous n’en choisissez pas, je suis clair ou sombre comme Windows. Vous pouvez en changer à tout moment dans les réglages, avec bien d’autres thèmes, toutes les couleurs et plus de trente polices.",
+ "Recommended": "Recommandé"
 }

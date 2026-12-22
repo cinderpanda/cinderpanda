@@ -234,7 +234,7 @@ node test/e2e/move.mjs [folder]    the first start under the new name, with data
 node test/e2e/terms.mjs <folder>    the terms: first start, all languages, newer ones from a stand-in website
 node test/e2e/background.mjs <folder>  background jobs, the tray, quitting while something runs
 node test/e2e/versions.mjs <folder>    editing a message, regenerating, going through versions
-node test/e2e/welcome.mjs <folder>    first start, tour, showing it again
+node test/e2e/welcome.mjs <folder>    first start, choosing a theme, tour, showing it again
 node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-off text
 node test/e2e/keys.mjs <folder>    API keys and thinking modes, against a stand-in server
 node test/e2e/menu.mjs <folder>    the model menu in different window sizes

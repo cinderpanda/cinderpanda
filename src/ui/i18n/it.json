@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "I modelli più intelligenti, di OpenAI, Anthropic, Google e altri. Potrebbero farteli pagare.",
  "A website, by paste and copy": "Un sito web, incollando e copiando",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Modelli intelligenti con un account gratuito, come DeepSeek. Porti tu ogni messaggio.",
- "Make it yours": "Fallo tuo",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Scegli un aspetto. Nelle Impostazioni trovi altri temi, tutti i colori e più di trenta font.",
  "Brightness": "Luminosità",
  "Like Windows": "Come Windows",
  "Light": "Chiaro",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Arresto del lavoro {0}",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda vuole eseguire questo script PowerShell in background. La riga qui sopra è la descrizione del modello stesso.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Viene eseguito con i tuoi diritti di Windows, accanto alla chat, finché non finisce, non lo fermi o Cinderpanda non viene chiuso. Leggilo e rifiutalo se qualcosa sembra strano.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "Ci sono già {0} lavori in background in corso. Aspetta che uno finisca o esegui questo senza background."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "Ci sono già {0} lavori in background in corso. Aspetta che uno finisca o esegui questo senza background.",
+ "Dark and neutral": "Scuro e neutro",
+ "Which theme do you like?": "Quale tema ti piace?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Finché non ne scegli uno, sono chiaro o scuro come Windows. Puoi cambiarlo in qualsiasi momento nelle impostazioni, con molti altri temi, tutti i colori e oltre trenta font.",
+ "Recommended": "Consigliato"
 }

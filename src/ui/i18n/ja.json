@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "OpenAI、Anthropic、Google などの最も賢いモデルです。料金がかかることがあります。",
  "A website, by paste and copy": "ウェブサイト（貼り付けとコピー）",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "DeepSeek など、無料アカウントで使える賢いモデルです。メッセージは毎回ご自身で運びます。",
- "Make it yours": "自分好みにする",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "見た目を選んでください。「設定」には、さらに多くのテーマ、すべての色、30 種類以上のフォントがあります。",
  "Brightness": "明るさ",
  "Like Windows": "Windows に合わせる",
  "Light": "ライト",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "作業 {0} を停止中",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda がこの PowerShell スクリプトをバックグラウンドで実行しようとしています。上の行はモデル自身による説明です。",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "あなたの Windows の権限で、チャットと並行して動きます。終わるか、あなたが止めるか、Cinderpanda が閉じるまで続きます。内容を読み、おかしな点があれば拒否してください。",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "すでに {0} 件のバックグラウンド作業が実行中です。どれかが終わるまで待つか、バックグラウンドを使わずに実行してください。"
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "すでに {0} 件のバックグラウンド作業が実行中です。どれかが終わるまで待つか、バックグラウンドを使わずに実行してください。",
+ "Dark and neutral": "ダークで落ち着いた色",
+ "Which theme do you like?": "どのテーマが好きですか？",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "選ぶまでは、Windows に合わせて明るくなったり暗くなったりします。「設定」でいつでも変更できます。さらに多くのテーマ、すべての色、30 種類以上のフォントがあります。",
+ "Recommended": "おすすめ"
 }

@@ -163,14 +163,16 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
 .picks { display: grid; gap: .5rem; } .picks li { display: grid; gap: .6rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--r); } .pick { display: flex; align-items: center; gap: .85rem; } .pick > span:not(.logo, .in-use) { flex: 1; min-width: 0; } .pick small { display: block; color: var(--soft); }
 .notice { display: grid; gap: .6rem; padding: .8rem .95rem; background: var(--sunken); border-radius: var(--r); }
 .notice.ban { gap: .25rem; border: 1.5px solid var(--bad); background: var(--bad-wash); color: var(--on-bad-wash); }
-.welcome-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; } .welcome-themes .swatch { height: 4.6rem; } .welcome-themes [aria-pressed=true] .swatch { outline: 2px solid var(--cinder); outline-offset: 2px; }
+.welcome-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: .4rem 0; } .welcome-themes .theme-pick { position: relative; align-content: start; gap: .1rem; } .welcome-themes .swatch { height: 8.2rem; margin-bottom: .4rem; }
+.welcome-themes [aria-checked=true] .swatch { outline: 2px solid var(--cinder); outline-offset: 2px; } .welcome-themes b { font-weight: 550; } .welcome-themes small { color: var(--soft); }
+.welcome-themes .best { justify-self: start; margin-top: .3rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--cinder-wash); color: var(--on-wash); font-size: .82rem; font-style: normal; font-weight: 550; }
 .tour { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: hidden; }
 .tour-light { position: absolute; border-radius: calc(var(--r) + 3px); box-shadow: 0 0 0 200vmax rgb(12 8 6 / .56), 0 0 0 2px var(--cinder) inset; transition: left .28s ease, top .28s ease, width .28s ease, height .28s ease; } .tour-light.none { left: 50%; top: 50%; box-shadow: 0 0 0 200vmax rgb(12 8 6 / .56); }
 .tour-card { position: absolute; display: grid; grid-template-columns: 5.4rem minmax(0, 1fr) auto; gap: .4rem 1rem; width: min(30rem, calc(100vw - 2rem)); padding: 0 1rem 1rem; background: var(--raised); border: 1px solid var(--line); border-radius: calc(var(--r) * 1.4); box-shadow: 0 24px 80px rgb(0 0 0 / .35); transition: left .28s ease, top .28s ease; overflow: hidden; }
 .tour-panda { height: 8.2rem; } .tour-card > div:nth-child(2) { display: grid; align-content: start; gap: .35rem; padding-top: 1rem; } .tour-card h3 { font-size: 1.12rem; outline: 0; } .tour-step { color: var(--faint); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .tour-card > .icon { margin: .6rem -.4rem 0 0; align-self: start; } .tour-card footer { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; }
 .tour-example { margin-top: .3rem; padding: .5rem .8rem; background: var(--chat); border: 1px solid var(--line); border-radius: var(--r); max-height: 12rem; overflow-y: auto; }
-@media (max-width: 760px) { .welcome-dialog[open] { grid-template-columns: minmax(0, 1fr); } .welcome-panda { display: none; } .welcome-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tour-card { grid-template-columns: minmax(0, 1fr) auto; } .tour-panda { display: none; } }
+@media (max-width: 760px) { .welcome-dialog[open] { grid-template-columns: minmax(0, 1fr); } .welcome-panda { display: none; } .welcome-themes { gap: .6rem; } .welcome-themes .swatch { height: 6rem; } .tour-card { grid-template-columns: minmax(0, 1fr) auto; } .tour-panda { display: none; } }
 
 @media (max-width: 900px) {
   .app.browsing, .app.narrow.browsing { grid-template-columns: minmax(0, 1fr); }

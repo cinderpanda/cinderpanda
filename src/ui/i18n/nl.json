@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "De slimste modellen, van OpenAI, Anthropic, Google en anderen. Ze kunnen er geld voor vragen.",
  "A website, by paste and copy": "Een website, met plakken en kopiëren",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Slimme modellen met een gratis account, zoals DeepSeek. Je brengt elk bericht zelf over.",
- "Make it yours": "Maak het van jou",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Kies een uiterlijk. In Instellingen vind je meer thema's, alle kleuren en ruim dertig lettertypen.",
  "Brightness": "Helderheid",
  "Like Windows": "Zoals Windows",
  "Light": "Licht",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Taak {0} stoppen",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda wil dit PowerShell-script op de achtergrond uitvoeren. De regel hierboven is de eigen beschrijving van het model.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Het draait met jouw Windows-rechten naast de chat, tot het klaar is, je het stopt of Cinderpanda wordt gesloten. Lees het en weiger het als iets er vreemd uitziet.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "Er zijn al {0} achtergrondtaken bezig. Wacht tot er een klaar is, of voer dit uit zonder achtergrond."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "Er zijn al {0} achtergrondtaken bezig. Wacht tot er een klaar is, of voer dit uit zonder achtergrond.",
+ "Dark and neutral": "Donker en neutraal",
+ "Which theme do you like?": "Welk thema vind je mooi?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Tot je er een kiest, ben ik licht of donker, net als Windows. Je kunt het altijd wijzigen in de instellingen, met nog veel meer thema's, alle kleuren en meer dan dertig lettertypen.",
+ "Recommended": "Aanbevolen"
 }

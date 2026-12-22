@@ -7,17 +7,18 @@ import type { Download as Progress, ModelCard, ModelLibrary, Settings, Target } 
 import { api, onEvent } from './bridge.ts';
 import { PandaOnSwing } from './Companion.tsx';
 import type { Pose } from './companion-state.ts';
-import { LANGUAGES, t, tc } from './i18n/index.ts';
+import { LANGUAGES, m, t, tc } from './i18n/index.ts';
 import { brandOf, Logo } from './Logo.tsx';
 import { same } from './ModelMenu.tsx';
 import { SafetyBox } from './Safety.tsx';
 import { AddKey } from './settings/Keys.tsx';
-import { Segments } from './settings/Looks.tsx';
 import { Bar, gb, marketed } from './settings/Models.tsx';
 import { THEMES, themeVars } from './theme.ts';
 
 type Stage = 'hello' | 'how' | 'local' | 'key' | 'look' | 'end';
 const POSES: Record<Stage, Pose> = { hello: 'idle', how: 'thinking', local: 'searching', key: 'reading', look: 'coding', end: 'completed' };
+// The themes to begin with. All others are in the settings.
+const FIRST_CHOICE = [{ id: 'cinder-day', note: m('Light'), best: false }, { id: 'cinder-night', note: m('Dark'), best: false }, { id: 'graphite', note: m('Dark and neutral'), best: true }];
 const STAGES: Stage[] = ['hello', 'how', 'look', 'end'];
 
 interface Props { settings: Settings; current: Target; onSave(p: Partial<Settings>): void; onUse(x: Target): void; onClose(tour: boolean): void }
@@ -62,14 +63,21 @@ export function Welcome({ settings, current, onSave, onUse, onClose }: Props) {
           {stage === 'key' && <Key current={current} onUse={onUse} />}
           {stage === 'look' && (
             <>
-              <h2 id="welcome-title" tabIndex={-1}>{t('Make it yours')}</h2>
-              <p>{t('Pick a look. Settings has more themes, all colours and over thirty fonts.')}</p>
-              <Segments label={t('Brightness')} value={settings.theme} options={[['system', t('Like Windows')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={(theme) => onSave({ theme })} />
-              <div className="welcome-themes">
-                {THEMES.slice(0, 40).filter((x, i, all) => all.filter((y) => y.dark === x.dark).indexOf(x) < 4 && i >= 0).map((x) => {
-                  const on = settings.appearance[x.dark ? 'dark' : 'light'] === x.id;
-                  return <button key={x.id} className="theme-pick" aria-pressed={on} onClick={() => onSave({ appearance: { ...settings.appearance, [x.dark ? 'dark' : 'light']: x.id }, theme: x.dark ? 'dark' : 'light' })}>
-                    <span className="swatch" style={themeVars(x, settings.appearance) as React.CSSProperties}><i className="sw-side" /><i className="sw-user" /><i className="sw-line" /><i className="sw-line short" /><i className="sw-box"><b /></i></span><span className="theme-label">{on && <Check size={14} />}{x.name}</span></button>;
+              <h2 id="welcome-title" tabIndex={-1}>{t('Which theme do you like?')}</h2>
+              <p>{t('Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.')}</p>
+              <div className="welcome-themes" role="radiogroup" aria-label={t('Theme')}>
+                {FIRST_CHOICE.map(({ id, note, best }) => {
+                  const x = THEMES.find((y) => y.id === id)!;
+                  const side = x.dark ? 'dark' : 'light';
+                  const on = settings.theme === side && settings.appearance[side] === id;
+                  return (
+                    <button key={id} className="theme-pick" role="radio" aria-checked={on} onClick={() => onSave({ theme: side, appearance: { ...settings.appearance, [side]: id } })}>
+                      <span className="swatch" style={themeVars(x, settings.appearance) as React.CSSProperties}><i className="sw-side" /><i className="sw-user" /><i className="sw-line" /><i className="sw-line short" /><i className="sw-box"><b /></i></span>
+                      <span className="theme-label">{on && <Check size={14} />}<b>{x.name}</b></span>
+                      <small>{t(note)}</small>
+                      {best && <em className="best">{t('Recommended')}</em>}
+                    </button>
+                  );
                 })}
               </div>
               <label className="field"><span>{t('Show the panda')}<small>{t('I show what I\'m doing: thinking, searching, reading, coding')}</small></span><input type="checkbox" role="switch" checked={settings.companion.show} onChange={(e) => onSave({ companion: { ...settings.companion, show: e.target.checked } })} /></label>

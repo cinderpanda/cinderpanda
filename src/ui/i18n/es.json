@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "Los modelos más listos, de OpenAI, Anthropic, Google y otros. Puede que te cobren por ello.",
  "A website, by paste and copy": "Un sitio web, pegando y copiando",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Modelos listos con una cuenta gratuita, como DeepSeek. Tú llevas cada mensaje.",
- "Make it yours": "Hazlo tuyo",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Elige un aspecto. En Ajustes hay más temas, todos los colores y más de treinta fuentes.",
  "Brightness": "Brillo",
  "Like Windows": "Como Windows",
  "Light": "Claro",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Deteniendo el trabajo {0}",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda quiere ejecutar este script de PowerShell en segundo plano. La línea de arriba es la descripción del propio modelo.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Se ejecuta con tus permisos de Windows, junto al chat, hasta que termine, lo detengas o se cierre Cinderpanda. Léelo y recházalo si algo te parece raro.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "Ya hay {0} trabajos en segundo plano en marcha. Espera a que termine uno o ejecuta esto sin segundo plano."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "Ya hay {0} trabajos en segundo plano en marcha. Espera a que termine uno o ejecuta esto sin segundo plano.",
+ "Dark and neutral": "Oscuro y neutro",
+ "Which theme do you like?": "¿Qué tema te gusta?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Hasta que elijas uno, soy claro u oscuro como Windows. Puedes cambiarlo cuando quieras en Ajustes, con muchos más temas, todos los colores y más de treinta fuentes.",
+ "Recommended": "Recomendado"
 }

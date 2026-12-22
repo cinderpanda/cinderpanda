@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "Najmądrzejsze modele, od OpenAI, Anthropic, Google i innych. Mogą za to pobierać opłaty.",
  "A website, by paste and copy": "Strona internetowa, przez wklejanie i kopiowanie",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Mądre modele z darmowym kontem, na przykład DeepSeek. Każdą wiadomość przenosisz samodzielnie.",
- "Make it yours": "Zrób to po swojemu",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Wybierz wygląd. W Ustawieniach jest więcej motywów, wszystkie kolory i ponad trzydzieści czcionek.",
  "Brightness": "Jasność",
  "Like Windows": "Jak w Windows",
  "Light": "Jasny",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Zatrzymywanie zadania {0}",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda chce uruchomić ten skrypt PowerShell w tle. Wiersz powyżej to własny opis modelu.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Działa z twoimi uprawnieniami Windows, obok czatu, aż się skończy, ty go zatrzymasz albo Cinderpanda zostanie zamknięta. Przeczytaj go i odrzuć, jeśli coś wygląda dziwnie.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "Zadania działające już w tle: {0}. Poczekaj, aż któreś się skończy, albo uruchom to bez pracy w tle."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "Zadania działające już w tle: {0}. Poczekaj, aż któreś się skończy, albo uruchom to bez pracy w tle.",
+ "Dark and neutral": "Ciemny i neutralny",
+ "Which theme do you like?": "Który motyw ci się podoba?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Dopóki żadnego nie wybierzesz, używam jasnego lub ciemnego wyglądu, tak jak Windows. Możesz to zmienić w każdej chwili w ustawieniach. Jest tam o wiele więcej motywów, wszystkie kolory i ponad trzydzieści czcionek.",
+ "Recommended": "Polecany"
 }

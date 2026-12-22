@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "Die klügsten Modelle, von OpenAI, Anthropic, Google und anderen. Dafür können Kosten anfallen.",
  "A website, by paste and copy": "Eine Website, durch Einfügen und Kopieren",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "Kluge Modelle mit kostenlosem Konto, zum Beispiel DeepSeek. Du trägst jede Nachricht selbst hinüber.",
- "Make it yours": "Mach es zu deinem",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "Wähle ein Aussehen. In den Einstellungen gibt es mehr Designs, alle Farben und über dreißig Schriftarten.",
  "Brightness": "Helligkeit",
  "Like Windows": "Wie Windows",
  "Light": "Hell",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "Job {0} wird angehalten",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda möchte dieses PowerShell-Skript im Hintergrund ausführen. Die Zeile oben ist die eigene Beschreibung des Modells.",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "Es läuft mit deinen Windows-Rechten neben dem Chat, bis es endet, du es anhältst oder Cinderpanda geschlossen wird. Lies es und lehne es ab, wenn etwas seltsam aussieht.",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "Es laufen schon {0} Hintergrundjobs. Warte, bis einer endet, oder führe dies ohne Hintergrund aus."
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "Es laufen schon {0} Hintergrundjobs. Warte, bis einer endet, oder führe dies ohne Hintergrund aus.",
+ "Dark and neutral": "Dunkel und neutral",
+ "Which theme do you like?": "Welches Design gefällt dir?",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "Bis du eines wählst, bin ich hell oder dunkel wie Windows. Du kannst es jederzeit in den Einstellungen ändern. Dort gibt es viele weitere Designs, alle Farben und über dreißig Schriftarten.",
+ "Recommended": "Empfohlen"
 }

@@ -291,8 +291,6 @@
  "The smartest models, from OpenAI, Anthropic, Google and others. They may charge you for it.": "来自 OpenAI、Anthropic、Google 等的最聪明的模型。它们可能会向你收费。",
  "A website, by paste and copy": "网站，通过粘贴和复制",
  "Smart models with a free account, such as DeepSeek. You carry each message over yourself.": "用免费账户就能使用的聪明模型，例如 DeepSeek。每条消息都由你自己搬运。",
- "Make it yours": "变成你喜欢的样子",
- "Pick a look. Settings has more themes, all colours and over thirty fonts.": "选择一种外观。“设置”中有更多主题、全部颜色和三十多种字体。",
  "Brightness": "明暗",
  "Like Windows": "跟随 Windows",
  "Light": "浅色",
@@ -1931,5 +1929,9 @@
  "Stopping job {0}": "正在停止任务 {0}",
  "Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.": "Cinderpanda 想在后台运行这个 PowerShell 脚本。上面一行是模型自己的描述。",
  "It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.": "它以你的 Windows 权限与聊天同时运行，直到它结束、你停止它或 Cinderpanda 关闭。请阅读内容，如果有任何异常就拒绝。",
- "{0} background jobs are running already. Wait until one ends, or run this without background.": "已有 {0} 个后台任务正在运行。请等其中一个结束，或不使用后台来运行。"
+ "{0} background jobs are running already. Wait until one ends, or run this without background.": "已有 {0} 个后台任务正在运行。请等其中一个结束，或不使用后台来运行。",
+ "Dark and neutral": "深色中性",
+ "Which theme do you like?": "你喜欢哪个主题？",
+ "Until you pick one, I am light or dark like Windows. You can change it at any time in Settings, with many more themes, all colours and over thirty fonts.": "在你选择之前，我会像 Windows 一样显示浅色或深色。你可以随时在设置中更改，那里有更多主题、所有颜色和三十多种字体。",
+ "Recommended": "推荐"
 }

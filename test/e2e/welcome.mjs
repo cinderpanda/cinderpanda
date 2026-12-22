@@ -67,6 +67,28 @@ try {
   await next();
   await welcome().locator('.theme-pick').first().waitFor();
   await shot(page, '5-look');
+  // Three themes to begin with. Nothing is chosen for the user, and a choice shows at once.
+  const pick = (name) => welcome().getByRole('radio', { name });
+  const dark = () => page.evaluate(() => { const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return r + g + b < 380; });
+  assert.deepEqual(await welcome().locator('.theme-label').allInnerTexts(), ['Cinder Day', 'Cinder Night', 'Graphite']);
+  assert.equal(await welcome().locator('.theme-pick[aria-checked=true]').count(), 0);
+  assert.match(await pick('Graphite').innerText(), /Recommended/);
+  assert.equal(await welcome().locator('.best').count(), 1);
+  for (const [name, theme, id] of [['Graphite', 'dark', 'graphite'], ['Cinder Day', 'light', 'cinder-day'], ['Cinder Night', 'dark', 'cinder-night'], ['Graphite', 'dark', 'graphite']]) {
+    await pick(name).click();
+    await welcome().locator('.theme-pick[aria-checked=true]').filter({ hasText: name }).waitFor();
+    const { settings } = await call(page, 'bootstrap');
+    assert.deepEqual([settings.theme, settings.appearance[theme]], [theme, id]);
+    await page.waitForTimeout(300);
+    assert.equal(await dark(), theme === 'dark', name);
+  }
+  await shot(page, '5-graphite');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(440, 700));
+  await page.waitForTimeout(300);
+  await shot(page, '5-narrow');
+  assert.ok(await welcome().evaluate((d) => [...d.querySelectorAll('.theme-pick, .theme-pick *')].every((e) => e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline')), 'nothing is cut off');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860));
+  console.log('ok the theme question');
   await next();
   await shot(page, '6-end');
   await next();
@@ -85,6 +107,7 @@ try {
   ({ app, page } = await start());
   await page.waitForTimeout(700);
   assert.equal(await welcome().count(), 0, 'it comes only once');
+  { const { settings } = await call(page, 'bootstrap'); assert.deepEqual([settings.theme, settings.appearance.dark], ['dark', 'graphite'], 'the theme stays'); }
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('dialog.settings').getByRole('button', { name: 'General' }).click();
   await page.waitForTimeout(300);
