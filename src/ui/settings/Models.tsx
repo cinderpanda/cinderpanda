@@ -1,13 +1,14 @@
 import { m, t, tc } from '../i18n/index.ts';
 import { Brain, Check, Download, ExternalLink, Eye, KeyRound, Lock, Search, Trash2, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Category, Download as Progress, ModelCard, ModelFound, ModelLibrary, Target } from '../../shared/types.ts';
+import type { Category, Download as Progress, ModelCard, ModelFound, ModelLibrary, PromptMode, Settings, Target } from '../../shared/types.ts';
 import { cloudForSite } from '../../shared/cloud.ts';
 import { api, onEvent } from '../bridge.ts';
 import { Locked } from '../Locked.tsx';
 import { brandOf, Logo } from '../Logo.tsx';
 import { priceText, same } from '../ModelMenu.tsx';
 import { SafetyBox } from '../Safety.tsx';
+import { Segments } from './Looks.tsx';
 
 const FILTERS: [Category | 'all', string][] = [
   ['all', m('All')], ['local', m('Local')], ['cloud', m('Cloud')], ['coding', m('Coding')], ['reasoning', m('Reasoning')], ['general', m('General')], ['fast', m('Fast')], ['lightweight', m('Lightweight')], ['experimental', m('Experimental')],
@@ -18,9 +19,15 @@ export const marketed = (n: number) => `${Math.round((n * 1e9) / 2 ** 30)} GB`; 
 const logoOf = (c: ModelCard) => (c.provider === 'relay' ? { chatgpt: 'openai' }[c.model] ?? c.model : brandOf(c.model));
 const idOf = (c: ModelCard) => `${c.provider}/${c.model}`;
 
-interface Props { current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onKeys(site?: string): void; onError(e: unknown): void }
+const PROMPTS: Record<PromptMode, [string, string]> = {
+  full: [m('Persona + Skills'), m('Ember\'s persona, your instructions, what Ember remembers and your skills. Best for most models.')],
+  skills: [m('Skills Only'), m('Only the skills that are switched on. Ember\'s persona, your instructions and what Ember remembers are not sent.')],
+  none: [m('No Prompt'), m('No instructions at all. Without skills the model can\'t use the browser or Roblox Studio. Useful for local models.')],
+};
 
-export function Models({ current, running, onUse, onSwitch, onKeys, onError }: Props) {
+interface Props { settings: Settings; onSave(p: Partial<Settings>): void; current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onKeys(site?: string): void; onError(e: unknown): void }
+
+export function Models({ settings, onSave, current, running, onUse, onSwitch, onKeys, onError }: Props) {
   const [lib, setLib] = useState<ModelLibrary>();
   const [downloads, setDownloads] = useState<Record<string, Progress>>({});
   const [query, setQuery] = useState('');
@@ -89,12 +96,16 @@ export function Models({ current, running, onUse, onSwitch, onKeys, onError }: P
         {card && <Details key={idOf(card)} card={card} progress={downloads[card.model]} inUse={same(card, current)} running={running} onUse={() => onUse({ provider: card.provider, model: card.model })} onSwitch={() => onSwitch({ provider: card.provider, model: card.model })} onKeys={onKeys} onError={onError}
           clear={() => setDownloads(({ [card.model]: _, ...rest }) => rest)} />}
       </div>
-      <footer className="runtimes">
-        <p>{gpu ? t('{0} with {1}', gpu, marketed(vramGb)) : t('No separate graphics card found')}, {t('{0} of memory', marketed(ramGb))}</p>
-        <ul>{lib.runtimes.filter((r) => r.kind === 'local').map((r) => (
-          <li key={r.id}><i className={r.ready ? 'on' : ''} /><b>{r.label}</b><span>{tc(r.detail)}{!r.ready && r.help && `. ${tc(r.help.text)}`}</span>{!r.ready && r.help?.url && <a href={r.help.url} target="_blank" rel="noreferrer" aria-label={t('{0} website', r.label)}><ExternalLink size={13} /></a>}</li>
-        ))}</ul>
-      </footer>
+      <div>
+        <div className="field prompt-mode"><span>{t('System prompt')}<small aria-live="polite">{t(PROMPTS[settings.systemPrompt][1])} {settings.systemPrompt === 'none' && current.provider === 'relay' && `${t('Websites still get the rules for tools and replies.')} `}{t('Counts from the next message. Your permissions always apply.')}</small></span>
+          <Segments label={t('System prompt')} value={settings.systemPrompt} options={(Object.keys(PROMPTS) as PromptMode[]).map((id) => [id, t(PROMPTS[id][0])] as const)} onChange={(systemPrompt) => onSave({ systemPrompt })} /></div>
+        <footer className="runtimes">
+          <p>{gpu ? t('{0} with {1}', gpu, marketed(vramGb)) : t('No separate graphics card found')}, {t('{0} of memory', marketed(ramGb))}</p>
+          <ul>{lib.runtimes.filter((r) => r.kind === 'local').map((r) => (
+            <li key={r.id}><i className={r.ready ? 'on' : ''} /><b>{r.label}</b><span>{tc(r.detail)}{!r.ready && r.help && `. ${tc(r.help.text)}`}</span>{!r.ready && r.help?.url && <a href={r.help.url} target="_blank" rel="noreferrer" aria-label={t('{0} website', r.label)}><ExternalLink size={13} /></a>}</li>
+          ))}</ul>
+        </footer>
+      </div>
     </div>
   );
 }

@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS memories (
 `;
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', depth: 'medium', autoDepth: true, newChatDepth: 'last', limits: DEFAULT_LIMITS,
+  theme: 'system', provider: 'ollama', model: 'qwen3.5:4b', customInstructions: '', systemPrompt: 'full', depth: 'medium', autoDepth: true, newChatDepth: 'last', limits: DEFAULT_LIMITS,
   language: 'system', tour: { welcomed: false, again: false },
   appearance: { light: 'ember-day', dark: 'ember-night', custom: [], contrast: 50, radius: 10, density: 'comfortable' },
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },

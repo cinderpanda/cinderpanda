@@ -39,9 +39,10 @@ export class Toolbox {
   private seen = new Map<string, Set<string>>(); // conversation id -> addresses found on pages
   constructor(base: Toolbox['base'], skills: Skills, roblox: RobloxStudio, browser?: Toolbox['browser'], pictures?: (list: ImageRef[]) => Tool[], sets: Toolbox['sets'] = {}) { this.pictures = pictures; this.sets = sets; this.base = base; this.skills = skills; this.roblox = roblox; this.browser = browser; }
 
-  async for(conversationId: string, messages: ModelMessage[], depth: Depth = 'medium', sight: BrowserContext['sight'] = 'text', lean = false): Promise<Toolset> {
-    const all = this.skills.usable();
-    const active = this.skills.active(messages);
+  async for(conversationId: string, messages: ModelMessage[], depth: Depth = 'medium', sight: BrowserContext['sight'] = 'text', lean = false, bare = false): Promise<Toolset> {
+    // bare: the user wants no skills. What comes with a skill, like the browser, is then left out too.
+    const all = bare ? [] : this.skills.usable();
+    const active = bare ? [] : this.skills.active(messages);
     // The two highest modes can look things up without having to ask for the browser first.
     const web = all.find((s) => s.connection === 'browser');
     if (web && this.browser && atLeast(depth, 'ultra') && !active.some((s) => s.name === web.name)) active.push(web);

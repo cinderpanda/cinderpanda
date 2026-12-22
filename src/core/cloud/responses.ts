@@ -25,7 +25,7 @@ export function toInput(req: TurnRequest, by: string): Item[] {
 
 export async function responsesTurn(c: CloudConnection, key: string, req: TurnRequest, hooks: TurnHooks, signal: AbortSignal, alive: () => void): Promise<TurnResult> {
   const body = {
-    model: req.model, stream: true, store: false, instructions: withSkills(req), input: toInput(req, `${c.id}/${req.model}`),
+    model: req.model, stream: true, store: false, instructions: withSkills(req) || undefined, input: toInput(req, `${c.id}/${req.model}`),
     ...(req.effort ? { reasoning: { effort: req.effort, ...(req.reasoning && req.effort !== 'none' ? { summary: 'auto' } : {}) }, include: ['reasoning.encrypted_content'] } : {}),
     ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function', ...toFunction(t).function, strict: false })) } : {}),
   };

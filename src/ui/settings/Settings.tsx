@@ -41,7 +41,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'general' && <General {...props} onIntro={onIntro} />}
         {page === 'guides' && <Guides first={site} relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
         {page === 'permissions' && <PermissionsPage value={permissions} onChange={onPermissions} onError={fail} />}
-        {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
+        {page === 'models' && <Models settings={settings} onSave={onSave} current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
         {page === 'connections' && <Connections permissions={permissions} onMarket={() => onPage('market')} {...props} />}
@@ -69,6 +69,7 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
       <label className="field stack"><span>{t('Your instructions')}<small>{t('Ember follows these in every chat')}</small></span>
         <textarea rows={5} value={custom} onChange={(e) => setCustom(e.target.value)} onBlur={() => { if (custom !== settings.customInstructions) onSave({ customInstructions: custom }); }} placeholder={t('For example: Keep answers short. I build games in Roblox Studio.')} />
       </label>
+      {settings.systemPrompt !== 'full' && <p className="hint">{t('Not sent at the moment, because of the system prompt chosen in Settings, Models.')}</p>}
       <Switch label={t('Keep browser screenshots')} note={t('Off: pictures Ember takes in its browser are deleted when the task ends')} checked={settings.keepScreenshots} onChange={(keepScreenshots) => onSave({ keepScreenshots })} />
       <h3>{t('While a model works')}</h3>
       <Switch label={t('Show how busy this PC is')} note={t('At the top of the chat while a model on this PC answers. Processor, graphics card, memory and speed')} checked={settings.monitor} onChange={(monitor) => onSave({ monitor })} />

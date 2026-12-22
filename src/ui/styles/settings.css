@@ -39,7 +39,7 @@ input[role=switch]:checked::after { left: calc(100% - 1.15rem); background: var(
 
 /* ---- model browser ---- */
 .page-models { overflow: hidden; gap: 0; }
-.settings-page > .models { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; margin: 0 -1.5rem -1.5rem; }
+.settings-page > .models { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(17rem, 1fr) auto; overflow-y: auto; margin: 0 -1.5rem -1.5rem; }
 .models-top { display: flex; flex-wrap: wrap; gap: .7rem; padding: .1rem 1.5rem .9rem; }
 .models-top .search { flex: 1 1 13rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .25rem; }
@@ -86,9 +86,10 @@ dd { font-variant-numeric: tabular-nums; }
 .bar span { display: block; height: .45rem; border-radius: 1rem; background: var(--sunken); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--ember); border-radius: inherit; transition: width .25s; }
 .bar small { display: block; margin-top: .3rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-.add-model { display: grid; gap: .5rem; margin: .8rem .7rem 0; padding-top: .9rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .92rem; }
+.add-model { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin: .8rem .7rem 0; padding-top: .9rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .92rem; }
 .add-model input { flex: 1; min-width: 0; }
 .add-model .row { flex-wrap: nowrap; }
+.prompt-mode { flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem 1.5rem; border-top: 1px solid var(--line); } .prompt-mode > span { flex: 1 1 24rem; } .prompt-mode > span small { max-width: 38rem; } .prompt-mode .segments { flex: 0 1 auto; flex-wrap: wrap; }
 .runtimes { display: flex; flex-wrap: wrap; gap: .3rem 2rem; padding: .7rem 1.5rem; border-top: 1px solid var(--line); background: var(--side); color: var(--side-soft); font-size: .88rem; }
 .runtimes ul { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; }
 .runtimes li { display: flex; align-items: center; gap: .45rem; }

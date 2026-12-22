@@ -301,11 +301,16 @@ export interface MemorySettings {
 // What one chat has used so far.
 export interface ChatUse { local?: LocalUse; cloud?: { replies: number; input: number; output: number } }
 
+// What a model is told before the chat: Ember's persona and the skills, only the skills, or nothing.
+export const PROMPT_MODES = ['full', 'skills', 'none'] as const;
+export type PromptMode = (typeof PROMPT_MODES)[number];
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark';
   provider: string;
   model: string;
   customInstructions: string;
+  systemPrompt: PromptMode;
   depth: Depth; // the thinking mode chosen in the message box
   autoDepth: boolean; // Ember fits the thinking mode to each message
   newChatDepth: Depth | 'last'; // what a new chat starts with

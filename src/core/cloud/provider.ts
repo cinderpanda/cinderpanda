@@ -6,7 +6,7 @@ import { EFFORT_LABEL, LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ProviderStatus } from '../../shared/types.ts';
 import { readChat, toChat, type ChatNative, type ChatQuirks } from '../providers/chat-format.ts';
 import { toFunction } from '../providers/ollama.ts';
-import { withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from '../providers/types.ts';
+import { systemMessage, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from '../providers/types.ts';
 import { claudeTurn, type Less } from './anthropic.ts';
 import { authHeaders } from './models.ts';
 import { CloudError, explain, pinnedFetch, tidy, unreachable } from './net.ts';
@@ -147,7 +147,7 @@ export class CloudSource implements Provider {
       method: 'POST', signal, headers: { ...authHeaders(c, key), 'content-type': 'application/json' },
       body: JSON.stringify({
         model: req.model, stream: true, ...(c.provider === 'mistral' || c.provider === 'custom' ? {} : { stream_options: { include_usage: true } }),
-        messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toChat(m.entry, quirks))],
+        messages: [...systemMessage(req), ...req.messages.map((m) => toChat(m.entry, quirks))],
         ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...chatEffort(c.provider, req.model, req.effort, req.reasoning),
         // Without a limit, OpenRouter reserves credit for the longest reply the model could give.
         ...(c.provider === 'openrouter' && !this.model(req.model)?.free ? { max_tokens: Math.min(32_000, Math.floor((this.model(req.model)?.context ?? 64_000) / 2)) } : {}),

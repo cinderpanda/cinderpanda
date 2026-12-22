@@ -1795,5 +1795,15 @@
  "connection in SKILL.md has to be one of these: {0}.": "SKILL.md の connection は次のどれかにしてください：{0}。",
  "video in SKILL.md has to be an https link to YouTube or Vimeo.": "SKILL.md の video は YouTube か Vimeo の https リンクにしてください。",
  "SKILL.md has no instructions.": "SKILL.md に指示がありません。",
- "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md の指示が {0} 文字を超えています。"
+ "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md の指示が {0} 文字を超えています。",
+ "Persona + Skills": "ペルソナ + スキル",
+ "Ember's persona, your instructions, what Ember remembers and your skills. Best for most models.": "Ember のペルソナ、あなたの指示、Ember が覚えていること、スキルを送ります。ほとんどのモデルに最適です。",
+ "Skills Only": "スキルのみ",
+ "Only the skills that are switched on. Ember's persona, your instructions and what Ember remembers are not sent.": "オンになっているスキルだけを送ります。Ember のペルソナ、あなたの指示、Ember が覚えていることは送りません。",
+ "No Prompt": "プロンプトなし",
+ "No instructions at all. Without skills the model can't use the browser or Roblox Studio. Useful for local models.": "指示を一切送りません。スキルがないため、モデルはブラウザーも Roblox Studio も使えません。ローカルモデルに便利です。",
+ "System prompt": "システムプロンプト",
+ "Websites still get the rules for tools and replies.": "ウェブサイトには、ツールと返信のルールが引き続き送られます。",
+ "Counts from the next message. Your permissions always apply.": "次のメッセージから有効です。権限の設定は常に適用されます。",
+ "Not sent at the moment, because of the system prompt chosen in Settings, Models.": "「設定」の「モデル」で選んだシステムプロンプトのため、現在は送られていません。"
 }

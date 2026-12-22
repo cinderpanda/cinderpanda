@@ -1795,5 +1795,15 @@
  "connection in SKILL.md has to be one of these: {0}.": "connection in SKILL.md deve essere una di queste: {0}.",
  "video in SKILL.md has to be an https link to YouTube or Vimeo.": "video in SKILL.md deve essere un link https a YouTube o Vimeo.",
  "SKILL.md has no instructions.": "SKILL.md non contiene istruzioni.",
- "The instructions in SKILL.md are longer than {0} characters.": "Le istruzioni in SKILL.md superano {0} caratteri."
+ "The instructions in SKILL.md are longer than {0} characters.": "Le istruzioni in SKILL.md superano {0} caratteri.",
+ "Persona + Skills": "Personalità + competenze",
+ "Ember's persona, your instructions, what Ember remembers and your skills. Best for most models.": "La personalità di Ember, le tue istruzioni, ciò che Ember ricorda e le tue competenze. La scelta migliore per la maggior parte dei modelli.",
+ "Skills Only": "Solo competenze",
+ "Only the skills that are switched on. Ember's persona, your instructions and what Ember remembers are not sent.": "Solo le competenze attivate. La personalità di Ember, le tue istruzioni e ciò che Ember ricorda non vengono inviati.",
+ "No Prompt": "Nessun prompt",
+ "No instructions at all. Without skills the model can't use the browser or Roblox Studio. Useful for local models.": "Nessuna istruzione. Senza competenze il modello non può usare il browser né Roblox Studio. Utile per i modelli locali.",
+ "System prompt": "Prompt di sistema",
+ "Websites still get the rules for tools and replies.": "I siti web ricevono comunque le regole per strumenti e risposte.",
+ "Counts from the next message. Your permissions always apply.": "Vale dal prossimo messaggio. Le tue autorizzazioni valgono sempre.",
+ "Not sent at the moment, because of the system prompt chosen in Settings, Models.": "Al momento non viene inviato, a causa del prompt di sistema scelto in Impostazioni, Modelli."
 }

@@ -37,6 +37,7 @@ export function MemoryPage({ settings, onSave, onError }: Props) {
           <Wish label={t('What Ember must never remember')} note={t('Separate with commas. A fact with these words is refused, whatever the model wants')} value={s.never} placeholder={t('For example: school, family, health')} onSave={(never) => set({ never })} />
         </>
       )}
+      {settings.systemPrompt !== 'full' && <p className="hint">{t('Not sent at the moment, because of the system prompt chosen in Settings, Models.')}</p>}
       <h3>{t('Remembered: {0}', list.length)}</h3>
       {list.length > 8 && <label className="search"><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search memories')} /></label>}
       {editing === 'new' ? <Edit onDone={() => setEditing(undefined)} onError={onError} /> : <div className="row"><button onClick={() => setEditing('new')}><Plus size={15} />{t('Add a memory')}</button>

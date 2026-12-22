@@ -1795,5 +1795,15 @@
  "connection in SKILL.md has to be one of these: {0}.": "SKILL.md의 connection은 다음 중 하나여야 합니다: {0}.",
  "video in SKILL.md has to be an https link to YouTube or Vimeo.": "SKILL.md의 video는 YouTube 또는 Vimeo의 https 링크여야 합니다.",
  "SKILL.md has no instructions.": "SKILL.md에 지시가 없습니다.",
- "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md의 지시가 {0}자보다 깁니다."
+ "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md의 지시가 {0}자보다 깁니다.",
+ "Persona + Skills": "페르소나 + 스킬",
+ "Ember's persona, your instructions, what Ember remembers and your skills. Best for most models.": "Ember의 페르소나, 내 지침, Ember가 기억하는 내용, 스킬을 보냅니다. 대부분의 모델에 가장 좋습니다.",
+ "Skills Only": "스킬만",
+ "Only the skills that are switched on. Ember's persona, your instructions and what Ember remembers are not sent.": "켜져 있는 스킬만 보냅니다. Ember의 페르소나, 내 지침, Ember가 기억하는 내용은 보내지 않습니다.",
+ "No Prompt": "프롬프트 없음",
+ "No instructions at all. Without skills the model can't use the browser or Roblox Studio. Useful for local models.": "지침을 전혀 보내지 않습니다. 스킬이 없으면 모델이 브라우저와 Roblox Studio를 사용할 수 없습니다. 로컬 모델에 유용합니다.",
+ "System prompt": "시스템 프롬프트",
+ "Websites still get the rules for tools and replies.": "웹사이트에는 도구와 답변 규칙이 계속 전달됩니다.",
+ "Counts from the next message. Your permissions always apply.": "다음 메시지부터 적용됩니다. 권한 설정은 항상 적용됩니다.",
+ "Not sent at the moment, because of the system prompt chosen in Settings, Models.": "설정, 모델에서 선택한 시스템 프롬프트 때문에 지금은 보내지 않습니다."
 }

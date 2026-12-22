@@ -7,7 +7,7 @@ import { LEVELS, type Effort } from '../../shared/thinking.ts';
 import type { Caps, ModelInfo, ProviderStatus } from '../../shared/types.ts';
 import { toFunction } from './ollama.ts';
 import { readChat, toChat } from './chat-format.ts';
-import { TooMuch, withSkills, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
+import { TooMuch, systemMessage, type Provider, type TurnHooks, type TurnRequest, type TurnResult } from './types.ts';
 
 const FIRST_CHUNK_MS = 240_000;
 const NEXT_CHUNK_MS = 90_000;
@@ -114,7 +114,7 @@ export class OpenAiLocalProvider implements Provider {
       const res = await fetch(`${this.rt.base}/v1/chat/completions`, {
         method: 'POST', signal: AbortSignal.any([hooks.signal, idle.signal]), headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: req.model, stream: true, messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toChat(m.entry))],
+          model: req.model, stream: true, messages: [...systemMessage(req), ...req.messages.map((m) => toChat(m.entry))],
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}), ...(this.id === 'llamacpp' ? templateSetting(req.effort) : {}),
         }),
       });

@@ -118,7 +118,7 @@ export class RelayProvider implements Provider {
     const body = this.part(p).map((m) => write(m.entry)).join('\n\n');
     const reminder = `Reply code: ${code}. Finish your reply with a line that says [ember:CODE:done] or [ember:CODE:continue], with CODE replaced by the reply code.`;
     if (fresh) {
-      return [req.system, ...req.skills.map(skillText), this.protocol.replace('{{tools}}', () => req.tools.map(describe).join('\n\n')), '# Conversation', body, reminder, END].join('\n\n');
+      return [req.system, ...req.skills.map(skillText), this.protocol.replace('{{tools}}', () => req.tools.map(describe).join('\n\n')), '# Conversation', body, reminder, END].filter(Boolean).join('\n\n');
     }
     // Skills and tools that joined since the last round.
     const skills = req.skills.filter((s) => !thread?.skills.has(s.name)).map(skillText);

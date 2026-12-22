@@ -57,7 +57,7 @@ export async function claudeTurn(c: CloudConnection, key: string, model: CloudMo
   if (thinking.thinking?.type === 'enabled') thinking.thinking.budget_tokens = Math.min(thinking.thinking.budget_tokens, most - 2000);
   try {
     const stream = client.beta.messages.stream({
-      model: req.model, max_tokens: most, system: withSkills(req), messages: toClaude(req, `${c.id}/${req.model}`), cache_control: { type: 'ephemeral' }, ...thinking, ...(betas.length ? { betas } : {}),
+      model: req.model, max_tokens: most, system: withSkills(req) || undefined, messages: toClaude(req, `${c.id}/${req.model}`), cache_control: { type: 'ephemeral' }, ...thinking, ...(betas.length ? { betas } : {}),
       ...(req.tools.length ? { tools: req.tools.map((t) => { const f = toFunction(t).function; return { name: f.name, description: f.description, input_schema: f.parameters as Anthropic.Beta.BetaTool.InputSchema }; }) } : {}),
     }, { signal });
     let text = '';

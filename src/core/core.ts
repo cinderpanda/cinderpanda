@@ -3,6 +3,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
+import { PROMPT_MODES } from '../shared/types.ts';
 import type { Api, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
@@ -146,8 +147,10 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     reasoning: () => store.getSettings().reasoning,
     meter: monitor,
     async toolset(id, messages, depth, sight, taskId, lean) {
-      const set = await toolbox.for(id, messages, depth, sight, lean);
+      const load = store.getSettings().systemPrompt;
+      const set = await toolbox.for(id, messages, depth, sight, lean, load === 'none');
       set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'))];
+      if (load !== 'full') return set;
       const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
       const files = workspace.note(id);
       if (files) set.notes.push(files);
@@ -155,7 +158,10 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       return set;
     },
     modelName: (t) => library.nameOf(t),
-    systemPrompt: (p, task, notes, lean) => prompts.system(p, library.nameOf(task), store.getSettings().customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: memoryFor(p, task), lean }),
+    systemPrompt: (p, task, notes, lean) => {
+      const { customInstructions, systemPrompt: load } = store.getSettings();
+      return prompts.system(p, library.nameOf(task), customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: load === 'full' ? memoryFor(p, task) : undefined, lean, load });
+    },
   });
 
   // Stops a message to a model the user's key can't use, before anything is sent or saved.
@@ -277,8 +283,9 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
     saveSettings(patch) {
-      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
+      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
+      if ('systemPrompt' in next && !PROMPT_MODES.includes(next.systemPrompt!)) delete next.systemPrompt;
       if ('depth' in next && !isDepth(next.depth)) delete next.depth;
       if ('newChatDepth' in next && next.newChatDepth !== 'last' && !DEPTHS.includes(next.newChatDepth!)) delete next.newChatDepth;
       if (next.limits) {

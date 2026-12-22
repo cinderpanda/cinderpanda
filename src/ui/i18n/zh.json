@@ -1795,5 +1795,15 @@
  "connection in SKILL.md has to be one of these: {0}.": "SKILL.md 中的 connection 必须是以下之一：{0}。",
  "video in SKILL.md has to be an https link to YouTube or Vimeo.": "SKILL.md 中的 video 必须是指向 YouTube 或 Vimeo 的 https 链接。",
  "SKILL.md has no instructions.": "SKILL.md 中没有指令。",
- "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md 中的指令超过 {0} 个字符。"
+ "The instructions in SKILL.md are longer than {0} characters.": "SKILL.md 中的指令超过 {0} 个字符。",
+ "Persona + Skills": "角色设定 + 技能",
+ "Ember's persona, your instructions, what Ember remembers and your skills. Best for most models.": "发送 Ember 的角色设定、你的指示、Ember 记住的内容和你的技能。最适合大多数模型。",
+ "Skills Only": "仅技能",
+ "Only the skills that are switched on. Ember's persona, your instructions and what Ember remembers are not sent.": "只发送已开启的技能。不发送 Ember 的角色设定、你的指示和 Ember 记住的内容。",
+ "No Prompt": "无提示词",
+ "No instructions at all. Without skills the model can't use the browser or Roblox Studio. Useful for local models.": "不发送任何指示。没有技能，模型无法使用浏览器或 Roblox Studio。适合本地模型。",
+ "System prompt": "系统提示词",
+ "Websites still get the rules for tools and replies.": "网站仍会收到关于工具和回复的规则。",
+ "Counts from the next message. Your permissions always apply.": "从下一条消息开始生效。你的权限设置始终有效。",
+ "Not sent at the moment, because of the system prompt chosen in Settings, Models.": "由于在“设置”的“模型”中选择的系统提示词，目前不会发送。"
 }

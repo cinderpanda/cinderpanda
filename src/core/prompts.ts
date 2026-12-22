@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { homedir, release } from 'node:os';
 import { join } from 'node:path';
 import { DEPTH, type Depth } from '../shared/thinking.ts';
+import type { PromptMode } from '../shared/types.ts';
 import type { Provider } from './providers/types.ts';
 
 // Windows 11 still reports version 10.0; only the build number tells them apart.
@@ -16,7 +17,9 @@ export class Prompts {
 
   relayProtocol() { return this.read('relay-protocol.md'); }
 
-  system(provider: Provider, model: string, custom: string, notes: string[] = [], { depth = 'medium', at = Date.now(), memory, lean }: { depth?: Depth; at?: number; memory?: string; lean?: boolean } = {}): string {
+  system(provider: Provider, model: string, custom: string, notes: string[] = [], { depth = 'medium', at = Date.now(), memory, lean, load = 'full' }: { depth?: Depth; at?: number; memory?: string; lean?: boolean; load?: PromptMode } = {}): string {
+    if (load === 'none') return '';
+    if (load === 'skills') return notes.join('\n'); // the skills themselves are added behind it
     // The time the task began. A clock that moves between two rounds would make the beginning of every
     // request new, and providers could not reuse what they already read.
     const now = new Date(at);

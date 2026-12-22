@@ -6,7 +6,7 @@ import type { ToolSpec } from '../tools/types.ts';
 import { isCloud, NO_CLOUD, parseModel } from '../models/registry.ts';
 import { ollamaCare } from '../models/safety.ts';
 import { Thoughts } from './thoughts.ts';
-import { TooMuch, withSkills, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
+import { TooMuch, systemMessage, type ModelMessage, type Provider, type ToolCall, type TurnHooks, type TurnRequest, type TurnResult, type Usage } from './types.ts';
 
 const CONTEXT_TOKENS = 16_384;
 const SMALL_CONTEXT = 8192; // after the PC ran out of memory
@@ -155,7 +155,7 @@ export class OllamaProvider implements Provider {
         method: 'POST', signal, headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model: req.model, stream: true, ...(think === undefined ? {} : { think }),
-          messages: [{ role: 'system', content: withSkills(req) }, ...req.messages.map((m) => toOllama(m.entry))],
+          messages: [...systemMessage(req), ...req.messages.map((m) => toOllama(m.entry))],
           ...(req.tools.length ? { tools: req.tools.map(toFunction) } : {}),
           options: { num_ctx: this.window(req.model), num_predict: this.window(req.model) / 2 },
           keep_alive: '10m',

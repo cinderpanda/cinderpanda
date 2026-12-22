@@ -49,6 +49,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
 | Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
+| System prompt | `src/core/prompts.ts`, setting on `src/ui/settings/Models.tsx`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
 | Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
 | How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
@@ -163,6 +164,16 @@ Before something is written, the card shows the file, what the change is (for a 
 
 Your data is in `%APPDATA%\Ember`.
 
+## System prompt
+
+Settings, Models decides what a model is told before the chat. It counts from the next message:
+
+- **Persona + Skills** (default): `prompts/`, the thinking mode, the user's own instructions, memory, facts about this PC and the skills.
+- **Skills Only**: the skills that are switched on, the list of skills that can be loaded, and short notes a skill or a missing tool needs. No persona, own instructions or memory.
+- **No Prompt**: no system message at all, so a model in Ollama falls back to the one it was made with, if any. No skills either, and with them the browser and Roblox Studio. The tools for files and PowerShell stay.
+
+The guard never reads any of this, so permissions and approvals are the same with every choice. Two things are always sent, because a task can't work without them: the rules for tools and reply codes to a website, and Ember's short automatic notes during a task, for example after a cut off answer. A website chat that is already open keeps what it was given at its start.
+
 ## Skill marketplace
 
 `market/catalog.json` lists the approved skills with a SHA-256 of every file. The skills are in `market/skills/` and come with Ember, so nothing is loaded from the internet. If a file differs from the one that was approved, the skill is not listed. Installing copies the files and leaves the skill off. Removed and replaced versions go to `backups/skills` in the profile.
@@ -206,6 +217,7 @@ node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far
 node test/e2e/skill-guide.mjs <folder>    follows the guide for own skills, both pages in all languages
 node test/e2e/market.mjs <folder>    the marketplace: look, install, switch on, repair, remove, all languages
 node test/e2e/community.mjs <folder>    unverified skills, with a stand-in for GitHub
+node test/e2e/prompt.mjs <folder>       the system prompt setting, in all languages
 node test/e2e/skills.mjs <folder>    file organizer, PC helper, research
 node test/e2e/real-code.mjs <folder> [model] [second]    writes and changes a script with real models in Ollama
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details

@@ -29,7 +29,9 @@ export interface TurnRequest {
 }
 
 export const skillText = (s: { name: string; text: string }) => `# Skill: ${s.name}\n\n${s.text}`;
-export const withSkills = (req: TurnRequest) => [req.system, ...req.skills.map(skillText)].join('\n\n');
+export const withSkills = (req: TurnRequest) => [req.system, ...req.skills.map(skillText)].filter(Boolean).join('\n\n');
+// Without instructions there is no system message at all. An empty one would still count as one for some models.
+export const systemMessage = (req: TurnRequest) => { const content = withSkills(req); return content ? [{ role: 'system' as const, content }] : []; };
 
 export interface TurnResult {
   text: string;
