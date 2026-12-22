@@ -19,6 +19,9 @@ const tools = [
   tool('request_permission_change', {}),
   tool('brand_new_tool', {}),
   tool('screen_capture', {}),
+  tool('save_place', {}),
+  tool('close_place', {}),
+  tool('upload_image', {}),
   { name: 'list_roblox_studios', description: 'List', inputSchema: { type: 'object', properties: {} } },
 ];
 let asked = 0; // "late": the window appears on the third look

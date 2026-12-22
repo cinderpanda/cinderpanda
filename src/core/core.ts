@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
-import { MODES, OPS, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
+import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
 import type { Api, ChatUse, CoreEvent, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
@@ -279,11 +279,17 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, host, emit:
     addImage: ({ name, data }) => images.save(name, data),
     keepImage: ({ image }) => images.keep(image),
     async imageData({ image }) { return new Uint8Array(await images.data(image)); },
-    async savePermissions({ mode, rules, workspaces, trusted }) {
+    async savePermissions({ mode, rules, workspaces, trusted, accepted }) {
       const now = store.getPermissions();
       const next: Partial<Permissions> = {};
       if (mode && Object.hasOwn(MODES, mode)) next.mode = mode;
       if (rules) next.rules = Object.fromEntries(Object.entries(rules).filter(([op, rule]) => Object.hasOwn(OPS, op) && (['mode', 'ask', 'off'] as Rule[]).concat('always' in OPS[op as Op] ? [] : ['allow']).includes(rule!)));
+      if (next.rules) {
+        const unasked = newlyRisky(now.rules, next.rules).filter((op) => !accepted?.includes(op));
+        if (unasked.length) throw new Error(`Read and accept the warning first: ${OPS[unasked[0]!].label}.`);
+        // A choice from before a permission was split is written down for each part, so changing one part never changes another.
+        for (const op of Object.keys(OPS) as Op[]) if (!now.rules[op] && !next.rules[op] && ruleOf(now.rules, op) !== ruleOf(next.rules, op)) next.rules[op] = ruleOf(now.rules, op);
+      }
       if (workspaces) {
         next.workspaces = [];
         for (const w of workspaces.slice(0, 30)) {

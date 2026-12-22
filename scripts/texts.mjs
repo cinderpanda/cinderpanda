@@ -27,7 +27,7 @@ export function collect() {
     for (const x of code.matchAll(/^\/\/ Texts.*$/gm)) for (const y of x[0].matchAll(/m\('([^']+)'\)/g)) texts.add(y[1]);
   }
   for (const x of Object.values(MODES)) [x.label, x.short, x.note].forEach((y) => texts.add(y));
-  for (const x of Object.values(OPS)) [x.group, x.label, x.note].forEach((y) => y && texts.add(y));
+  for (const x of Object.values(OPS)) [x.group, x.label, x.note, x.danger].forEach((y) => y && texts.add(y));
   for (const x of [...Object.values(RISK_LABEL), ...Object.values(EFFORT_LABEL), ...Object.values(TIER_LABEL), ...Object.values(MEMORY_KINDS).map((x) => x.label)]) texts.add(x);
   for (const x of Object.values(DEPTH)) { texts.add(x.label); texts.add(x.note); }
   for (const [d, e] of [['max', ['none', 'on']], ['none', ['on']], ['max', []]]) texts.add(explainDepth(d, e, '{0}'));

@@ -1,5 +1,6 @@
 // What Ember adds to the tools of Roblox's server: it looks before a change, checks afterwards what
 // really happened, and turns raw answers into something a small model can work with.
+import type { Op } from '../../shared/permissions.ts';
 import type { Operation } from '../guard/guard.ts';
 import { judgeLuau, suspicious, tokens } from '../guard/luau.ts';
 import { ToolError, type Args, type Plan, type ToolOutput, type ToolParam } from '../tools/types.ts';
@@ -187,14 +188,16 @@ export function runCode(b: Bench, args: Args, full: Args): Work {
   const wrong = words.find((x, i) => x.kind === 'name' && Object.hasOwn(INVENTED, x.text) && words[i - 1]?.text === ':' && words[i + 1]?.text === '(' && !words.some((y, k) => y.text === x.text && words.slice(Math.max(0, k - 4), k).some((z) => z.text === 'function')));
   if (wrong) throw new ToolError(`Nothing ran. Roblox has no ${wrong.text} (line ${wrong.line}). Use ${INVENTED[wrong.text]}.`);
   const v = judgeLuau(code, b.mine);
-  const why = v.reasons.join(' ');
+  const DELETING = 'It deletes something in the place. Undo in Studio takes it back.';
+  const why = v.reasons.filter((r) => r !== DELETING).join(' ');
   const build = v.risk !== 'high' && !v.writesScript;
-  const op: Operation = v.risk === 'high' ? { op: 'roblox.run', risk: 'high', target: b.target, undo: 'partly', unclear: v.unclear, why }
-    : v.writesScript ? { op: 'roblox.edit', risk: 'moderate', target: b.target, undo: 'yes', why: 'It rewrites a script without keeping a copy of the old version.' }
-      : v.deletes ? { op: 'roblox.build', risk: 'moderate', target: b.target, undo: 'yes', why }
-        : { op: 'roblox.build', risk: 'low', target: b.target, undo: 'yes', why: 'Builds or changes things in the open place. Undo in Studio takes it back.' };
+  // Everything the code does counts on its own, so "never delete" also stops code that builds and deletes.
+  const ops: Operation[] = [{ op: 'roblox.build', risk: 'low', target: b.target, undo: 'yes', why: 'Builds or changes things in the open place. Undo in Studio takes it back.' }];
+  if (v.risk === 'high') ops.push({ op: 'roblox.run', risk: 'high', target: b.target, undo: 'partly', unclear: v.unclear, why });
+  if (v.writesScript) ops.push({ op: 'roblox.edit', risk: 'moderate', target: b.target, undo: 'yes', why: 'It rewrites a script without keeping a copy of the old version.' });
+  if (v.deletes) ops.push({ op: 'roblox.delete', risk: 'moderate', target: b.target, undo: 'yes', why: DELETING });
   return {
-    ops: [op], caution: v.risk === 'high' ? 'Read this code before you allow it. Save the place first if you are unsure.' : undefined,
+    ops, caution: v.risk === 'high' ? 'Read this code before you allow it. Save the place first if you are unsure.' : undefined,
     grant: build && v.deletes ? { key: 'roblox:delete', label: 'Allow deleting objects in this chat', covers: (keys) => keys.has('roblox:delete') } : undefined,
     run: async (signal) => {
       const r = await b.call('execute_luau', { ...full, code: probe.wrap(code) }, signal);
@@ -263,7 +266,7 @@ export async function insertAsset(b: Bench, args: Args, full: Args, signal?: Abo
     title: `Inserting ${asset.name}`.slice(0, 120),
     preview: `"${asset.name}"${asset.type ? ` (${asset.type})` : ''}\nby ${asset.creator}\nassetId: ${id}\ninto: ${parent}`,
     caution: 'Models from the Creator Store can contain scripts written by strangers. Ember looks through them and switches off suspicious ones.',
-    ops: [{ op: 'roblox.build', risk: sure ? 'low' : 'moderate', target: b.target, undo: 'yes', why: sure ? 'Inserts something from the Creator Store. Ember checks its scripts. Undo in Studio takes it back.' : 'This asset number did not come from a search, so Ember can\'t tell whether it is the one you want.' }],
+    ops: [{ op: 'roblox.insert', risk: sure ? 'low' : 'moderate', target: b.target, undo: 'yes', why: sure ? 'Inserts something from the Creator Store. Ember checks its scripts. Undo in Studio takes it back.' : 'This asset number did not come from a search, so Ember can\'t tell whether it is the one you want.' }],
     run: async (stop) => {
       const before = await look<{ missing?: boolean; ids?: string[]; names?: string[] }>(b, probe.children(parent), stop);
       if (before.missing) throw new ToolError(`There is nothing at ${parent} to insert it into.`);
@@ -288,35 +291,35 @@ export async function insertAsset(b: Bench, args: Args, full: Args, signal?: Abo
 
 // ---- Ember's own tools next to those of the server ----
 
-export interface Extra { name: string; title: string; doing: 'reading' | 'searching' | 'coding'; description: string; params: Record<string, ToolParam>; heading(a: Args): string; work(b: Bench, a: Args): Work }
+export interface Extra { name: string; title: string; op: Op; doing: 'reading' | 'searching' | 'coding'; description: string; params: Record<string, ToolParam>; heading(a: Args): string; work(b: Bench, a: Args): Work }
 const reading = (b: Bench): Operation[] => [{ op: 'roblox.read', target: b.target }];
 const last = (p: unknown) => String(p ?? '').split('.').at(-1) || 'the place';
 export const EXTRAS: Extra[] = [
   {
-    name: 'overview', title: 'Overview of the place', doing: 'reading', heading: () => 'Getting an overview of the place',
+    name: 'overview', title: 'Overview of the place', op: 'roblox.read', doing: 'reading', heading: () => 'Getting an overview of the place',
     description: 'See the whole open place at once: every script with its length, remotes, interfaces, what stands in Workspace and where, what the user selected, and where their camera looks. Start here.', params: {},
     work: (b) => ({ ops: reading(b), run: (signal) => overview(b, signal) }),
   },
   {
-    name: 'check_scripts', title: 'Check scripts for mistakes', doing: 'searching', heading: (a) => `Checking ${a.path ? last(a.path) : 'all scripts'} for mistakes`,
+    name: 'check_scripts', title: 'Check scripts for mistakes', op: 'roblox.read', doing: 'searching', heading: (a) => `Checking ${a.path ? last(a.path) : 'all scripts'} for mistakes`,
     description: 'Look over scripts without running them. Finds code Luau can\'t read, names that lead nowhere, client code on the server and the other way round, endless loops, and unfinished parts.',
     params: { path: { type: 'string', description: 'A script, or a service or folder with scripts, such as ServerScriptService. Leave out for the whole place' } },
     work: (b, a) => ({ ops: reading(b), run: (signal) => checkScripts(b, String(a.path ?? ''), signal) }),
   },
   {
-    name: 'edit_script', title: 'Change a script', doing: 'coding', heading: (a) => `Editing ${last(a.path)}`,
+    name: 'edit_script', title: 'Change a script', op: 'roblox.edit', doing: 'coding', heading: (a) => `Editing ${last(a.path)}`,
     description: 'Change a piece of a script in Studio. Read the script first. Ember keeps the old version and checks the result.',
     params: { path: { type: 'string', required: true, description: 'Such as ServerScriptService.Main' }, find: { type: 'string', required: true, description: 'The lines to replace, copied from the script, enough to be found only once' }, replace: { type: 'string', required: true, description: 'The new lines' } },
     work: (b, a) => replaceIn(b, a),
   },
   {
-    name: 'write_script', title: 'Write a script', doing: 'coding', heading: (a) => `Writing ${last(a.path)}`,
+    name: 'write_script', title: 'Write a script', op: 'roblox.edit', doing: 'coding', heading: (a) => `Writing ${last(a.path)}`,
     description: 'Make a new script in Studio, or replace all of an old one. This is how code gets into the game. Ember keeps the old version and checks the result.',
     params: { path: { type: 'string', required: true, description: 'Where it goes and its name, such as ServerScriptService.Coins' }, source: { type: 'string', required: true, description: 'The complete Luau code' }, type: { type: 'string', description: 'Script (server), LocalScript (player\'s device) or ModuleScript. Default Script' } },
     work: (b, a) => writeWhole(b, a),
   },
   {
-    name: 'move_instance', title: 'Rename or move an object', doing: 'coding', heading: (a) => `${a.new_name && !a.new_parent ? 'Renaming' : 'Moving'} ${last(a.path)}`,
+    name: 'move_instance', title: 'Rename or move an object', op: 'roblox.build', doing: 'coding', heading: (a) => `${a.new_name && !a.new_parent ? 'Renaming' : 'Moving'} ${last(a.path)}`,
     description: 'Rename a script or another object, or move it somewhere else. Then shows which scripts still mention the old name.',
     params: { path: { type: 'string', required: true, description: 'Its path now, such as ServerScriptService.Main' }, new_name: { type: 'string', description: 'Its new name. Leave out to keep it' }, new_parent: { type: 'string', description: 'The path of where it should go. Leave out to keep it where it is' } },
     work: (b, a) => moveObject(b, a),

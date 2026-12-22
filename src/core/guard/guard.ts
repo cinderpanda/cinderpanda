@@ -4,7 +4,7 @@
 // operations (read this path, open this site), and the guard judges those with fixed rules and the
 // user's settings. It only reads settings: nothing a tool can reach is able to change them.
 import { basename, join } from 'node:path';
-import { MODES, OPS, RISKS, type Op, type Permissions, type Risk } from '../../shared/permissions.ts';
+import { MODES, OPS, RISKS, ruleOf, type Op, type Permissions, type Risk } from '../../shared/permissions.ts';
 import { isBroad, isInside, isSensitive } from '../tools/paths.ts';
 
 export interface Operation {
@@ -46,7 +46,7 @@ export class Guard {
   constructor(permissions: () => Permissions, places: GuardPlaces) { this.permissions = permissions; this.places = places; }
 
   get mode() { return this.permissions().mode; }
-  rule(op: Op) { return this.permissions().rules[op] ?? 'mode'; }
+  rule(op: Op) { return ruleOf(this.permissions().rules, op); }
 
   check(operations: Operation[], memory: Memory = {}): Verdict {
     const p = this.permissions();
@@ -78,8 +78,7 @@ export class Guard {
     const op = place?.op ?? o.op;
     const risk = worst([o.risk ?? 'read-only', place?.risk ?? 'read-only']);
     const why = [place && level(place.risk) >= level(o.risk ?? 'read-only') ? place.why : o.why ?? place?.why, o.unclear && !o.why ? 'Ember can\'t work out what this affects.' : ''].filter(Boolean).join(' ');
-    // Building in Roblox Studio was once part of running anything there. Who switched that off meant both.
-    const rule = p.rules[op] ?? (op === 'roblox.build' ? p.rules['roblox.run'] : undefined) ?? 'mode';
+    const rule = ruleOf(p.rules, op);
     const label = OPS[op].label.toLowerCase();
 
     if (risk === 'blocked') return { decision: 'block', risk, reason: why || 'Ember\'s safety policy never allows this.' };

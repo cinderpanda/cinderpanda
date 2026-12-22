@@ -24,8 +24,9 @@ const FRESH_MS = 4000;
 interface Policy { op?: Op; risk?: Risk; why?: string; undo?: Operation['undo']; core?: boolean; hidden?: boolean; grant?: string; doing?: Doing; title?(a: Args): string; caution?: string; about?: string }
 const last = (path: unknown) => String(path ?? '').split('.').at(-1) || 'something';
 const look = (title: Policy['title'], more: Policy = {}): Policy => ({ op: 'roblox.read', doing: 'reading', title, ...more });
-const make = (): Policy => ({ op: 'roblox.build', risk: 'moderate', undo: 'partly', why: 'Roblox\'s AI makes this and may keep it in your Roblox account.', grant: 'Allow Roblox\'s AI to make things in this chat', title: () => 'Making something with Roblox\'s AI' });
+const make = (): Policy => ({ op: 'roblox.generate', risk: 'moderate', undo: 'partly', why: 'Roblox\'s AI makes this and may keep it in your Roblox account.', grant: 'Allow Roblox\'s AI to make things in this chat', title: () => 'Making something with Roblox\'s AI' });
 const play = (title: string): Policy => ({ op: 'roblox.play', risk: 'low', undo: 'yes', why: 'Plays the game in Studio, only on this PC.', title: () => title });
+const upload = (why: string): Policy => ({ op: 'roblox.upload', risk: 'high', undo: 'no', why });
 const POLICY: Record<string, Policy> = {
   get_studio_state: look(() => 'Checking what Studio is doing', { core: true }),
   search_game_tree: look((a) => `Looking through ${a.path ? last(a.path) : 'the game'}`, { core: true, doing: 'searching' }),
@@ -47,7 +48,7 @@ const POLICY: Record<string, Policy> = {
   screen_capture: look(() => 'Taking a picture of Studio', { core: true }),
   video_capture: look(() => 'Recording Studio'),
   search_asset: look((a) => `Searching the Creator Store${a.query ? ` for "${a.query}"` : ''}`, { core: true, doing: 'searching', about: 'Search the Creator Store and the user\'s inventory for models, meshes, images, decals, audio and video. Use a few plain English words, such as "orange fruit". Returns name, assetId, maker, kind, last update and price, best match first.' }),
-  insert_asset: { op: 'roblox.build', core: true, doing: 'coding', about: 'Insert something found with roblox_search_asset, by its assetId. Never guess a number. Ember checks that it arrived and looks through its scripts.' },
+  insert_asset: { op: 'roblox.insert', core: true, doing: 'coding', about: 'Insert something found with roblox_search_asset, by its assetId. Never guess a number. Ember checks that it arrived and looks through its scripts.' },
   multi_edit: { op: 'roblox.edit', grant: 'Allow script edits in this chat', doing: 'coding', title: (a) => `${a.className ? 'Creating' : 'Editing'} ${last(a.file_path)}` },
   execute_luau: { core: true, doing: 'coding', title: () => 'Running Luau in Studio' },
   start_stop_play: { ...play(''), core: true, grant: 'Allow playtests in this chat', doing: 'executing', title: (a) => (a.is_start ? 'Starting a playtest' : 'Stopping the playtest') },
@@ -56,14 +57,14 @@ const POLICY: Record<string, Policy> = {
   character_navigation: play('Walking in the playtest'),
   generate_mesh: make(), generate_material: make(), generate_texture: make(), generate_procedural_model: make(),
   generate_animation: make(), generate_scene: make(), generate_avatar: make(), segment_mesh: make(), auto_setup_avatar: make(),
-  save_place: { op: 'roblox.build', risk: 'moderate', undo: 'partly', why: 'Saves the place over the last saved version. It does not publish it.', title: () => 'Saving the place' },
-  open_place: { why: 'This opens another place. Changes that were not saved could be lost.', title: () => 'Opening a place' },
-  close_place: { why: 'This closes the place. Changes that were not saved could be lost.', undo: 'no', title: () => 'Closing the place' },
-  upload_image: { undo: 'no', why: 'This uploads the pictures to Roblox under your account.' },
-  store_image: { undo: 'no', why: 'This hands a picture from this PC to Studio.' },
-  generate_animation_from_video: { undo: 'no', why: 'This sends something to Roblox.' },
-  open_cloud_invoke: { undo: 'no', why: 'This can change your live games and your Roblox account.' },
-  submit_feedback: { undo: 'no', why: 'This sends something to Roblox.' },
+  save_place: { op: 'roblox.save', risk: 'moderate', undo: 'partly', why: 'Saves the place over the last saved version. It does not publish it.', title: () => 'Saving the place' },
+  open_place: { op: 'roblox.place', risk: 'high', undo: 'partly', why: 'This opens another place. Changes that were not saved could be lost.', title: () => 'Opening a place' },
+  close_place: { op: 'roblox.place', risk: 'high', why: 'This closes the place. Changes that were not saved could be lost.', undo: 'no', title: () => 'Closing the place' },
+  upload_image: upload('This uploads the pictures to Roblox under your account.'),
+  store_image: upload('This hands a picture from this PC to Studio.'),
+  generate_animation_from_video: upload('This sends something to Roblox.'),
+  open_cloud_invoke: upload('This can change your live games and your Roblox account.'),
+  submit_feedback: upload('This sends something to Roblox.'),
   open_plugin: { why: 'A plugin can change anything in the open place.' },
   create_skill: { why: 'This changes what Roblox\'s own assistant is told to do.' },
   edit_skill: { why: 'This changes what Roblox\'s own assistant is told to do.' },
@@ -152,9 +153,8 @@ export class RobloxStudio {
   }
 
   private describeTools(): ConnectionStatus['tools'] {
-    const quiet = (p?: Policy) => !!p?.op && (p.risk ?? 'low') === 'low';
-    return [...this.extras().map((x) => ({ name: x.name, title: x.title, asks: false, changes: x.doing === 'coding', core: true })),
-      ...this.link.tools.filter((t) => !POLICY[t.name]?.hidden).map((t) => ({ name: t.name, title: t.title ?? t.name, asks: t.name !== 'execute_luau' && !quiet(POLICY[t.name]), changes: POLICY[t.name]?.op !== 'roblox.read', core: !!POLICY[t.name]?.core }))];
+    return [...this.extras().map((x) => ({ name: x.name, title: x.title, op: x.op, asks: false, core: true })),
+      ...this.link.tools.filter((t) => !POLICY[t.name]?.hidden).map((t) => ({ name: t.name, title: t.title ?? t.name, op: t.name === 'execute_luau' ? 'roblox.build' as const : POLICY[t.name]?.op ?? 'roblox.run' as const, asks: POLICY[t.name]?.risk === 'high', core: !!POLICY[t.name]?.core }))];
   }
 
   // Ember's own versions of the server's tools. Every call still goes through Gloss 1's checks.

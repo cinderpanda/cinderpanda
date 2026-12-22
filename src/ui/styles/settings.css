@@ -3,6 +3,9 @@ dialog::backdrop { background: rgb(12 8 6 / .46); }
 .confirm { width: min(26rem, calc(100vw - 2rem)); padding: 1.4rem; }
 .confirm h2 { font-size: 1.15rem; }
 .confirm p { margin: .6rem 0 1.2rem; color: var(--soft); }
+.confirm.risky { width: min(31rem, calc(100vw - 2rem)); }
+.risky h2 { display: flex; align-items: center; gap: .55rem; } .risky h2 svg { color: var(--bad); flex: none; }
+.risky p { margin: .7rem 0; } .risky b { color: var(--text); } .risky .sure { margin: 1rem 0 1.2rem; }
 .settings { width: min(70rem, calc(100vw - 3rem)); height: min(48rem, calc(100vh - 3rem)); max-width: none; max-height: none; overflow: hidden; }
 .settings[open] { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); }
 .settings nav { display: flex; flex-direction: column; gap: .2rem; padding: 1.1rem .75rem; background: var(--side); color: var(--on-side); border-right: 1px solid var(--line); }

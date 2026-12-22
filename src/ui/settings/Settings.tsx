@@ -1,6 +1,6 @@
 import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Permissions } from '../../shared/permissions.ts';
+import { standing, type Permissions } from '../../shared/permissions.ts';
 import type { ConnectionStatus, ProviderStatus, RelayRequest, Settings, SkillInfo, Target } from '../../shared/types.ts';
 import { api } from '../bridge.ts';
 import { PandaOnSwing } from '../Companion.tsx';
@@ -43,7 +43,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'models' && <Models current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
-        {page === 'connections' && <Connections {...props} />}
+        {page === 'connections' && <Connections permissions={permissions} {...props} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
       </div>
@@ -110,7 +110,8 @@ function ReasoningModels() {
 
 const STATE: Record<ConnectionStatus['state'], string> = { 'not-installed': m('Not installed'), off: m('Off'), connecting: m('Connecting'), waiting: m('Not connected'), connected: m('Connected'), error: m('Problem') };
 
-function Connections({ settings, onSave, onError }: PageProps) {
+const ORDER = ['alone', 'checked', 'asks', 'never'];
+function Connections({ settings, permissions, onSave, onError }: PageProps & { permissions: Permissions }) {
   const [data, setData] = useState<{ connections: ConnectionStatus[]; skills: SkillInfo[] }>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (retry: boolean) => { setBusy(retry); try { setData(await api('connections', { retry })); } catch (e) { onError(e); } finally { setBusy(false); } }, [onError]);
@@ -129,7 +130,7 @@ function Connections({ settings, onSave, onError }: PageProps) {
           {c.checks.length > 0 && <ol className="checks">{c.checks.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'bad'}><i>{k.ok ? <Check size={13} /> : <X size={13} />}</i><span>{k.ok ? tc(k.label) : t('Not yet: {0}', tc(k.label))}{k.help && <small>{tc(k.help)}</small>}</span></li>)}</ol>}
           {c.tools.length > 0 && (
             <details><summary>{t('{0} tools, from Roblox\'s own MCP server', c.tools.length)}</summary>
-              <ul className="tool-list">{[...c.tools].sort((a, b) => Number(a.asks) - Number(b.asks)).map((x) => <li key={x.name}><span>{tc(x.title)}</span><small>{x.asks ? t('Asks first') : x.changes ? t('Runs after a check') : t('Only reads')}</small></li>)}</ul>
+              <ul className="tool-list">{c.tools.map((x) => ({ ...x, now: standing(permissions, x.op, x.asks) })).sort((a, b) => ORDER.indexOf(a.now) - ORDER.indexOf(b.now)).map((x) => <li key={x.name}><span>{tc(x.title)}</span><small>{x.now === 'never' ? t('Never') : x.now === 'asks' ? t('Asks first') : x.now === 'checked' ? t('Runs after a check') : x.op === 'roblox.read' ? t('Only reads') : t('Runs by itself')}</small></li>)}</ul>
             </details>
           )}
         </section>

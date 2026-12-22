@@ -1,7 +1,7 @@
 // Types shared by the core process, the Electron main process and the interface.
 
 import type { CloudConnection } from './cloud.ts';
-import type { AuditEntry, Mode, Permissions, Risk } from './permissions.ts';
+import type { AuditEntry, Mode, Op, Permissions, Risk } from './permissions.ts';
 import type { Depth, Effort, ThinkingLimits } from './thinking.ts';
 
 export type TaskState =
@@ -238,7 +238,7 @@ export interface ConnectionStatus {
   state: ConnectionState;
   detail: string;
   checks: { label: string; ok: boolean; help?: string }[];
-  tools: { name: string; title: string; asks: boolean; changes?: boolean; core: boolean }[];
+  tools: { name: string; title: string; op: Op; asks: boolean; core: boolean }[]; // asks: whatever the user allows
   places: { id: string; name: string }[];
 }
 // on: models can use it. A skill the user added starts switched off. text: only for those, so it can be read first.
@@ -385,7 +385,7 @@ export interface Api {
   keepImage(p: { image: ImageRef }): void;
   imageData(p: { image: ImageRef }): Uint8Array;
   // Only the window can call these. No tool has a way to reach them.
-  savePermissions(p: Partial<Permissions>): Permissions;
+  savePermissions(p: Partial<Permissions> & { accepted?: Op[] }): Permissions; // accepted: risky actions whose warning the user agreed to
   audit(p: { only?: 'blocked' }): AuditEntry[];
   clearAudit(): void;
   guides(): { tests: Record<string, SetupTest>; ocr: string[] };

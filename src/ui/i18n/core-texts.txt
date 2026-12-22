@@ -599,3 +599,4 @@ Check scripts for mistakes
 Rename or move an object
 Change a script
 Write a script
+Read and accept the warning first: {0}.

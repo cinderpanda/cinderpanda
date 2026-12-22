@@ -86,6 +86,11 @@ input[type=radio] { accent-color: var(--ember); width: 1.05rem; height: 1.05rem;
 .folders { display: grid; gap: .5rem; }
 .folders li { display: flex; align-items: center; gap: .7rem; } .folders code, .folders details { flex: 1; min-width: 0; overflow-wrap: anywhere; } .folders pre { white-space: pre-wrap; font-size: var(--code-size); }
 .ops { display: grid; gap: .55rem; } .ops + .ops { margin-top: .5rem; } .ops select { width: 17.5rem; flex: none; }
+.rights { display: grid; gap: .7rem; margin-bottom: .4rem; padding: .85rem 1rem; background: var(--sunken); border-radius: var(--r); } .rights h5 { margin: 0; font-size: inherit; font-weight: 600; }
+.rights dl { display: grid; gap: .65rem; margin: 0; } .rights dl > div { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; } .rights dt { font-weight: 600; }
+.rights .alone dt, .rights .checked dt { color: var(--good); } .rights .asks dt { color: var(--ember-text); } .rights .never dt { color: var(--bad); }
+.rights dd { margin: 0; } .rights ul { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 760px) { .rights dl > div { grid-template-columns: 1fr; gap: .2rem; } }
 .audit { display: grid; }
 .audit li { border-top: 1px solid var(--line); padding: .5rem 0; }
 .audit summary { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; color: var(--text); list-style: none; }

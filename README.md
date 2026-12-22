@@ -123,6 +123,8 @@ Ember adds its own checks around Roblox's tools (`src/core/mcp/workshop.ts`): an
 
 Luau code is judged like PowerShell (`src/core/guard/luau.ts`). Ordinary building, script changes, free assets from a search and playtests run by themselves in the automatic mode. Deleting asks, and can be allowed for a chat. Code that reaches the internet, saved player data or purchases, or that can't be followed, asks every time. So do uploads and opening or closing a place. The two other modes ask as before.
 
+Settings, Permissions has eleven separate permissions for Studio and shows what the AI may do right now. Code counts for everything it does: with "Delete things" on Never, code that builds and deletes does not run. Allowing something risky for good shows a warning first, and the core refuses to save it without that yes (`accepted` in `savePermissions`). Uploads, live games, opening or closing places and code Ember can't check can only ask or be off. Permissions that were split keep an earlier "Never" or "Ask every time"; an earlier "Allow" for building no longer covers deleting, inserting, Roblox's AI and saving.
+
 Before a model on this PC ends work in Studio, Ember shows it the request next to what really changed. That costs one more short reply and keeps small models from stopping halfway.
 
 **Permissions.** Every tool first says what it is about to do as a list of operations (kind, target, risk). The guard in the core decides about those, never the model. It judges a PowerShell script by the commands in it after parsing, not by searching for words. The button next to the model shows the current mode:
@@ -166,6 +168,7 @@ npm run check    types
 npm test         engine, guard, tools, relay and crash recovery
 node test/e2e/app.mjs <folder>    drives the real app and saves screenshots
 node test/e2e/panels.mjs <folder>    browser, pictures, clipboard, permissions, setup guides
+node test/e2e/rights.mjs <folder>    Roblox Studio permissions and their warning, without Studio
 node test/e2e/roblox.mjs <folder>    the same with a real Studio and a practice place
 node test/e2e/identity.mjs [folder]    the name in Task Manager, and that keys and shortcuts survive it
 node test/e2e/welcome.mjs <folder>    first start, tour, showing it again

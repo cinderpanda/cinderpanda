@@ -10,6 +10,11 @@ export const RISK_LABEL: Record<Risk, string> = {
   'read-only': 'Read-only', low: 'Low risk', moderate: 'Moderate risk', high: 'High risk', restricted: 'Restricted', blocked: 'Blocked',
 };
 
+// usual: what happens in Automatic when the user chose nothing else. danger: what can go wrong when it
+// may run without asking; the user has to accept that first. was: the wider permission it was split
+// from, whose "ask" and "never" still count until the user chooses something here.
+export interface OpInfo { group: string; label: string; note: string; always?: boolean; binary?: boolean; usual?: 'alone' | 'checked' | 'asks'; danger?: string; was?: string }
+
 export const OPS = {
   'files.read': { group: 'Files', label: 'Read files and folders', note: 'By itself only inside the folders above' },
   'files.write': { group: 'Files', label: 'Create and change files', note: 'By itself only in folders where changes are allowed' },
@@ -29,13 +34,46 @@ export const OPS = {
   'browser.clipboard': { group: 'Clipboard', label: 'Let pages in Ember\'s browser copy', note: 'Pages can never read your clipboard', binary: true },
   'clipboard.write': { group: 'Clipboard', label: 'Put text on your clipboard', note: 'Replaces what you copied last' },
   'clipboard.read': { group: 'Clipboard', label: 'Read your clipboard', note: 'Asks every time and shows you the text', always: true },
-  'roblox.read': { group: 'Roblox Studio (MCP)', label: 'Look at the open place', note: 'Objects, scripts, the Output window, screenshots' },
-  'roblox.edit': { group: 'Roblox Studio (MCP)', label: 'Change scripts', note: 'Studio\'s Undo can take it back' },
-  'roblox.play': { group: 'Roblox Studio (MCP)', label: 'Start and stop playtests', note: '' },
-  'roblox.build': { group: 'Roblox Studio (MCP)', label: 'Build and change things in the place', note: 'Ember checks the code first. Deleting asks' },
-  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Code Ember can\'t check, uploads and other places', note: 'Asks every time', always: true },
-} as const satisfies Record<string, { group: string; label: string; note: string; always?: boolean; binary?: boolean }>;
+  'roblox.read': { group: 'Roblox Studio (MCP)', label: 'Look at the open place', note: 'Objects, scripts, the Output window, screenshots', usual: 'alone' },
+  'roblox.edit': { group: 'Roblox Studio (MCP)', label: 'Change scripts', note: 'Studio\'s Undo can take it back', usual: 'checked', danger: 'Scripts that reach the internet or ask players to buy something would also be written without asking you.' },
+  'roblox.play': { group: 'Roblox Studio (MCP)', label: 'Start and stop playtests', note: 'Runs the game in Studio, only on this PC', usual: 'alone' },
+  'roblox.build': { group: 'Roblox Studio (MCP)', label: 'Build and change things in the place', note: 'Ember checks the code first', usual: 'checked', danger: 'A mistake by the AI could change many things in your place at once.', was: 'roblox.run' },
+  'roblox.delete': { group: 'Roblox Studio (MCP)', label: 'Delete things in the place', note: 'Studio\'s Undo brings them back until you close the place', usual: 'asks', danger: 'The AI could delete the wrong thing. After you close the place, Undo can\'t bring it back.', was: 'roblox.build' },
+  'roblox.insert': { group: 'Roblox Studio (MCP)', label: 'Insert things from the Creator Store', note: 'Ember looks through their scripts and switches off suspicious ones', usual: 'checked', danger: 'Things made by strangers can contain harmful scripts, and Ember\'s check can miss some.', was: 'roblox.build' },
+  'roblox.generate': { group: 'Roblox Studio (MCP)', label: 'Make things with Roblox\'s AI', note: 'Sends the description to Roblox, which may keep the result in your account', usual: 'asks', danger: 'Descriptions would go to Roblox, and results could be kept in your account, without asking you.', was: 'roblox.build' },
+  'roblox.save': { group: 'Roblox Studio (MCP)', label: 'Save the place', note: 'Replaces the last saved version. It does not publish the game', usual: 'asks', danger: 'A mistake by the AI could replace your last good version.', was: 'roblox.build' },
+  'roblox.upload': { group: 'Roblox Studio (MCP)', label: 'Upload to Roblox and change live games', note: 'Asks every time', always: true, was: 'roblox.run' },
+  'roblox.place': { group: 'Roblox Studio (MCP)', label: 'Open and close places', note: 'Asks every time. Changes that were not saved could be lost', always: true, was: 'roblox.run' },
+  'roblox.run': { group: 'Roblox Studio (MCP)', label: 'Code Ember can\'t check, plugins and unknown tools', note: 'Asks every time', always: true },
+} as const satisfies Record<string, OpInfo>;
 export type Op = keyof typeof OPS;
+export const infoOf = (op: Op): OpInfo => OPS[op];
+
+// The rule that counts for an action. The guard and the settings page both use this one.
+export function ruleOf(rules: Permissions['rules'], op: Op): Rule {
+  const own = rules[op];
+  if (own) return own;
+  const { was, always } = infoOf(op);
+  const wider = was ? ruleOf(rules, was as Op) : 'mode';
+  return wider === 'off' || (wider === 'ask' && !always) ? wider : 'mode'; // an "allow" is never passed on
+}
+
+// What happens when the AI wants to do something, for showing it to the user. `strict` is a tool
+// that carries a high risk, so it asks whatever the rule is.
+export type Standing = 'alone' | 'checked' | 'asks' | 'never';
+export function standing(p: Pick<Permissions, 'mode' | 'rules'>, op: Op, strict = false): Standing {
+  const rule = ruleOf(p.rules, op);
+  const { always, usual = 'asks' } = infoOf(op);
+  if (rule === 'off') return 'never';
+  if (strict || always || p.mode === 'ask' || rule === 'ask') return 'asks';
+  if (rule === 'allow') return usual === 'asks' ? 'alone' : usual;
+  return p.mode === 'restricted' ? 'asks' : usual;
+}
+
+// Actions that would now run without asking, although something can go wrong. The core saves them
+// only together with the user's word that they accept it.
+export const newlyRisky = (before: Permissions['rules'], next: Permissions['rules']): Op[] =>
+  (Object.keys(OPS) as Op[]).filter((op) => infoOf(op).danger && next[op] === 'allow' && before[op] !== 'allow');
 
 export interface Workspace { path: string; write: boolean }
 export interface Trusted { script: string; reason: string; at: number }
