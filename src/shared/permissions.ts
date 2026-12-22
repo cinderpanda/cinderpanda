@@ -25,6 +25,8 @@ export const OPS = {
   'system.read': { group: 'This PC', label: 'Look at system information', note: 'Windows version, memory, installed apps, running programs' },
   'system.change': { group: 'This PC', label: 'Change Windows settings', note: 'Asks every time', always: true },
   software: { group: 'This PC', label: 'Install or remove programs', note: 'Asks every time', always: true },
+  'remote.see': { group: 'Remote Control', label: 'See open windows and what is in them', note: 'Only names, texts and buttons. Never what is in a password field' },
+  'remote.control': { group: 'Remote Control', label: 'Control windows, mouse and keyboard', note: 'Shows you the whole plan first. Risky steps always ask', usual: 'asks', danger: 'The AI could click and type in your programs without showing you the plan first. Only risky steps, such as deleting or sending, would still ask.' },
   network: { group: 'This PC', label: 'Scripts that use the internet', note: 'The browser has its own settings' },
   'browser.open': { group: 'Browser', label: 'Open websites and search', note: 'Addresses on your own network ask first' },
   'browser.read': { group: 'Browser', label: 'Read pages and take screenshots', note: '' },

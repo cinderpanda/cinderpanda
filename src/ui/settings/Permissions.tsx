@@ -44,7 +44,7 @@ function RiskDialog({ op, onClose, onAccept }: { op: Op; onClose(): void; onAcce
       <div id="risk-text">
         <p><b>{t(OPS[op].label)}</b></p>
         <p>{t(infoOf(op).danger!)}</p>
-        <p>{t('Extra permissions can lead to harmful or unwanted actions in Roblox Studio. The AI makes mistakes, and texts in a place or a model can mislead it.')}</p>
+        {OPS[op].group === ROBLOX && <p>{t('Extra permissions can lead to harmful or unwanted actions in Roblox Studio. The AI makes mistakes, and texts in a place or a model can mislead it.')}</p>}
       </div>
       <label className="sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{t('I understand the risk and want to allow this')}</label>
       <div className="row end"><button onClick={onClose}>{t('Cancel')}</button><button className="danger" disabled={!sure} onClick={onAccept}>{t('Allow')}</button></div>

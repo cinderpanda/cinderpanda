@@ -15,6 +15,7 @@ import { Vault } from './vault.ts';
 import { Background } from './background.ts';
 import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
 import { print } from './print.ts';
+import { RemoteView } from './remote.ts';
 import { bringOver } from './move.ts';
 import { FIRST_NAME } from '../shared/first-name.ts';
 
@@ -76,6 +77,7 @@ function startCore() {
     relays.clear();
     if (quitting) return;
     background.now({ tasks: [], jobs: [] });
+    remote.end();
     startCore();
     void ready.then(() => toWindow({ type: 'core-restarted' }));
   });
@@ -117,6 +119,7 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
     let result: unknown;
     if (kind === 'browser') result = await browser.run(op, params, abort.signal);
     else if (kind === 'key') result = await vault.open(String(params.id));
+    else if (kind === 'remote') result = await remote.run(op, params);
     else if (kind === 'print') result = await print(String(params.html), { landscape: !!params.options?.landscape }, abort.signal);
     else if (kind === 'picture') result = combine(params.pictures, params.sheet);
     else if (kind === 'clipboard' && op === 'read') result = await clipboard.readText();
@@ -186,14 +189,16 @@ async function copyRelay(taskId: string, fresh: boolean): Promise<string> {
 // The few texts this process shows itself. The interface sends them in the chosen language.
 const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your clipboard. Paste it into the same chat.', folder: 'Choose a folder', font: 'Choose a font', fonts: 'Fonts', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all',
   trayOpen: 'Open Cinderpanda', trayBusy: 'Working', trayIdle: 'Nothing is running', trayStop: 'Stop all work', trayQuit: 'Quit', trayQuitBusy: 'Stop all work and quit',
-  trayHidden: 'Cinderpanda goes on here', trayHiddenBody: 'You find it next to the clock. Click the panda to open the window again.' };
+  trayHidden: 'Cinderpanda goes on here', trayHiddenBody: 'You find it next to the clock. Click the panda to open the window again.',
+  remoteBar: '{0} is controlling this PC', remoteStep: 'Step {0} of {1}', remoteStop: 'Stop' };
 export type Words = typeof words;
 
 const background = new Background({
   icon: iconOf(root), words, window: () => win, quitting: () => quitting, notify,
   stop: () => { callCore('stopWork').catch(console.error); }, quit: () => app.quit(),
 });
-if (testing) Object.assign(globalThis, { cinderpandaBackground: background });
+const remote = new RemoteView({ words, stop: (taskId) => { callCore('cancel', { taskId }).catch(console.error); } });
+if (testing) Object.assign(globalThis, { cinderpandaBackground: background, cinderpandaRemote: remote });
 
 function notify(title: string, body: string) {
   if (!win || win.isFocused() || !Notification.isSupported() || testing) return;
@@ -305,6 +310,7 @@ function createWindow() {
   win.removeMenu();
   dress(win, root);
   background.attach(win);
+  win.on('closed', () => remote.end());
   win.once('ready-to-show', () => win?.show());
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {

@@ -162,6 +162,7 @@ main { container: main / inline-size; position: relative; display: flex; flex-di
 .card-note { margin-top: -.5rem; color: var(--soft); }
 .card-small { color: var(--soft); font-size: .9rem; }
 .preview { max-height: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-steps { padding-left: 2.6rem; list-style: decimal; display: grid; gap: .35rem; } .plan-steps li::marker { color: var(--soft); }
 .preview .add { color: var(--good); } .preview .del { color: var(--bad); }
 .warnings { display: grid; gap: .35rem; }
 .warnings li { display: flex; gap: .5rem; color: var(--bad); } .warnings svg { margin-top: .2rem; }

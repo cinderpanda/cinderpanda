@@ -54,6 +54,6 @@ test('fields, limits and tool groups are the ones in the guide', () => {
   assert.equal(parseSkill(`Hello\n${EXAMPLE_SKILL}`, true), undefined, 'the first line has to be three hyphens');
   assert.ok(change('\ntriggers: meeting notes, minutes', ''), 'triggers are optional');
   assert.equal(parseSkill(EXAMPLE_SKILL + 'x'.repeat(MAX_SKILL_TEXT), true)!.text.length, MAX_SKILL_TEXT);
-  const used = new Set(readdirSync('skills').map((d) => /^connection: (.+)$/m.exec(readFileSync(join('skills', d, 'SKILL.md'), 'utf8'))?.[1]?.trim()));
+  const used = new Set(['skills', 'market/skills'].flatMap((at) => readdirSync(at).map((d) => join(at, d, 'SKILL.md'))).map((f) => /^connection: (.+)$/m.exec(readFileSync(f, 'utf8'))?.[1]?.trim()));
   assert.deepEqual([...used].filter(Boolean).sort(), [...SKILL_CONNECTIONS]);
 });

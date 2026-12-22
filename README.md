@@ -50,6 +50,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Cinderpanda\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
+| Remote Control | `src/core/remote/` (`judge.ts` holds the rules, `script.ts` the Windows part), cursor and bar in `src/main/remote.ts`, the skill in `market/skills/remote-control`. See below |
 | Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
 | System prompt | `src/core/prompts.ts`, setting on `src/ui/settings/Models.tsx`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
@@ -207,10 +208,10 @@ Approving a skill is work for a person. Look at the folder first, then add it:
 ```
 node scripts/approve-skill.mjs <folder>                             checks the files and shows all of the text
 node scripts/approve-skill.mjs <folder> --approve ["review note"]   lists it, or a new version of it
-node scripts/approve-skill.mjs --remove <name>                      takes it off the list
+node scripts/approve-skill.mjs --remove <name>                      takes it off the list and deletes its folder in market/skills
 ```
 
-The check only says that the files are complete and well formed, never that a skill is safe. A changed skill needs a new version number.
+The check only says that the files are complete and well formed, never that a skill is safe. A changed skill needs a new version number. SKILL.md can also have a `title` (the name with spaces and capitals) and a `category` (the list is in `src/shared/skills.ts`).
 
 **Unverified skills** come from a GitHub link the user gives, and have their own page in the marketplace. Everything from there is untrusted, and each step is separate:
 
@@ -218,7 +219,17 @@ The check only says that the files are complete and well formed, never that a sk
 2. **Install.** Only after a second accepted warning. Copies exactly the files that were shown.
 3. **Use.** Off until the user switches it on, like every skill of their own. The guard decides about each action as always.
 
-The core refuses the first two steps without the user's word, whatever the window does. A listing is gone when Cinderpanda closes. An installed skill keeps its warning for good, and can't take the name of a built-in or a reviewed one.
+The core refuses the first two steps without the user's word, whatever the window does. A listing is gone when Cinderpanda closes. An installed skill keeps its warning for good, and can't take the name of a built-in or a reviewed one. It also can't name Cinderpanda as its author or bring the tools of Remote Control.
+
+## Remote Control
+
+A verified skill in the marketplace. Switching it on shows a warning, and the core refuses without it. It brings two tools: `look_at_pc` reads windows through Windows' own description of them (UI Automation), `control_pc` takes a whole plan of up to 25 steps.
+
+- **One yes per plan.** The approval card lists every step in full. "Don't ask again in this conversation" and the permission "Control windows, mouse and keyboard" let ordinary plans run by themselves. Risky steps always ask: buttons such as Delete, Send or Install, Windows settings, password managers, Enter in chat programs, typing where it can start programs, and closing a window the AI has not worked in.
+- **Checked before you are asked.** The names in a plan are looked up in the real window first. A wrong name, a missing choice or a field left empty goes back to the model, so you only see plans that fit. This reads the window only if your permissions let the model look without asking, and never in a password manager.
+- **Judged twice.** Each step is judged when the plan is made, and again right before it runs, with the real window and button. If that is riskier than what was approved, the plan stops there. A click or a key goes through only if the right window is really in front and under the cursor.
+- **Never:** Cinderpanda's own window, password fields, typing in terminals, clicking in Windows Security, windows that run as administrator.
+- **Seen and stopped.** A cursor with the model's name shows where it works. The bar's Stop button and Ctrl+Alt+Esc end it at once. If the cursor can't be shown, nothing is done.
 
 ## Checks
 
@@ -233,6 +244,9 @@ node test/e2e/identity.mjs [folder]    the name in Task Manager, and that keys a
 node test/e2e/move.mjs [folder]    the first start under the new name, with data from the old one
 node test/e2e/terms.mjs <folder>    the terms: first start, all languages, newer ones from a stand-in website
 node test/e2e/background.mjs <folder>  background jobs, the tray, quitting while something runs
+node test/e2e/remote.mjs <folder>    Remote Control on the real screen, in a harmless window of its own. Leave mouse and keyboard alone meanwhile
+node test/e2e/remote-tasks.mjs <model> [numbers]    19 tasks from easy to hard for a real model from Ollama, in a practice program and the calculator. 20 to 22 are Notepad, Paint and Discord. 23 with "--to=Name of a bot" really sends a message, and only there. It rejects every plan for another window. Leave mouse and keyboard alone meanwhile
+node test/e2e/remote-places.mjs    whether the cursor of Remote Control points at the real place, also in old programs on a scaled screen
 node test/e2e/versions.mjs <folder>    editing a message, regenerating, going through versions
 node test/e2e/welcome.mjs <folder>    first start, choosing a theme, tour, showing it again
 node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-off text
@@ -270,7 +284,10 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The new Roblox Studio work was tried with a stand-in for Studio and qwen3.5:9b ("lay 100 oranges next to me" in Polish worked five times out of five) and qwen3.5:4b once. In a real Studio only looking, searching the store and running harmless code was tried. Inserting, changing scripts, moving objects and playtests there were not.
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
-- The marketplace is empty until the first skill is reviewed and approved. New skills arrive only with a new version of Cinderpanda.
+- Remote Control was tried on one PC with one screen at 125%, in two test windows, the Windows calculator, Notepad, Paint and Discord (one task each, and one message to a bot in Discord), with qwen3.5:9b (23 tasks) and qwen3.5:4b (8 of them). The models still make mistakes: about one task in four went wrong in the long run before the last fixes, mostly because the model planned something else than was asked. Not tried: several screens, other everyday programs, cloud models. It can't see pictures, so it can't use games and programs that don't describe their buttons to Windows.
+- The words that make a button risky are a list in several languages. A dangerous button with an unusual name asks only as part of the normal plan. The rule about editors and chat programs goes by the names of known programs.
+- Remote Control is listed as verified, but its text was written and tried by an AI. A person still has to read it before the app is published.
+- New skills arrive only with a new version of Cinderpanda.
 - The guide says that illegal skills and their authors are banned. That is a rule so far, not a function: Cinderpanda can take a skill off its own list with a new version, but it has no list of banned skills or authors, and can't stop a skill from GitHub or remove an installed one.
 - Skills can't be submitted yet. The guide page about submission and review describes a plan. Whether it will run through GitHub or a website is not decided.
 - Your own MCP servers can't be added yet. Roblox Studio is the only one.

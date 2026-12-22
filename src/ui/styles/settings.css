@@ -199,6 +199,8 @@ summary:hover { color: var(--text); }
 .market-ops small { color: var(--soft); text-align: right; }
 .market-text { margin-top: .5rem; padding: .7rem .9rem; border-radius: var(--r); background: var(--sunken); font: .9rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .market .unverified .model-name svg { color: var(--bad); }
+.market .by { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; } .market .by > span:first-child { overflow: hidden; text-overflow: ellipsis; } .market .mark { display: inline-flex; flex: none; color: var(--good); } .market .model-row.on .mark { color: inherit; }
+.market-tags { display: flex; flex-wrap: wrap; gap: .4rem; } .market-tags span { padding: .1rem .6rem; border: 1px solid var(--line); border-radius: 99px; color: var(--soft); font-size: .88rem; }
 .unverified-banner { flex: none; margin-bottom: .6rem; padding: .85rem 1rem; border: 2px solid var(--bad); border-radius: var(--r); background: var(--bad-wash); color: var(--on-bad-wash); }
 .market .unverified-banner h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; margin: 0 0 .5rem; color: inherit; font-size: 1.08rem; font-weight: 700; }
 .unverified-banner h4 svg { flex: none; } .unverified-banner h4 span + span { flex-basis: 100%; }

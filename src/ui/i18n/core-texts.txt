@@ -657,3 +657,57 @@ Stopping job {0}
 Cinderpanda wants to run this PowerShell script in the background. The line above is the model's own description.
 It runs with your Windows rights, beside the chat, until it ends, you stop it, or Cinderpanda is closed. Read it, and reject it if anything looks odd.
 {0} background jobs are running already. Wait until one ends, or run this without background.
+Open {0}
+Click {0} in {1}
+Double-click {0} in {1}
+Right-click {0} in {1}
+In {0}, set {1} to: {2}
+In {0}, empty {1}
+In {0}, type into {1}: {2}
+In {0}, type: {1}
+In {0}, press {1}
+Press {0}
+Scroll up in {0}
+Scroll down in {0}
+Wait a moment
+Bring {0} to the front
+Minimize {0}
+Maximize {0}
+Close {0}
+Controlling the PC: {0}
+Looking at the open windows
+Looking at {0}
+Open windows
+Don't ask again in this conversation, except for risky steps
+It uses the mouse and keyboard in other programs.
+Cinderpanda wants to look at the open windows on your PC.
+Cinderpanda wants to read what is in this window.
+Cinderpanda wants to do this on your PC.
+Cinderpanda wants to do all of this on your PC, one after the other.
+You see a cursor with the name of the AI while it works.
+Stop it at any time with the bar on your screen or with Ctrl+Alt+Esc.
+This program keeps passwords.
+The model would see what is in its window.
+Cinderpanda never controls its own window, so no model can press its Approve buttons or change your permissions.
+This window runs as administrator.
+The AI has not worked in this window before.
+Unsaved work in it could be lost.
+Windows doesn't let other programs control it.
+This is a field for a password.
+The user types it, never the model.
+This is Windows Security.
+Only the user changes what protects this PC.
+What is typed in a terminal runs without Cinderpanda's checks.
+A button with this name often can't be taken back.
+This changes how Windows works.
+Text like this can start a program.
+This program can run what is typed into it.
+This can start a program or open a file.
+This deletes files.
+Keys with the Windows key can start or change anything.
+This can send a message in your name.
+This skill lets the AI control your PC.
+Read the warning and accept it first.
+Only verified skills and your own can control the PC.
+Remove the connection remote-control from SKILL.md.
+Only skills from Cinderpanda itself may name Cinderpanda as their author.

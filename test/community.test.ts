@@ -13,7 +13,7 @@ type Files = Record<string, string | Buffer | { data: string; type?: string; siz
 interface Fake { base: string; asked: string[]; twist: Record<string, (req: unknown, res: import('node:http').ServerResponse) => void>; commitOf(r: string): string; close(): void }
 const file = './fixtures/fake-github.mjs';
 const { fakeGitHub } = (await import(file)) as { fakeGitHub(repos: Record<string, Files>): Promise<Fake> };
-const good = () => Object.fromEntries(readPackage('test/fixtures/market/meeting-notes')) as Record<string, Buffer>;
+const good = () => { const all = Object.fromEntries(readPackage('test/fixtures/market/meeting-notes')) as Record<string, Buffer>; return { ...all, 'SKILL.md': Buffer.from(all['SKILL.md']!.toString('utf8').replace('Cinderpanda tests', 'Ann')) } as Record<string, Buffer>; };
 const SKILL = good()['SKILL.md']!.toString('utf8');
 const URL1 = 'https://github.com/ann/notes';
 const NAME = 'meeting-notes';
@@ -48,6 +48,14 @@ test('only links to a repository or a folder on github.com are taken', () => {
     ['https://github.com/ann/notes/blob/main/SKILL.md', /not to a file/], ['https://github.com/ann/notes/tree/main/%2e%2e%2fx', /not to a file/], ['https://github.com/ann/notes/tree/main/a%00b', /not to a file/], ['https://github.com/ann/notes/issues', /not to a file/],
   ] as const) assert.throws(() => placeOf(link), why, link);
   assert.deepEqual(GITHUB, { api: { base: 'https://api.github.com', local: false }, raw: { base: 'https://raw.githubusercontent.com', local: false } });
+});
+
+test('an unverified skill can\'t control the PC or pretend to be from Cinderpanda', async () => {
+  const own = good();
+  const change = (a: string, b: string) => ({ ...own, 'SKILL.md': String(own['SKILL.md']).replace(new RegExp(`${a}: .*`), `${a}: ${b}`) });
+  const { c } = await setup({ 'ann/one': change('connection', 'remote-control'), 'ann/two': change('author', 'The \uff23inderpanda Team') });
+  assert.match((await c.check('https://github.com/ann/one', true)).problems.join(), /own can control the PC/);
+  assert.match((await c.check('https://github.com/ann/two', true)).problems.join(), /may name Cinderpanda/);
 });
 
 test('without the accepted warning nothing is asked, loaded or installed', async () => {
@@ -119,7 +127,7 @@ test('it can\'t take the name of a built-in, a reviewed or the user\'s own skill
 
 test('every problem with the files is named, and nothing gets listed', async () => {
   const { 'LICENSE': _no, ...rest } = good();
-  const { c, repos } = await setup({ 'ann/notes': { ...rest, 'SKILL.md': SKILL.replace('version: 1.0.0\n', '').replace('author: Cinderpanda tests', 'author: \u202eabc') }, 'ann/empty': { 'main.py': 'x' }, 'ann/deep': Object.fromEntries(Object.entries(good()).map(([k, v]) => [`skills/one/${k}`, v])) });
+  const { c, repos } = await setup({ 'ann/notes': { ...rest, 'SKILL.md': SKILL.replace('version: 1.0.0\n', '').replace('author: Ann', 'author: \u202eabc') }, 'ann/empty': { 'main.py': 'x' }, 'ann/deep': Object.fromEntries(Object.entries(good()).map(([k, v]) => [`skills/one/${k}`, v])) });
   const said = await c.check(URL1, true);
   assert.equal(said.id, undefined);
   for (const p of [/^LICENSE is missing/, /^version in SKILL\.md/, /^SKILL\.md contains invisible/]) assert.ok(said.problems.some((x) => p.test(x)), `${p}: ${said.problems}`);

@@ -13,6 +13,7 @@ const shots = process.argv[2];
 mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-community-'));
 const sample = Object.fromEntries(readdirSync('test/fixtures/market/meeting-notes').map((f) => [f, readFileSync(join('test/fixtures/market/meeting-notes', f))]));
+sample['SKILL.md'] = Buffer.from(sample['SKILL.md'].toString('utf8').replace('Cinderpanda tests', 'Ann')); // nobody else may use the name Cinderpanda
 const { LICENSE: _none, ...unfinished } = sample;
 const repos = { 'ann/notes': { ...sample, 'install.ps1': 'harm' }, 'ann/unfinished': { ...unfinished, 'SKILL.md': sample['SKILL.md'].toString('utf8').replace('version: 1.0.0\n', '') } };
 const github = await fakeGitHub(repos);

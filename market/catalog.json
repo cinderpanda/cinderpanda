@@ -1,4 +1,15 @@
 {
   "format": 1,
-  "skills": []
+  "skills": [
+    {
+      "name": "remote-control",
+      "version": "1.0.0",
+      "reviewedAt": "2026-12-22",
+      "files": {
+        "LICENSE": "d1d0bfd74c2dfe3fdc29d757d9b3477e6628ceb44b37d905bb6750c420178613",
+        "README.md": "4b9df3bf50baad91470861667aaa494cf89409cdc18e241e82db851040874a41",
+        "SKILL.md": "ed8cdb1e04f00422ef99a2a6f882bea592d027a61b07efc0c75e3e46c0b7d119"
+      }
+    }
+  ]
 }

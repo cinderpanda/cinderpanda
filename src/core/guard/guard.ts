@@ -67,7 +67,7 @@ export class Guard {
     const undo = ops.some((o) => o.undo === 'no') ? 'no' : ops.some((o) => o.undo === 'partly') ? 'partly' : ops.some((o) => o.undo === 'yes') ? 'yes' : undefined;
     return {
       decision, risk: blocked.length ? worst(blocked.map((b) => b.risk)) : risk, undo, grantable, trustable,
-      reasons: remembered ? ['You allowed this before'] : [...new Set(reasons.map((j) => j.reason).filter(Boolean))],
+      reasons: remembered && decision === 'allow' ? ['You allowed this before'] : [...new Set(reasons.map((j) => j.reason).filter(Boolean))],
       targets: [...new Set(ops.flatMap((o) => o.path ?? o.target ?? []))],
       instead: ops.find((o, i) => judged[i].decision === 'block' && o.instead)?.instead,
       eligible: blocked.length > 0 && blocked.every((b) => b.eligible),

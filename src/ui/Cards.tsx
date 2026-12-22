@@ -25,14 +25,14 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
         <span className={`risk ${a.risk}`}><ShieldAlert size={14} />{t(RISK_LABEL[a.risk])}</span>
       </header>
       <p className="card-note">{tc(a.note)}</p>
-      <div className="code">
+      {a.previewKind === 'steps' ? <ol className="preview plan-steps">{a.preview.split('\n').map((l, i) => <li key={i}>{tc(l)}</li>)}</ol> : <div className="code">
         <CopyButton text={a.preview} />
         <pre className="preview">
           {a.previewKind === 'diff'
             ? a.preview.split('\n').map((l, i) => <span key={i} className={l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : ''}>{`${l}\n`}</span>)
             : a.preview}
         </pre>
-      </div>
+      </div>}
       {a.facts?.map((f) => <p key={f} className="card-small">{tc(f)}</p>)}
       <dl className="facts">
         <dt>{t('Why it asks')}</dt><dd>{a.reasons.length ? a.reasons.map((r) => <p key={r}>{tc(r)}</p>) : t('You want to be asked about this.')}</dd>
@@ -49,7 +49,7 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
       )}
       {restricted && <label className="sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{t('I understand that the model will see this')}</label>}
       <div className="row">
-        <button className="primary" disabled={locked} onClick={() => decide('once')}>{t('Approve once')}</button>
+        <button className="primary" disabled={locked} onClick={() => decide('once')}>{a.previewKind === 'steps' ? t('Approve this plan') : t('Approve once')}</button>
         <button disabled={busy} onClick={() => decide('deny')}>{t('Reject')}</button>
         <button className="quiet" disabled={busy} onClick={() => act(api('cancel', { taskId: a.taskId }))}>{t('Cancel task')}</button>
         <button className="quiet push" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? t('Hide details') : t('View details')}</button>

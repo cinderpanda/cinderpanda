@@ -90,6 +90,8 @@ const SMALL_ROOM = 12_000; // tokens. Below this, a model gets short instruction
 
 const CHECK = `Before the user sees this answer, check it once. Compare every claim in it with the tool results above. If something important was never confirmed and a tool can confirm it, use the tool now. If the answer holds, reply with the single word CHECKED. If not, write the complete corrected answer, without mentioning this check.`;
 // Small models like to repeat the answer and add the word. It must never reach the user.
+const PC_STEP = /^Controlling the PC: /;
+const atPc = (task: Task) => task.steps.some((s) => s.callId && PC_STEP.test(s.title)) && !task.steps.some((s) => s.callId && s.kind === 'roblox');
 const HOLDS = /\s*[*_"'`([]*\bCHECKED\b\W*$/;
 
 // "I will check that now", and then nothing. Only short texts at the start of a task are looked at.
@@ -351,7 +353,7 @@ export class Gloss {
         unproven = true;
         this.step(run, 'note', 'Asked the model to really do what it reported', 'ok');
         this.remember(run, turn, turn.text);
-        this.systemNote(run, `You say that something was changed, but in this task no tool has changed anything, so it is not done. ${task.steps.some((s) => s.kind === 'roblox') ? 'Do the next step now with the right roblox_ tool: insert the asset, build with Luau, or write the script' : run.tools.some((t) => t.name === 'change_document') ? 'Do it now with the right tool for this kind of file' : run.tools.some((t) => t.name === 'edit_file') ? 'Do it now with edit_file or write_file' : 'Do it now with the right tool'}, then answer again. If nothing had to be changed, say so plainly.`);
+        this.systemNote(run, `You say that something was changed, but in this task no tool has changed anything, so it is not done. ${task.steps.some((s) => s.kind === 'roblox') ? 'Do the next step now with the right roblox_ tool: insert the asset, build with Luau, or write the script' : task.steps.some((s) => s.callId && /^Looking at /.test(s.title)) && run.tools.some((t) => t.name === 'control_pc') ? 'Do it now with control_pc, all steps in one plan' : run.tools.some((t) => t.name === 'change_document') ? 'Do it now with the right tool for this kind of file' : run.tools.some((t) => t.name === 'edit_file') ? 'Do it now with edit_file or write_file' : 'Do it now with the right tool'}, then answer again. If nothing had to be changed, say so plainly.`);
         continue;
       }
       if (!limit && !promised && !partial && this.onlyPromises(run, turn.text)) {
@@ -371,12 +373,13 @@ export class Gloss {
       let answer = (partial + turn.text).trim();
       // Work in Studio takes several steps, and small models like to stop after one and tell the rest.
       // So they see what was asked next to what really ran, until that changes nothing any more.
-      if (!limit && !partial && answer && looks < 4 && lookedAt !== run.changes && this.halfBuilt(run)) {
+      if (!limit && !partial && answer && looks < (atPc(task) ? 2 : 4) && lookedAt !== run.changes && this.halfBuilt(run)) {
         looks++; lookedAt = run.changes; checked = true;
         before = answer.replace(HOLDS, '') || before;
-        const done = task.steps.filter((x) => x.kind === 'roblox' && x.callId && x.status === 'ok' && STUDIO_CHANGES.test(x.title)).map((x) => `- ${x.title}`);
+        const pc = atPc(task);
+        const done = pc ? task.steps.filter((x) => PC_STEP.test(x.title)).flatMap((x) => (x.output ?? '').split('\n').filter((l) => /^\d+\. done: /.test(l)).map((l) => `- ${l.replace(/^\d+\. done: /, '')}`)) : task.steps.filter((x) => x.kind === 'roblox' && x.callId && x.status === 'ok' && STUDIO_CHANGES.test(x.title)).map((x) => `- ${x.title}`);
         this.remember(run, turn, turn.text);
-        this.systemNote(run, `The user asked: "${clip(task.notes?.goal ?? '', 600)}"\nWhat really changed in Studio: ${done.length ? `\n${done.slice(-8).join('\n')}` : 'nothing yet'}\nIs every part of the request there now? If something is missing, do the next step right now with a tool. Don't announce it and don't ask whether you should. If all of it is done, or only the user can decide how to go on, reply with the single word CHECKED.`);
+        this.systemNote(run, `The user asked: "${clip(task.notes?.goal ?? '', 600)}"\nWhat really ${pc ? 'was done on the PC' : 'changed in Studio'}: ${done.length ? `\n${done.slice(-(pc ? 16 : 8)).join('\n')}` : 'nothing yet'}\n${pc ? 'What is not in this list did not happen, also if you said so.\n' : ''}Is every part of the request there now? If something is missing, do the next step right now with a tool. Don't announce it and don't ask whether you should. If all of it is done, or only the user can decide how to go on, reply with the single word CHECKED.`);
         continue;
       }
       if (unproven && this.claimsTooMuch(run, answer)) this.step(run, 'note', 'Careful: nothing was changed in this task, whatever the answer says', 'failed');
@@ -385,7 +388,7 @@ export class Gloss {
         // It often thought the answer and then forgot to write it, so it is asked again without thinking.
         if (++nudged > 2) throw new Error('The model finished without giving an answer.');
         run.calm = true;
-        this.systemNote(run, `You ended without writing anything. ${run.used ? 'Tell the user in one to three sentences what was done and what the result is' : 'Give the user your final answer now'}, in the language of the user.`);
+        this.systemNote(run, `You ended without writing anything. ${run.changes ? 'Tell the user in one to three sentences what was done and what the result is' : run.used && /[?？]\s*$/.test(task.notes?.goal ?? '') ? 'You looked, so answer the question of the user now. Change nothing' : run.used ? 'So far you only looked, nothing was changed. If the user asked for something to be done, do it now with the right tool. If they only wanted to know something, give the answer' : 'Give the user your final answer now'}, in the language of the user.`);
         continue;
       }
       // The two highest modes look at their own answer once more, if tools were needed to get there.
@@ -416,7 +419,7 @@ export class Gloss {
 
   private halfBuilt(run: Run): boolean {
     const { task } = run;
-    if (!run.tools.length || this.requireProvider(task.provider).kind !== 'local' || !task.steps.some((s) => s.kind === 'roblox' && s.callId)) return false;
+    if (!run.tools.length || this.requireProvider(task.provider).kind !== 'local' || !(atPc(task) || task.steps.some((s) => s.kind === 'roblox' && s.callId))) return false;
     if (task.steps.some((s) => s.status === 'denied' || s.status === 'blocked')) return false; // the user said no
     return run.changes > 0 || !/[?？]\s*$/.test(task.notes?.goal ?? ''); // a question needs no change
   }
@@ -430,6 +433,8 @@ export class Gloss {
       return !studio.some((s) => s.status === 'ok' && STUDIO_CHANGES.test(s.title)) && !text.includes('?') && !text.includes('```') && (CLAIMS.test(text) || /^Searching the Creator Store/.test(studio.at(-1)!.title));
     }
     if (!run.tools.length || run.changes || task.steps.some((s) => s.status === 'ok' && /^(Creating|Replacing|Editing) /.test(s.title)) || this.requireProvider(task.provider).kind === 'relay') return false;
+    // Looking at a window and then telling what was done in it.
+    if (task.steps.some((s) => s.callId && s.status === 'ok' && /^Looking at (?!the page)/.test(s.title)) && run.tools.some((t) => t.name === 'control_pc') && CLAIMS.test(text)) return true;
     // Code in the answer itself is something to show for it. And it has to be about files at all.
     return !text.includes('```') && CLAIMS.test(text) && (/\w\.[a-z][a-z0-9]{0,5}\b/i.test(text) || !!this.deps.files?.(task.conversationId, 1e6));
   }
@@ -700,7 +705,7 @@ export class Gloss {
     let plan: Plan;
     let args: Args;
     try {
-      if (!tool) throw new ToolError(`There is no tool called "${call.name}". Available: ${run.tools.map((t) => t.name).join(', ')}.`);
+      if (!tool) throw new ToolError(`There is no tool called "${call.name}".${run.tools.some((t) => t.name === 'use_skill' && t.params.name?.description.split(/[ ,]+/).includes(call.name)) ? ` It is a skill: load it with use_skill first, and its tools come with it.` : ''} Available: ${run.tools.map((t) => t.name).join(', ')}.`);
       args = validateArgs(tool, call.args);
       if (repeated) throw new ToolError('You already ran this exact request several times. Use the earlier result or try something else.');
       const before = tool.name === PLAN_TOOL ? undefined : run.seen.get(signature(call));
@@ -744,7 +749,7 @@ export class Gloss {
     } else if (verdict && !record('allowed', 'running')) return { text: 'Error: this request was already handled once.' };
 
     this.setState(run, 'EXECUTING_TOOL');
-    const changes = !!plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read')));
+    const changes = !!plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read') && o.op !== 'remote.see'));
     if (changes) { noteChange(run.task.notes!, step.title); store.saveTask(run.task); }
     step.status = 'running';
     store.saveStep(step); // saved before running, so a crash can never hide that it started

@@ -15,6 +15,7 @@ import { MemoryPage } from './Memory.tsx';
 import { Models } from './Models.tsx';
 import { PermissionsPage } from './Permissions.tsx';
 import { Switch } from './Switch.tsx';
+import { UseSkill } from './UseSkill.tsx';
 import { TermsPart } from '../Terms.tsx';
 
 export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections' | 'market';
@@ -157,7 +158,7 @@ function Connections({ settings, permissions, onMarket, onSave, onError }: PageP
           <b>{s.name}</b><p>{s.custom ? s.description : tc(s.description)}</p>
           {s.custom && (
             <>
-              <Switch label={t('Use this skill')} note={s.unverified ? t('Unverified, from {0}. Nobody has checked it for Cinderpanda. It switches off when its file changes', s.unverified) : s.withdrawn ? t('From the marketplace, but taken off the list since. Better switch it off') : s.reviewed ? t('From the marketplace, verified version {0}. It switches off when its file changes', s.reviewed) : t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(() => load(false)).catch(onError); }} />
+              <UseSkill skill={s} note={s.unverified ? t('Unverified, from {0}. Nobody has checked it for Cinderpanda. It switches off when its file changes', s.unverified) : s.withdrawn ? t('From the marketplace, but taken off the list since. Better switch it off') : s.reviewed ? t('From the marketplace, verified version {0}. It switches off when its file changes', s.reviewed) : t('You added this one. Read it first: it tells the model what to do. It switches off when its file changes')} onDone={() => { void load(false); }} onError={onError} />
               <details><summary>{t('What it says')}</summary><pre>{s.text}</pre></details>
             </>
           )}

@@ -152,7 +152,7 @@ export interface Approval {
   title: string;
   note: string; // one sentence about what is being asked
   preview: string;
-  previewKind: 'script' | 'text' | 'diff';
+  previewKind: 'script' | 'text' | 'diff' | 'steps'; // steps: one per line
   facts?: string[]; // what to know before saying yes, such as what gets lost
   caution?: string;
   // Worked out by the guard, not by the model.
@@ -255,6 +255,7 @@ export interface SkillInfo { name: string; description: string; custom: boolean;
 export interface SkillSource { id: string; url: string; commit: string; others: number; loaded: boolean } // others: files Cinderpanda did not load. loaded: its files are here to install
 export interface SkillListing {
   name: string; description: string; version: string; developer: string; license: string;
+  title?: string; category?: string; // how the name is shown, and the kind of skill
   reviewedAt?: string; notes?: string; // only reviewed ones. The notes are the reviewer's
   source?: SkillSource;
   connection?: string; ops: Op[]; // the tool group it brings, and the permissions behind it
@@ -430,7 +431,7 @@ export interface Api {
   checkRepo(p: { url: string; accepted: boolean }): { id?: string; problems: string[]; market: MarketInfo };
   installUnverified(p: { id: string; accepted: boolean }): MarketInfo;
   removeUnverified(p: { id: string }): MarketInfo;
-  useOwnSkill(p: { name: string; on: boolean }): void;
+  useOwnSkill(p: { name: string; on: boolean; accepted?: boolean }): void; // accepted: the user read the warning a skill that controls the PC needs
   connections(p: { retry?: boolean }): { connections: ConnectionStatus[]; skills: SkillInfo[] };
   fonts(): { installed: string[]; custom: CustomFont[] };
   importFont(p: { path: string }): CustomFont;

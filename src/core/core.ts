@@ -46,6 +46,8 @@ import { Moves } from './moves.ts';
 import { folderOverview, organizerTools } from './tools/organizer.ts';
 import { pcTools } from './tools/pc.ts';
 import { Viewer } from './viewer.ts';
+import { WindowsHands, type Hands } from './remote/hands.ts';
+import { remoteTools } from './remote/remote.ts';
 import { Workspace } from './workspace.ts';
 import { ToolError } from './tools/types.ts';
 
@@ -53,9 +55,9 @@ type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...
 
 const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork']);
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, host, emit: send, ollamaUrl, roblox: given, eyes }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'cinderpanda.db'));
   store.markInterrupted();
@@ -86,6 +88,13 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     if (browsing !== id && gloss.isRunning(browsing)) throw new ToolError('Another chat is using the browser right now. Wait until it is done.');
     browsing = id;
   };
+  const lastWindows = new Map<string, string>();
+  let controlling = ''; // the chat that controls the PC
+  const remote = (chat: string) => (!host.remote ? [] : remoteTools(hands, {
+    chat, dataDir, program: process.execPath, last: lastWindows, maySee: (target) => guard.check([{ op: 'remote.see', target, risk: 'low' }]).decision === 'allow', show: (op, params, signal) => host.remote!(op, params, signal),
+    task: () => { const task = store.getMessages(chat).findLast((m) => m.task)?.task; return { id: task?.id ?? '', model: task ? library.nameOf(task) : 'AI' }; },
+    claim: () => { if (controlling && controlling !== chat && gloss.isRunning(controlling)) throw new ToolError('Another chat is controlling the PC right now. Wait until it is done.'); controlling = chat; },
+  }));
   const workspace = new Workspace(store, (e) => send(e), saver(backups));
   const moves = new Moves(join(dataDir, 'moves'));
   const viewer = new Viewer((e) => send(e));
@@ -114,6 +123,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       documents: (chat) => documentTools(saver(backups), { chat, viewer, scans, attached: papers.shelf(() => store.docsOf(chat, true)), print: host.print && ((html, options, signal) => host.print!(html, options, signal)) }),
       files: () => organizerTools(moves, dataDir),
       pc: () => [...pcTools, folderOverview(dataDir)],
+      'remote-control': remote,
     },
   );
   const testPage = join(appDir, 'assets', 'browser-test.html');
@@ -299,8 +309,9 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     async checkRepo({ url, accepted }) { return { ...await community.check(url, accepted), market: marketInfo() }; },
     installUnverified({ id, accepted }) { community.install(String(id), accepted); return marketInfo(); },
     removeUnverified({ id }) { community.remove(String(id)); return marketInfo(); },
-    useOwnSkill({ name, on }) {
+    useOwnSkill({ name, on, accepted }) {
       const skill = skills.all().find((s) => s.custom && s.name === name);
+      if (on && skill?.connection === 'remote-control' && accepted !== true) throw new Error('This skill lets the AI control your PC. Read the warning and accept it first.');
       const { [name]: _old, ...rest } = store.getOwnSkills();
       store.saveOwnSkills(on && skill ? { ...rest, [name]: skill.mark } : rest);
     },
@@ -401,5 +412,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const run = api[name] as (p: never) => unknown;
     Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
   }
-  return { api, gloss, store, jobs, async close() { library.stopAll(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
+  return { api, gloss, store, jobs, async close() { library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
 }

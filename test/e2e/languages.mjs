@@ -110,7 +110,7 @@ try {
     }
     console.log(`ok ${id}`);
   }
-  for (const id of ids) if (id !== 'en') for (const x of said[id]) if (said.en.has(x) && !/How much memory is free|^fonts: [A-Z][\w-]*( [A-Z]\w*)*$|^connections: [A-Z]\w+([ /][A-Z]\w*)+$|Keep it short|Roblox Studio \(MCP\)/.test(x)) bad.push(`${id} still English, ${x}`);
+  for (const id of ids) if (id !== 'en') for (const x of said[id]) if (said.en.has(x) && !/How much memory is free|^fonts: [A-Z][\w-]*( [A-Z]\w*)*$|^connections: [A-Z]\w+([ /][A-Z]\w*)+$|Keep it short|Roblox Studio \(MCP\)|^market: remote control, control my pc/.test(x)) bad.push(`${id} still English, ${x}`);
   for (const b of new Set(bad)) console.log('   look at', b);
 
   // Kept after a restart, also when Windows speaks another language.

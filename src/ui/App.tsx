@@ -169,7 +169,7 @@ export function App() {
   useEffect(() => { if (wanted) setLanguage(wanted).then(() => setWords({
     ready: t('Ready for {0}'), readyBody: t('The next message is on your clipboard. Paste it into the same chat.'), folder: t('Choose a folder'), font: t('Choose a font'), fonts: t('Fonts'),
     cut: t('Cut'), copy: t('Copy'), paste: t('Paste'), all: t('Select all'),
-    trayOpen: t('Open Cinderpanda'), trayBusy: t('Working'), trayIdle: t('Nothing is running'), trayStop: t('Stop all work'), trayQuit: t('Quit'), trayQuitBusy: t('Stop all work and quit'),
+    remoteBar: t('{0} is controlling this PC'), remoteStep: t('Step {0} of {1}'), remoteStop: t('Stop'), trayOpen: t('Open Cinderpanda'), trayBusy: t('Working'), trayIdle: t('Nothing is running'), trayStop: t('Stop all work'), trayQuit: t('Quit'), trayQuitBusy: t('Stop all work and quit'),
     trayHidden: t('Cinderpanda goes on here'), trayHiddenBody: t('You find it next to the clock. Click the panda to open the window again.'),
   })).catch(fail); }, [wanted, fail]);
   const ready = !!settings;

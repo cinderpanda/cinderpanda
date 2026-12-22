@@ -7,11 +7,12 @@ import { CATALOG, SITE_NOTES } from '../src/core/models/catalog.ts';
 import { CLOUD, detectKey, TIER_LABEL } from '../src/shared/cloud.ts';
 import { MODES, OPS, RISK_LABEL } from '../src/shared/permissions.ts';
 import { DEPTH, EFFORT_LABEL, explainDepth } from '../src/shared/thinking.ts';
+import { CATEGORIES } from '../src/shared/skills.ts';
 import { TERMS } from '../src/shared/terms.ts';
 import { MEMORY_KINDS } from '../src/shared/types.ts';
 
 const texts = new Set();
-const NAMES = new Set(['Cinderpanda', 'Ollama', 'llama.cpp', 'Roblox Studio', 'PowerShell', 'Ctrl N', 'Ultra', 'Max']); // the same in every language
+const NAMES = new Set(['Cinderpanda', 'Ollama', 'llama.cpp', 'Roblox Studio', 'PowerShell', 'Ctrl N', 'Ultra', 'Max', 'Remote Control']); // the same in every language
 export function collect() {
   const visit = (n) => {
     if (!n || typeof n !== 'object') return;
@@ -33,6 +34,8 @@ export function collect() {
   for (const x of Object.values(DEPTH)) { texts.add(x.label); texts.add(x.note); }
   for (const [d, e] of [['max', ['none', 'on']], ['none', ['on']], ['max', []]]) texts.add(explainDepth(d, e, '{0}'));
   texts.add('{0} has no level for {1}. It uses its nearest one: {2}.'); texts.add('{0} can\'t switch thinking off. It uses its lowest level: {1}.');
+  for (const c of CATEGORIES) texts.add(c);
+  for (const s of readdirSync('market/skills')) texts.add(/^description: (.*)$/m.exec(readFileSync(join('market/skills', s, 'SKILL.md'), 'utf8'))[1].trim());
   for (const s of TERMS.sections) [s.title, ...s.text].forEach((y) => texts.add(y));
   for (const c of CLOUD) if (c.note) texts.add(c.note);
   for (const k of ['a b', 'sk-ant-admin', 'sk-admin-', 'x']) texts.add(detectKey(k).problem);

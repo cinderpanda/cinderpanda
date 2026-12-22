@@ -10,7 +10,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type SkillConnection } from '../shared/skills.ts';
+import { CATEGORIES, CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type SkillConnection } from '../shared/skills.ts';
 import type { MarketInfo, SkillListing } from '../shared/types.ts';
 import { jpegSize, pngSize } from './images.ts';
 import { headOf, parseSkill, Skills, type Skill } from './skills.ts';
@@ -25,7 +25,7 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/; // names Windows keeps for i
 const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
 
 export type Package = Map<string, Buffer>;
-export type Contents = Pick<SkillListing, 'name' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
+export type Contents = Pick<SkillListing, 'name' | 'title' | 'category' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
 export interface Approval { name: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
 export interface Installed { version: string; mark: string; at: number }
 
@@ -59,6 +59,9 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
   if (!head.author || head.author.length > 80) problems.push('author in SKILL.md is missing or longer than 80 characters.');
   if (!head.license || head.license.length > 60) problems.push('license in SKILL.md is missing or longer than 60 characters.');
   if (head.connection && !(SKILL_CONNECTIONS as readonly string[]).includes(head.connection)) problems.push(`connection in SKILL.md has to be one of these: ${SKILL_CONNECTIONS.join(', ')}.`);
+  // The title is only a nicer way to write the name, so it can't pretend to be another skill.
+  if (head.title && head.title.toLowerCase().replace(/ +/g, '-') !== head.name) problems.push('title in SKILL.md has to be the name with spaces and capital letters, such as Remote Control for remote-control.');
+  if (head.category && !(CATEGORIES as readonly string[]).includes(head.category)) problems.push(`category in SKILL.md has to be one of these: ${CATEGORIES.join(', ')}.`);
   if (head.video && !videoLink(head.video)) problems.push('video in SKILL.md has to be an https link to YouTube or Vimeo.');
   const body = raw.replace(/^\ufeff?---[\s\S]*?\n---\r?\n/, '').trim();
   if (!body) problems.push('SKILL.md has no instructions.');
@@ -71,7 +74,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
   return {
     problems,
     contents: {
-      name: skill.name, description: skill.description, version: head.version!, developer: head.author!, license: head.license!,
+      name: skill.name, title: head.title || undefined, category: head.category || undefined, description: skill.description, version: head.version!, developer: head.author!, license: head.license!,
       connection: skill.connection, ops: skill.connection ? [...CONNECTION_OPS[skill.connection as SkillConnection]] : [],
       triggers: skill.triggers, text: skill.text, readme: files.get('README.md')!.toString('utf8').replace(/^\ufeff/, ''),
       preview: picture && `data:image/${picture.endsWith('.png') ? 'png' : 'jpeg'};base64,${files.get(picture)!.toString('base64')}`,

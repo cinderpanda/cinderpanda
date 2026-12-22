@@ -19,7 +19,7 @@ export function validateArgs(tool: ToolSpec, raw: Record<string, unknown>): Args
       if (spec.type === 'integer' && !Number.isInteger(n)) throw new ToolError(`${name} must be a whole number.`);
       v = n;
     } else if (spec.type === 'array' || spec.type === 'object') {
-      if (typeof v === 'string') { try { v = JSON.parse(v); } catch { throw new ToolError(`${name} must be valid JSON.`); } }
+      if (typeof v === 'string') { v = readJson(v, name); }
       if (spec.type === 'array' ? !Array.isArray(v) : typeof v !== 'object' || v === null || Array.isArray(v)) throw new ToolError(`${name} must be a JSON ${spec.type}.`);
     } else if (spec.type === 'boolean') {
       if (typeof v === 'string' && /^(true|false)$/i.test(v.trim())) v = v.trim().toLowerCase() === 'true';
@@ -28,6 +28,26 @@ export function validateArgs(tool: ToolSpec, raw: Record<string, unknown>): Args
       throw new ToolError(`${name} must be text.`);
     }
     out[name] = v;
+  }
+  return out;
+}
+
+// Small models send lists as text and forget a quote or put a real line break into a word. Only these two
+// slips are mended. What comes out goes through the same checks as everything else.
+function readJson(text: string, name: string): unknown {
+  try { return JSON.parse(text); } catch (e) {
+    try { return JSON.parse(mendJson(text)); } catch { throw new ToolError(`${name} must be valid JSON. ${(e as Error).message}`.slice(0, 300)); }
+  }
+}
+export function mendJson(text: string): string {
+  const quoted = text.replace(/([{,]\s*"\w+"\s*:\s*)(?!["{[\d\s-]|true\b|false\b|null\b)(?=[^"]*"\s*[,}])/g, '$1"');
+  let inside = false;
+  let out = '';
+  for (let i = 0; i < quoted.length; i++) {
+    const c = quoted[i]!;
+    if (inside && c === '\\') { out += c + (quoted[++i] ?? ''); continue; }
+    if (c === '"') inside = !inside;
+    out += inside && c < ' ' ? (c === '\n' ? '\\n' : c === '\t' ? '\\t' : '') : c;
   }
   return out;
 }

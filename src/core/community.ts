@@ -111,6 +111,8 @@ export class Community {
     const seen = inspect(files, this.names.builtIn());
     const all = [...problems, ...seen.problems.filter((p) => !problems.some((q) => q.split(' ')[0] === p.split(' ')[0]))];
     if (seen.contents && this.names.reviewed().has(seen.contents.name)) all.push(`There is a verified skill called ${seen.contents.name}. An unverified one can't use its name.`);
+    if (seen.contents?.connection === 'remote-control') all.push('Only verified skills and your own can control the PC. Remove the connection remote-control from SKILL.md.');
+    if (/cinder\s*panda/i.test((seen.contents?.developer ?? '').normalize('NFKC'))) all.push('Only skills from Cinderpanda itself may name Cinderpanda as their author.');
     if (all.length || !seen.contents) return { problems: all };
     const url = `https://github.com/${place.owner}/${place.repo}${place.path.length ? `/tree/${commit}/${place.path.map(encodeURIComponent).join('/')}` : ''}`;
     const id = markOf(Buffer.from(`${place.owner}/${place.repo}/${place.path.join('/')}`.toLowerCase())).slice(0, 24); // a second look at the same place replaces the first
