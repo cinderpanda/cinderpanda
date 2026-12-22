@@ -197,3 +197,22 @@ summary:hover { color: var(--text); }
 .market-ops li { display: flex; justify-content: space-between; gap: 1rem; }
 .market-ops small { color: var(--soft); text-align: right; }
 .market-text { margin-top: .5rem; padding: .7rem .9rem; border-radius: var(--r); background: var(--sunken); font: .9rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.market .unverified .model-name svg { color: var(--bad); }
+.unverified-banner { flex: none; margin-bottom: .6rem; padding: .85rem 1rem; border: 2px solid var(--bad); border-radius: var(--r); background: var(--bad-wash); color: var(--on-bad-wash); }
+.market .unverified-banner h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; margin: 0 0 .5rem; color: inherit; font-size: 1.08rem; font-weight: 700; }
+.unverified-banner h4 svg { flex: none; } .unverified-banner h4 span:first-of-type::after { content: "\2014" / ""; margin-left: .6rem; }
+.unverified-banner ul { display: grid; gap: .2rem; padding-left: 1.1rem; list-style: disc; }
+.market-source { display: grid; gap: .15rem; } .market-source a, .critical-text p { overflow-wrap: anywhere; } .market-source small { color: var(--soft); }
+.market .runtimes { align-items: center; } .market .runtimes p { flex: 1 1 14rem; }
+.market-add { display: inline-flex; align-items: center; gap: .4rem; font-size: inherit; color: inherit; }
+.market-more { padding: .9rem .7rem; } .market-more h4 { padding-left: 0; }
+.market-compare { width: 100%; max-width: 46rem; margin-top: .5rem; border-collapse: collapse; font-size: .92rem; }
+.market-compare :is(th, td) { padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; font-weight: var(--w); }
+.market-compare thead th { font-weight: 650; } .market-compare tbody th { color: var(--soft); }
+/* Beside a skill there is little room, so the name of a row goes above its two answers. */
+details .market-compare :is(table, thead, tbody) { display: block; } details .market-compare tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .8rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+details .market-compare tr > * { padding: 0; border: 0; } details .market-compare thead td { display: none; } details .market-compare tbody th { grid-column: 1 / -1; }
+.confirm.critical { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto; border: 2px solid var(--bad); }
+.critical-text { margin: .8rem 0; padding: .2rem .95rem; border-radius: var(--r); background: var(--bad-wash); } .critical .critical-text p, .critical .critical-text b { color: var(--on-bad-wash); }
+.market-link { display: grid; gap: .35rem; } .market-link input { width: 100%; min-width: 0; }
+.market-problems { margin-top: .8rem; color: var(--bad); } .market-problems p { margin: 0 0 .3rem; color: inherit; } .market-problems ul { display: grid; gap: .25rem; padding-left: 1.1rem; list-style: disc; } .market-problems li { overflow-wrap: anywhere; }

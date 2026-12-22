@@ -606,3 +606,43 @@ This list of reviewed skills needs a newer version of Ember.
 This skill is not in the marketplace, or its files are not the ones that were reviewed.
 You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.
 This skill did not come from the marketplace.
+# ---- skills from GitHub: the link and the way there
+Read and accept the warning first.
+That is not a link. It should look like https://github.com/name/repository.
+Only links that start with https://github.com/ work here.
+This link does not lead to a repository. It should look like https://github.com/name/repository.
+Use the link to the repository or to a folder in it, not to a file or another page.
+GitHub sent more than Ember accepts for a skill.
+This repository was moved or renamed. Open it in your browser and use its new link.
+Ember could not reach GitHub. Check your internet connection and try again.
+This repository is empty.
+GitHub allows only a limited number of requests an hour. Try again later.
+GitHub has a problem right now ({0}). Try again later.
+GitHub has no public repository at this address.
+GitHub has no public repository or branch at this address.
+Ember did not understand GitHub's answer.
+This folder is not in the repository.
+GitHub did not send {0}.
+GitHub sent something other than the listed {0}. Try again.
+This listing is gone. Load the skill from GitHub again.
+# ---- skills from GitHub: what is wrong with the files
+{0} is not a plain file.
+{0} is missing or empty.
+{0} is larger than {1} KB.
+{0} is not a text file in UTF-8.
+{0} contains characters that don't belong in a text.
+{0} contains invisible characters. They can hide something from a reader.
+{0} is not a picture Ember can show. It takes real PNG and JPEG files up to 1 MB.
+There may be only one preview picture.
+SKILL.md has no settings between two lines of three hyphens at its start.
+name in SKILL.md is missing or not allowed. Use a to z in lower case, numbers and hyphens, at most 64 characters.
+Ember has a skill called {0} itself. Choose another name.
+There is a verified skill called {0}. An unverified one can't use its name.
+description in SKILL.md is missing or longer than 300 characters.
+version in SKILL.md is missing or not three numbers such as 1.0.0.
+author in SKILL.md is missing or longer than 80 characters.
+license in SKILL.md is missing or longer than 60 characters.
+connection in SKILL.md has to be one of these: {0}.
+video in SKILL.md has to be an https link to YouTube or Vimeo.
+SKILL.md has no instructions.
+The instructions in SKILL.md are longer than {0} characters.

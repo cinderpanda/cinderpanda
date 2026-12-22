@@ -1,16 +1,20 @@
-// The marketplace: reviewed skills to look at, install and remove. Everything a skill's author wrote
-// is shown as plain text, so nothing in it can act or load anything.
-import { BadgeCheck, Check, Download, ExternalLink, FileText, RotateCcw, Search, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
+// The marketplace: reviewed skills to look at, install and remove, and on a page of their own the
+// unverified ones from GitHub (Community.tsx). Everything a skill's author wrote is shown as plain
+// text, so nothing in it can act or load anything.
+import { BadgeCheck, Check, Download, ExternalLink, FileText, FolderGit2, RotateCcw, Search, ShieldAlert, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { OPS, standing, type Permissions, type Standing } from '../../shared/permissions.ts';
 import type { MarketInfo, SkillListing } from '../../shared/types.ts';
 import { api } from '../bridge.ts';
 import { language, m, t } from '../i18n/index.ts';
+import { AddDialog, Compare, InstallDialog, Unverified } from './Community.tsx';
 import { Switch } from './Switch.tsx';
 
 const NOW: Record<Standing, string> = { alone: m('Runs by itself'), checked: m('Runs after a check'), asks: m('Asks first'), never: m('Never') };
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1000)).toLocaleString(language())} KB`;
 const day = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(language(), { dateStyle: 'medium' });
+
+const idOf = (s: SkillListing) => s.source?.id ?? s.name;
 
 interface Props { permissions: Permissions; onGuide(): void; onError(e: unknown): void }
 
@@ -18,32 +22,47 @@ export function Market({ permissions, onGuide, onError }: Props) {
   const [data, setData] = useState<MarketInfo>();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState('');
-  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0 }); onError(e); }); }, [onError]);
+  const [open, setOpen] = useState(false); // the unverified ones
+  const [adding, setAdding] = useState(false);
+  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0, unverified: [] }); onError(e); }); }, [onError]);
   useEffect(load, [load]);
   if (!data) return <p className="loading">{t('Opening the marketplace')}</p>;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = data.listings.filter((s) => words.every((w) => `${s.name} ${s.description} ${s.developer}`.toLowerCase().includes(w)));
-  const skill = shown.find((s) => s.name === picked) ?? shown[0];
+  const all = open ? data.unverified : data.listings;
+  const shown = all.filter((s) => words.every((w) => `${s.name} ${s.description} ${s.developer} ${s.source?.url ?? ''}`.toLowerCase().includes(w)));
+  const skill = shown.find((s) => idOf(s) === picked) ?? shown[0];
   return (
     <div className="models market">
-      <div className="models-top"><label className="search"><Search size={15} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search skills')} /></label></div>
+      <div className="models-top">
+        <label className="search"><Search size={15} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search skills')} /></label>
+        <div className="chips" role="radiogroup" aria-label={t('Which skills')}>
+          <button role="radio" aria-checked={!open} onClick={() => setOpen(false)}><BadgeCheck size={15} />{t('Verified')}</button>
+          <button role="radio" aria-checked={open} onClick={() => setOpen(true)}><TriangleAlert size={15} />{t('Not verified')}</button>
+        </div>
+      </div>
       <div className={`models-split${skill ? '' : ' alone'}`}>
         <div className="models-list">
-          {shown.length > 0 && <h4>{t('Verified skills')}</h4>}
+          {shown.length > 0 && <h4>{open ? t('From the community, not verified') : t('Verified skills')}</h4>}
           {shown.map((s) => (
-            <button key={s.name} className={`model-row${s === skill ? ' on' : ''}`} aria-current={s === skill || undefined} onClick={() => setPicked(s.name)}>
-              <span className="model-name"><BadgeCheck size={16} aria-label={t('Verified')} />{s.name}</span>
-              <small>{s.developer}</small>
+            <button key={idOf(s)} className={`model-row${s === skill ? ' on' : ''}${s.source ? ' unverified' : ''}`} aria-current={s === skill || undefined} onClick={() => setPicked(idOf(s))}>
+              <span className="model-name">{s.source ? <TriangleAlert size={16} aria-label={t('Not verified')} /> : <BadgeCheck size={16} aria-label={t('Verified')} />}{s.name}</span>
+              <small>{s.source ? s.source.url.replace(/^https:\/\/github\.com\//, '').replace(/\/tree\/[0-9a-f]{40}/, '') : s.developer}</small>
               <span className="model-side">{s.state === 'new' ? '' : s.state === 'update' ? t('Update') : s.state === 'changed' ? <TriangleAlert size={14} aria-label={t('Changed')} /> : <Check size={14} aria-label={t('Installed')} />}</span>
             </button>
           ))}
-          {!data.listings.length && <div className="market-empty"><p><b>{t('No skills here yet')}</b></p><p>{t('A skill appears here after a person has read and tested it. Until then you can make your own.')}</p><button onClick={onGuide}>{t('Create a skill')}</button></div>}
-          {data.listings.length > 0 && !shown.length && <p className="none">{t('No skill matches that.')}</p>}
-          {data.left > 0 && <p className="none" role="note">{t('Not shown: {0}. The files are not the ones that were reviewed.', data.left)}</p>}
+          {!open && !all.length && <div className="market-empty"><p><b>{t('No skills here yet')}</b></p><p>{t('A skill appears here after a person has read and tested it. Until then you can make your own.')}</p><button onClick={onGuide}>{t('Create a skill')}</button></div>}
+          {open && !all.length && <div className="market-empty"><p><b>{t('No unverified skills loaded')}</b></p><p>{t('With a link to a GitHub repository you can load a skill that nobody has checked for Ember. Do that only if you trust its author.')}</p></div>}
+          {all.length > 0 && !shown.length && <p className="none">{t('No skill matches that.')}</p>}
+          {!open && data.left > 0 && <p className="none" role="note">{t('Not shown: {0}. The files are not the ones that were reviewed.', data.left)}</p>}
+          {open && <Compare folded={all.length > 0} />}
         </div>
-        {skill && <Details key={skill.name} skill={skill} permissions={permissions} onChange={setData} onLoad={load} onError={onError} />}
+        {skill && <Details key={idOf(skill)} skill={skill} permissions={permissions} onChange={setData} onLoad={load} onError={onError} />}
       </div>
-      <footer className="runtimes"><p>{t('These skills come with Ember. Looking at them and installing them needs no internet.')}</p></footer>
+      <footer className="runtimes">
+        <p>{open ? t('Unverified skills stay in this list until you close Ember. Installed ones stay until you remove them.') : t('These skills come with Ember. Looking at them and installing them needs no internet.')}</p>
+        <button className="link market-add" onClick={() => setAdding(true)}><FolderGit2 size={14} />{t('Add from GitHub')}</button>
+      </footer>
+      {adding && <AddDialog onClose={() => setAdding(false)} onAdded={(m, id) => { setData(m); setPicked(id); setQuery(''); setOpen(true); setAdding(false); }} />}
     </div>
   );
 }
@@ -53,28 +72,46 @@ interface DetailsProps { skill: SkillListing; permissions: Permissions; onChange
 function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsProps) {
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
-  const act = (method: 'installSkill' | 'removeSkill') => { setBusy(true); setSure(false); api(method, { name: s.name }).then(onChange).catch(onError).finally(() => setBusy(false)); };
-  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Licence'), s.license], [m('Download'), t('{0}, already part of Ember', kb(s.size))], [m('Space on this PC'), kb(s.disk)]];
+  const [asking, setAsking] = useState(false);
+  const run = (work: Promise<MarketInfo>) => { setBusy(true); setSure(false); work.then(onChange).catch(onError).finally(() => setBusy(false)); };
+  const from = s.source;
+  const install = () => { if (from) setAsking(true); else run(api('installSkill', { name: s.name })); };
+  const remove = () => run(from ? api('removeUnverified', { id: from.id }) : api('removeSkill', { name: s.name }));
+  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Licence'), s.license], [m('Download'), from ? t('{0}, from GitHub', kb(s.size)) : t('{0}, already part of Ember', kb(s.size))], [m('Space on this PC'), kb(s.disk)], [m('Reacts to'), s.triggers.join(', ')]].filter(([, v]) => v);
   return (
     <article className="model-details">
+      {from && <Unverified />}
       {s.preview && <img className="market-picture" src={s.preview} alt={t('Preview of {0}', s.name)} />}
       <h3>{s.name}</h3>
-      <p className="model-by">{t('by {0}', s.developer)}</p>
-      <p className="verified"><BadgeCheck size={16} aria-hidden />{t('Verified by Ember: version {0}, on {1}', s.version, day(s.reviewedAt))}</p>
+      {s.developer && <p className="model-by">{from ? t('by {0}, by their own account', s.developer) : t('by {0}', s.developer)}</p>}
+      {from ? <p className="market-source"><a href={from.url} target="_blank" rel="noreferrer">{from.url} <ExternalLink size={13} /></a><small>{t('Exactly this version: {0}', from.commit.slice(0, 10))}</small></p>
+        : <p className="verified"><BadgeCheck size={16} aria-hidden />{t('Verified by Ember: version {0}, on {1}', s.version, day(s.reviewedAt!))}</p>}
       <p>{s.description}</p>
-      {s.state === 'update' && <p className="fit-line">{t('You have version {0}. Version {1} was reviewed too. After the update the skill is off until you switch it on again.', s.installedVersion ?? '', s.version)}</p>}
-      {s.state === 'changed' && <p className="fit-line no">{t('The file on this PC was changed. It is no longer the version that was reviewed.')}</p>}
+      {s.state === 'update' && <p className="fit-line">{from ? t('You have version {0}. This is version {1}. After the update the skill is off until you switch it on again.', s.installedVersion ?? '', s.version) : t('You have version {0}. Version {1} was reviewed too. After the update the skill is off until you switch it on again.', s.installedVersion ?? '', s.version)}</p>}
+      {s.state === 'changed' && <p className="fit-line no">{from ? t('The file on this PC was changed after you installed it.') : t('The file on this PC was changed. It is no longer the version that was reviewed.')}</p>}
       <div className="model-actions">
-        {s.state !== 'installed' && <button className="primary" disabled={busy} onClick={() => act('installSkill')}>{s.state === 'changed' ? <RotateCcw size={15} /> : <Download size={15} />}{s.state === 'new' ? t('Install') : s.state === 'update' ? t('Update') : t('Get the reviewed version')}</button>}
+        {s.state !== 'installed' && from?.loaded !== false && <button className={from ? 'danger' : 'primary'} disabled={busy} onClick={install}>{s.state === 'changed' ? <RotateCcw size={15} /> : <Download size={15} />}{s.state === 'new' ? (from ? t('Install at your own risk') : t('Install')) : s.state === 'update' ? t('Update') : from ? t('Get this version again') : t('Get the reviewed version')}</button>}
+        {s.state === 'new' && from && <button className="quiet" disabled={busy} onClick={remove}>{t('Take off the list')}</button>}
         {s.state !== 'new' && (sure
-          ? <><button className="danger" disabled={busy} onClick={() => act('removeSkill')}>{t('Remove it')}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>
+          ? <><button className="danger" disabled={busy} onClick={remove}>{t('Remove it')}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>
           : <button className="quiet" disabled={busy} onClick={() => setSure(true)}><Trash2 size={15} />{t('Remove')}</button>)}
         {s.video && <a href={s.video} target="_blank" rel="noreferrer">{t('Watch the video')} <ExternalLink size={13} /></a>}
       </div>
       {s.state === 'new' ? <p className="hint">{t('Installing only copies the files. The skill stays off until you switch it on.')}</p>
         : <Switch label={t('Use this skill')} note={t('Off: no model gets to read it')} checked={s.on} onChange={(on) => { api('useOwnSkill', { name: s.name, on }).then(onLoad).catch(onError); }} />}
 
-      <section className="safety here">
+      {asking && <InstallDialog skill={s} onClose={() => setAsking(false)} onAccept={() => { setAsking(false); run(api('installUnverified', { id: from!.id, accepted: true })); }} />}
+
+      {from ? (
+        <section className="safety">
+          <h4><ShieldAlert size={17} aria-hidden />{t('Security')}</h4>
+          <ul>
+            <li className="warn"><TriangleAlert size={14} aria-hidden />{t('Ember only looked whether the files are complete and well formed. That says nothing about whether the skill is safe.')}</li>
+            <li className="warn"><TriangleAlert size={14} aria-hidden />{t('Read all of "What it says" below before you install it. It can contain orders for the AI that you would not want.')}</li>
+            {from.others > 0 && <li className="note"><FileText size={14} aria-hidden />{t('Files in the repository that Ember did not load: {0}', from.others)}</li>}
+          </ul>
+        </section>
+      ) : <section className="safety here">
         <h4><ShieldCheck size={17} aria-hidden />{t('Security')}</h4>
         <ul>
           <li className="good"><Check size={14} aria-hidden />{t('These are exactly the files that were reviewed. Ember compares them each time.')}</li>
@@ -82,7 +119,7 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
           {s.notes && <li className="note"><FileText size={14} aria-hidden /><span>{t('From the review:')} {s.notes}</span></li>}
           <li className="warn"><TriangleAlert size={14} aria-hidden />{t('Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.')}</li>
         </ul>
-      </section>
+      </section>}
 
       <h4>{t('Permissions it uses')}</h4>
       {s.ops.length ? (
@@ -93,7 +130,7 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
       ) : <p className="hint">{t('It brings no tools of its own. In a chat that already uses tools, its text can still influence how the AI uses them. Your permissions stay as they are.')}</p>}
 
       <dl>{facts.map(([k, v]) => <div key={k}><dt>{t(k!)}</dt><dd>{v}</dd></div>)}</dl>
-      <details><summary>{t('What it says')}</summary><pre className="market-text">{s.text}</pre></details>
+      <details open={!!from}><summary>{t('What it says')}</summary><pre className="market-text">{s.text}</pre></details>
       <details><summary>{t('About this skill')}</summary><pre className="market-text">{s.readme}</pre></details>
     </article>
   );

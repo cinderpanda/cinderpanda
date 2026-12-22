@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type SkillConnection } from '../shared/skills.ts';
 import type { MarketInfo, SkillListing } from '../shared/types.ts';
 import { jpegSize, pngSize } from './images.ts';
-import { headOf, parseSkill, type Skill } from './skills.ts';
+import { headOf, parseSkill, Skills, type Skill } from './skills.ts';
 
 export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
 export const PICTURES = ['preview.png', 'preview.jpg'];
@@ -25,7 +25,7 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/; // names Windows keeps for i
 const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
 
 export type Package = Map<string, Buffer>;
-export type Contents = Pick<SkillListing, 'name' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
+export type Contents = Pick<SkillListing, 'name' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
 export interface Approval { name: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
 export interface Installed { version: string; mark: string; at: number }
 
@@ -73,7 +73,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
     contents: {
       name: skill.name, description: skill.description, version: head.version!, developer: head.author!, license: head.license!,
       connection: skill.connection, ops: skill.connection ? [...CONNECTION_OPS[skill.connection as SkillConnection]] : [],
-      text: skill.text, readme: files.get('README.md')!.toString('utf8').replace(/^\ufeff/, ''),
+      triggers: skill.triggers, text: skill.text, readme: files.get('README.md')!.toString('utf8').replace(/^\ufeff/, ''),
       preview: picture && `data:image/${picture.endsWith('.png') ? 'png' : 'jpeg'};base64,${files.get(picture)!.toString('base64')}`,
       video: videoLink(head.video), size: sizes.reduce((a, b) => a + b, 0), disk: sizes.reduce((a, b) => a + Math.ceil(b / 4096) * 4096, 0),
     },
@@ -97,6 +97,40 @@ export function readPackage(dir: string): Package {
     files.set(info.isFile() ? name : `${name}/`, info.isFile() && info.size <= MAX_PICTURE * 2 ? readFileSync(join(dir, name)) : Buffer.alloc(0));
   }
   return files;
+}
+
+// The folder of a skill in the profile. The name is always one that inspect() accepted.
+const folderOf = (dataDir: string, name: string) => {
+  if (!/^[a-z0-9-]{1,64}$/.test(name)) throw new Error('That is not the name of a skill.');
+  return join(dataDir, 'skills', name);
+};
+export const readSkill = (dataDir: string, name: string) => readPackage(folderOf(dataDir, name));
+export function markHere(dataDir: string, name: string): string | undefined { try { return markOf(readFileSync(join(folderOf(dataDir, name), 'SKILL.md'))); } catch { return undefined; } }
+
+// The user may have changed it, so it goes to the backups instead of being deleted.
+export function setAside(dataDir: string, name: string): string | undefined {
+  const from = folderOf(dataDir, name);
+  if (!existsSync(from)) return undefined;
+  const dir = join(dataDir, 'backups', 'skills');
+  mkdirSync(dir, { recursive: true });
+  const to = join(dir, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}`);
+  renameSync(from, to);
+  return to;
+}
+
+// Copies the files of a skill to the profile. mine: what is there now came from the same source.
+export function putSkill(dataDir: string, name: string, files: Package, mine: boolean): void {
+  const target = folderOf(dataDir, name);
+  const elsewhere = new Skills('', join(dataDir, 'skills')).all().some((s) => s.name === name); // in a folder with another name
+  if (existsSync(target) ? !mine : elsewhere) throw new Error(`You already have a skill of your own called ${name}. Rename it first, so nothing of yours is replaced.`);
+  const temp = join(dataDir, `skill-${randomUUID()}.new`); // beside the skills folder, so a half-finished copy is never seen as a skill
+  try {
+    mkdirSync(temp, { recursive: true });
+    for (const [f, data] of files) writeFileSync(join(temp, f), data);
+    mkdirSync(join(dataDir, 'skills'), { recursive: true });
+    const old = setAside(dataDir, name);
+    try { renameSync(temp, target); } catch (e) { if (old) renameSync(old, target); throw e; }
+  } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
 interface Places { market: string; dataDir: string }
@@ -128,10 +162,10 @@ export class Market {
     } catch { return undefined; }
   }
 
-  private folder(name: string) { return join(this.at.dataDir, 'skills', name); }
-  private markHere(name: string): string | undefined { try { return markOf(readFileSync(join(this.folder(name), 'SKILL.md'))); } catch { return undefined; } }
+  // The names no unverified skill may take, also when the files of the reviewed one are damaged.
+  names(): Set<string> { try { return new Set(this.approvals().map((a) => String(a?.name))); } catch { return new Set(); } }
 
-  list(): MarketInfo {
+  list(): Omit<MarketInfo, 'unverified'> {
     const records = this.records.get();
     const own = this.skills().filter((s) => s.custom);
     const listings: SkillListing[] = [];
@@ -139,7 +173,7 @@ export class Market {
     for (const a of this.approvals()) {
       const found = this.approved(a);
       if (!found || listings.some((l) => l.name === a.name)) { left++; continue; }
-      const mark = this.markHere(a.name);
+      const mark = markHere(this.at.dataDir, a.name);
       const record = Object.hasOwn(records, a.name) ? records[a.name] : undefined;
       const state = !record || !mark ? 'new' : mark === a.files['SKILL.md'] ? 'installed' : mark === record.mark ? 'update' : 'changed';
       listings.push({
@@ -164,17 +198,7 @@ export class Market {
     const a = this.approvals().find((x) => x?.name === name);
     const found = a && this.approved(a);
     if (!found) throw new Error('This skill is not in the marketplace, or its files are not the ones that were reviewed.');
-    const target = this.folder(name);
-    const known = Object.hasOwn(this.records.get(), name);
-    if ((existsSync(target) && !known) || (!existsSync(target) && this.skills().some((s) => s.custom && s.name === name))) throw new Error(`You already have a skill of your own called ${name}. Rename it first, so nothing of yours is replaced.`);
-    const temp = join(this.at.dataDir, `skill-${randomUUID()}.new`); // beside the skills folder, so a half-finished copy is never seen as a skill
-    try {
-      mkdirSync(temp, { recursive: true });
-      for (const [f, data] of found.files) writeFileSync(join(temp, f), data);
-      mkdirSync(join(this.at.dataDir, 'skills'), { recursive: true });
-      const old = this.putAside(name);
-      try { renameSync(temp, target); } catch (e) { if (old) renameSync(old, target); throw e; }
-    } finally { rmSync(temp, { recursive: true, force: true }); }
+    putSkill(this.at.dataDir, name, found.files, Object.hasOwn(this.records.get(), name));
     this.records.distrust(name); // installed is not switched on
     this.records.save({ ...this.records.get(), [name]: { version: a!.version, mark: a!.files['SKILL.md']!, at: Date.now() } });
   }
@@ -182,20 +206,9 @@ export class Market {
   remove(name: string): void {
     const all = this.records.get();
     if (!Object.hasOwn(all, name) || !/^[a-z0-9-]{1,64}$/.test(name)) throw new Error('This skill did not come from the marketplace.');
-    this.putAside(name);
+    setAside(this.at.dataDir, name);
     this.records.distrust(name);
     const { [name]: _gone, ...rest } = all;
     this.records.save(rest);
-  }
-
-  // The user may have changed it, so it goes to the backups instead of being deleted.
-  private putAside(name: string): string | undefined {
-    const from = this.folder(name);
-    if (!existsSync(from)) return undefined;
-    const dir = join(this.at.dataDir, 'backups', 'skills');
-    mkdirSync(dir, { recursive: true });
-    const to = join(dir, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}`);
-    renameSync(from, to);
-    return to;
   }
 }

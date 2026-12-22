@@ -33,7 +33,7 @@ function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
     serviceName: 'Ember core',
     // More threads for files, or measuring a whole drive takes minutes.
-    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills'), EMBER_MARKET: (process.env.EMBER_PROFILE && process.env.EMBER_MARKET) || join(root, 'market') },
+    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), EMBER_DATA: app.getPath('userData'), EMBER_APP: root, EMBER_PROMPTS: join(root, 'prompts'), EMBER_SKILLS: join(root, 'skills'), EMBER_MARKET: (process.env.EMBER_PROFILE && process.env.EMBER_MARKET) || join(root, 'market'), EMBER_GITHUB: (process.env.EMBER_PROFILE && process.env.EMBER_GITHUB) || '' },
   });
   core = child;
   ready = new Promise((resolve) => {

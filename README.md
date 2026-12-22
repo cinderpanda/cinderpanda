@@ -48,6 +48,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Ember\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
+| Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
 | Sorting, renaming and moving files, with undo | `src/core/tools/organizer.ts`, `src/core/moves.ts` |
 | How the PC is doing, what starts with Windows | `src/core/tools/pc.ts` |
@@ -176,6 +177,14 @@ node scripts/approve-skill.mjs --remove <name>                      takes it off
 
 The check only says that the files are complete and well formed, never that a skill is safe. A changed skill needs a new version number.
 
+**Unverified skills** come from a GitHub link the user gives, and have their own page in the marketplace. Everything from there is untrusted, and each step is separate:
+
+1. **Load and check.** Only after the accepted warning. Ember asks `api.github.com` for the newest version and takes at most five files of exactly that version from `raw.githubusercontent.com`: SKILL.md, README.md, LICENSE and one picture. It follows no redirects, compares each file with GitHub's own fingerprint, and writes nothing.
+2. **Install.** Only after a second accepted warning. Copies exactly the files that were shown.
+3. **Use.** Off until the user switches it on, like every skill of their own. The guard decides about each action as always.
+
+The core refuses the first two steps without the user's word, whatever the window does. A listing is gone when Ember closes. An installed skill keeps its warning for good, and can't take the name of a built-in or a reviewed one.
+
 ## Checks
 
 ```
@@ -196,6 +205,7 @@ node test/e2e/attach.mjs <folder> [model]    attached documents
 node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far apart
 node test/e2e/skill-guide.mjs <folder>    follows the guide for own skills, both pages in all languages
 node test/e2e/market.mjs <folder>    the marketplace: look, install, switch on, repair, remove, all languages
+node test/e2e/community.mjs <folder>    unverified skills, with a stand-in for GitHub
 node test/e2e/skills.mjs <folder>    file organizer, PC helper, research
 node test/e2e/real-code.mjs <folder> [model] [second]    writes and changes a script with real models in Ollama
 node test/e2e/browser-safety.mjs [folder]    home network protection, covering private details

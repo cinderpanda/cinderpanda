@@ -242,18 +242,20 @@ export interface ConnectionStatus {
   places: { id: string; name: string }[];
 }
 // on: models can use it. A skill the user added starts switched off. text: only for those, so it can be read first.
-export interface SkillInfo { name: string; description: string; custom: boolean; on: boolean; text?: string; connection?: string; reviewed?: string; withdrawn?: boolean } // the last two: see standing() in market.ts
+export interface SkillInfo { name: string; description: string; custom: boolean; on: boolean; text?: string; connection?: string; reviewed?: string; withdrawn?: boolean; unverified?: string } // the last three: see standing() in market.ts and community.ts
 
-// A reviewed skill in the marketplace. Everything comes from the files that were reviewed.
+// A skill in the marketplace. With a source it is an unverified one from GitHub, and nobody has reviewed it.
+export interface SkillSource { id: string; url: string; commit: string; others: number; loaded: boolean } // others: files Ember did not load. loaded: its files are here to install
 export interface SkillListing {
   name: string; description: string; version: string; developer: string; license: string;
-  reviewedAt: string; notes?: string; // written by the reviewer
+  reviewedAt?: string; notes?: string; // only reviewed ones. The notes are the reviewer's
+  source?: SkillSource;
   connection?: string; ops: Op[]; // the tool group it brings, and the permissions behind it
-  text: string; readme: string; preview?: string; video?: string; size: number; disk: number; // bytes
+  triggers: string[]; text: string; readme: string; preview?: string; video?: string; size: number; disk: number; // bytes
   state: 'new' | 'installed' | 'update' | 'changed'; // changed: the installed file is no longer what was reviewed
   on: boolean; installedVersion?: string;
 }
-export interface MarketInfo { listings: SkillListing[]; left: number } // left: not shown, because their files are not the reviewed ones
+export interface MarketInfo { listings: SkillListing[]; left: number; unverified: SkillListing[] } // left: not shown, because their files are not the reviewed ones
 
 // ---- look and feel ----
 export interface ThemeColors { bg: string; side: string; chat: string; bubble: string; reply: string; line: string; text: string; accent: string; accent2: string }
@@ -388,6 +390,10 @@ export interface Api {
   market(): MarketInfo;
   installSkill(p: { name: string }): MarketInfo; // copies the files, and leaves the skill switched off
   removeSkill(p: { name: string }): MarketInfo;
+  // Unverified skills from GitHub. accepted: the user read the warning and agreed. Without it nothing is loaded or installed.
+  checkRepo(p: { url: string; accepted: boolean }): { id?: string; problems: string[]; market: MarketInfo };
+  installUnverified(p: { id: string; accepted: boolean }): MarketInfo;
+  removeUnverified(p: { id: string }): MarketInfo;
   useOwnSkill(p: { name: string; on: boolean }): void;
   connections(p: { retry?: boolean }): { connections: ConnectionStatus[]; skills: SkillInfo[] };
   fonts(): { installed: string[]; custom: CustomFont[] };

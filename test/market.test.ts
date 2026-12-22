@@ -36,7 +36,7 @@ test('a listing shows what was reviewed, with the permissions behind its tools',
   const { one } = setup();
   const s = one();
   assert.deepEqual([s.name, s.version, s.developer, s.license, s.state, s.on, s.notes], [NAME, '1.0.0', 'Ember tests', 'MIT', 'new', false, 'Read and tried.']);
-  assert.match(s.reviewedAt, /^\d{4}-\d\d-\d\d$/);
+  assert.match(s.reviewedAt!, /^\d{4}-\d\d-\d\d$/);
   assert.deepEqual(s.ops, ['files.read', 'files.write']);
   assert.match(s.preview!, /^data:image\/png;base64,/);
   assert.ok(s.text.includes('Never make one up') && s.size > 0 && s.disk >= s.size);
