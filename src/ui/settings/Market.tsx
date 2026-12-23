@@ -101,9 +101,18 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
   const run = (work: Promise<MarketInfo>) => { setBusy(true); setSure(false); work.then(onChange).catch(onError).finally(() => setBusy(false)); };
   const from = s.source;
   const program = s.kind === 'extension';
-  const install = () => { if (from) setAsking(true); else run(api(program ? 'installExtension' : 'installSkill', { name: s.name })); };
-  const remove = () => run(from ? api('removeUnverified', { id: from.id }) : api(program ? 'removeExtension' : 'removeSkill', { name: s.name }));
-  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Category'), s.category && t(s.category)], [m('Price'), t('Free ($0.00)')], [m('Licence'), s.license], [m('Download'), from ? t('{0}, from GitHub', kb(s.size)) : t('{0}, already on this PC', kb(s.size))], [m('Space on this PC'), kb(s.disk)]].filter(([, v]) => v);
+  const kind = program ? 'extension' as const : undefined;
+  const online = !from && !!s.page; // its files are downloaded when it is installed
+  const [done, setDone] = useState<number>(); // how much of the download is here
+  useEffect(() => from ? undefined : onEvent((e) => { if (e.type === 'install' && e.name === s.name && e.kind === kind) { setDone(e.done); if (e.done === undefined) onLoad(); } }), [from, s.name, kind, onLoad]);
+  const [ready, setReady] = useState(false); // downloaded and installed just now, which can be too quick to see
+  const percent = done !== undefined && s.size ? Math.min(100, Math.floor(done / s.size * 100)) : undefined;
+  const waits = busy || done !== undefined;
+  const [picture, setPicture] = useState(!!s.previewLater); // the preview is on its way
+  useEffect(() => { if (s.previewLater) void api('loadPreview', { name: s.name, kind }).then(onChange, () => {}).finally(() => setPicture(false)); }, []); // once per page, which works without it too
+  const install = () => { if (from) setAsking(true); else { setReady(false); run(api(program ? 'installExtension' : 'installSkill', { name: s.name }).then((x) => { setReady(online); return x; })); } };
+  const remove = () => { setReady(false); run(from ? api('removeUnverified', { id: from.id }) : api(program ? 'removeExtension' : 'removeSkill', { name: s.name })); };
+  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Category'), s.category && t(s.category)], [m('Price'), t('Free ($0.00)')], [m('Licence'), s.license], [m('Download'), !s.size ? undefined : from || online ? t('{0}, from GitHub', kb(s.size)) : t('{0}, already on this PC', kb(s.size))], [m('Space on this PC'), s.disk ? kb(s.disk) : undefined]].filter(([, v]) => v);
   return (
     <article className="model-details">
       {from && <Unverified />}
@@ -115,15 +124,18 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
           {!from && !s.withdrawn && <p className="market-tags"><span className="price">{t('Free')}</span>{s.category && <span>{t(s.category)}</span>}<span>{t('Version {0}', s.version)}</span></p>}
         </div>
         <div className="model-actions">
-          {s.state !== 'installed' && !s.withdrawn && from?.loaded !== false && <button className={from ? 'danger' : 'primary'} disabled={busy} onClick={install}>{s.state === 'changed' ? <RotateCcw size={15} /> : <Download size={15} />}{s.state === 'new' ? (from ? t('Install at your own risk') : t('Install')) : s.state === 'update' ? t('Update') : from ? t('Get this version again') : t('Get the reviewed version')}</button>}
+          {s.state !== 'installed' && !s.withdrawn && from?.loaded !== false && <button className={from ? 'danger' : 'primary'} disabled={waits} onClick={install}>{s.state === 'changed' ? <RotateCcw size={15} /> : <Download size={15} />}{s.state === 'new' ? (from ? t('Install at your own risk') : t('Install')) : s.state === 'update' ? t('Update') : from ? t('Get this version again') : t('Get the reviewed version')}</button>}
           {s.state === 'new' && from && <button className="quiet" disabled={busy} onClick={remove}>{t('Take off the list')}</button>}
           {s.state !== 'new' && (sure
-            ? <><button className="danger" disabled={busy} onClick={remove}>{t('Remove it')}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>
-            : <button className="quiet" disabled={busy} onClick={() => setSure(true)}><Trash2 size={15} />{t('Remove')}</button>)}
+            ? <><button className="danger" disabled={waits} onClick={remove}>{t('Remove it')}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>
+            : <button className="quiet" disabled={waits} onClick={() => setSure(true)}><Trash2 size={15} />{t('Remove')}</button>)}
           {s.video && <a href={s.video} target="_blank" rel="noreferrer">{t('Watch the video')} <ExternalLink size={13} /></a>}
         </div>
       </div>
+      {done !== undefined && <div className="bar market-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={t('Downloading from GitHub')}><span><i style={{ width: `${percent ?? 5}%` }} /></span><small>{t('Downloading from GitHub')}: {percent === undefined ? kb(done) : `${t('{0} of {1}', kb(done), kb(s.size))}, ${percent}%`}</small></div>}
+      {ready && done === undefined && s.state === 'installed' && <div className="bar market-bar" role="status"><span><i style={{ width: '100%' }} /></span><small>{t('Downloaded from GitHub and checked: {0}', kb(s.size))}</small></div>}
       <div className="skill-intro">
+        {!s.preview && picture && <div className="market-picture loading" aria-hidden />}
         {s.preview && <img className="market-picture" src={s.preview} alt={t('Preview of {0}', nameOf(s))} />}
         <div>
           {from ? <p className="market-source"><a href={from.url} target="_blank" rel="noreferrer">{from.url} <ExternalLink size={13} /></a><small>{t('Exactly this version: {0}', from.commit.slice(0, 10))}</small></p>
@@ -134,8 +146,8 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
           {s.state === 'changed' && <p className="fit-line no">{from ? t('The file on this PC was changed after you installed it.') : t('The file on this PC was changed. It is no longer the version that was reviewed.')}</p>}
         </div>
       </div>
-      {s.withdrawn ? null : program ? (s.state === 'new' ? <p className="hint">{t('Installing only copies the files. The extension does not run until you switch it on.')}</p> : s.state !== 'changed' && <UseExtension extension={s} onDone={onChange} onError={onError} />)
-        : s.state === 'new' ? <p className="hint">{t('Installing only copies the files. The skill stays off until you switch it on.')}</p>
+      {s.withdrawn ? null : program ? (s.state === 'new' ? <p className="hint">{online ? t('Installing downloads the files from GitHub. The extension does not run until you switch it on.') : t('Installing only copies the files. The extension does not run until you switch it on.')}</p> : s.state !== 'changed' && <UseExtension extension={s} onDone={onChange} onError={onError} />)
+        : s.state === 'new' ? <p className="hint">{online ? t('Installing downloads the files from GitHub. The skill stays off until you switch it on.') : t('Installing only copies the files. The skill stays off until you switch it on.')}</p>
         : <UseSkill skill={s} note={t('Off: no model gets to read it')} onDone={onLoad} onError={onError} />}
 
       {asking && <InstallDialog skill={s} onClose={() => setAsking(false)} onAccept={() => { setAsking(false); run(api('installUnverified', { id: from!.id, accepted: true })); }} />}
@@ -173,7 +185,7 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
         })}</ul>
       </> : s.ops.length ? (
         <>
-          <p className="hint">{t('A skill can\'t change your permissions. It uses these tools under the rules you set now:')}</p>
+          <p className="hint">{t('These tools are part of Cinderpanda. The skill is text that teaches the AI how to use them.')} {t('A skill can\'t change your permissions. It uses these tools under the rules you set now:')}</p>
           <ul className="market-ops">{s.ops.map((op) => <li key={op}><span>{t(OPS[op].label)}</span><small>{t(NOW[standing(permissions, op)])}</small></li>)}</ul>
         </>
       ) : <p className="hint">{t('It brings no tools of its own. In a chat that already uses tools, its text can still influence how the AI uses them. Your permissions stay as they are.')}</p>}

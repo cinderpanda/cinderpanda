@@ -80,7 +80,7 @@ if (gone !== undefined) {
       mkdirSync(to, { recursive: true });
       for (const [f, data] of files) writeFileSync(join(to, f), data);
     }
-    catalog[list] = [...catalog[list].filter((s) => s !== old), { name: c.name, publisher: by.id, ...(source && { source }), version: c.version, reviewedAt: today(), ...(note && { notes: note }), files: marks }];
+    catalog[list] = [...catalog[list].filter((s) => s !== old), { name: c.name, publisher: by.id, ...(source && { source }), version: c.version, reviewedAt: today(), ...(note && { notes: note }), files: marks, sizes: Object.fromEntries([...files].map(([f, data]) => [f, data.length])) }];
     save();
     console.log(`Listed ${c.name} ${c.version}.`);
   }

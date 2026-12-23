@@ -2060,5 +2060,14 @@
  "The extension {0} wants to do this, with exactly these details.": "La extensión {0} quiere hacer esto, exactamente con estos datos.",
  "This extension is off now, was changed, or is no longer on the official list. It was not started.": "Esta extensión está desactivada, se cambió o ya no está en la lista oficial. No se inició.",
  "The extension {0} did not work. {1}": "La extensión {0} no funcionó. {1}",
- "Don't ask again in this conversation": "No volver a preguntar en esta conversación"
+ "Don't ask again in this conversation": "No volver a preguntar en esta conversación",
+ "Downloading from GitHub": "Descargando de GitHub",
+ "Installing downloads the files from GitHub. The extension does not run until you switch it on.": "Al instalar se descargan los archivos de GitHub. La extensión no se ejecuta hasta que la actives.",
+ "Installing downloads the files from GitHub. The skill stays off until you switch it on.": "Al instalar se descargan los archivos de GitHub. La habilidad queda desactivada hasta que la actives.",
+ "These tools are part of Cinderpanda. The skill is text that teaches the AI how to use them.": "Estas herramientas son parte de Cinderpanda. La habilidad es texto que enseña a la IA a usarlas.",
+ "Cinderpanda could not download the files from GitHub.": "Cinderpanda no pudo descargar los archivos de GitHub.",
+ "Check your internet connection and try again.": "Comprueba tu conexión a internet e inténtalo de nuevo.",
+ "GitHub sent files that are not the ones that were reviewed.": "GitHub envió archivos que no son los que se revisaron.",
+ "Nothing was installed.": "No se instaló nada.",
+ "Downloaded from GitHub and checked: {0}": "Descargado de GitHub y comprobado: {0}"
 }

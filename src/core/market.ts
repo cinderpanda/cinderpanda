@@ -14,7 +14,7 @@ import { CATEGORIES, CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type Ski
 import type { MarketInfo, SkillListing } from '../shared/types.ts';
 import { jpegSize, pngSize } from './images.ts';
 import { headOf, parseSkill, Skills, type Skill } from './skills.ts';
-import { matching, NAME, ownSource, type Publisher, type Verified } from './verified.ts';
+import { NAME, ownSource, type Publisher, type Verified } from './verified.ts';
 
 export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
 export const PICTURES = ['preview.png', 'preview.jpg'];
@@ -35,7 +35,7 @@ export type Package = Map<string, Buffer>;
 export type Contents = Pick<SkillListing, 'name' | 'title' | 'category' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'icon' | 'preview' | 'video' | 'size' | 'disk'>;
 // source: the repository of the skill and the exact version of it. Without one, its files come with the app.
 export interface Source { repo: string; commit: string; path?: string }
-export interface Approval { name: string; publisher: string; source?: Source; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
+export interface Approval { name: string; publisher: string; source?: Source; version: string; reviewedAt: string; notes?: string; files: Record<string, string>; sizes?: Record<string, number> } // sizes: in bytes, to show them before a download
 export interface Installed { version: string; mark: string; at: number }
 
 export const markOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -141,6 +141,15 @@ export function setAside(dataDir: string, name: string): string | undefined {
   return to;
 }
 
+// How large all files of an entry are. Before the download only the list knows it.
+export function sizesOf(a: Approval, files: Package): { size: number; disk: number } {
+  const all = Object.keys(a.files).map((f) => files.get(f)?.length ?? a.sizes?.[f]);
+  if (!all.every((n): n is number => Number.isSafeInteger(n) && n! >= 0)) return { size: 0, disk: 0 };
+  return { size: all.reduce((x, y) => x + y, 0), disk: all.reduce((x, y) => x + Math.ceil(y / 4096) * 4096, 0) };
+}
+// The preview is on the list, but not loaded yet.
+export const pictureLater = (a: Approval, files: Package) => PICTURES.some((f) => Object.hasOwn(a.files, f) && !files.has(f)) || undefined;
+
 // Copies the files of a skill to the profile. mine: what is there now came from the same source.
 export function putSkill(dataDir: string, name: string, files: Package, mine: boolean): void {
   const target = folderOf(dataDir, name);
@@ -174,10 +183,7 @@ export class Market {
     try {
       const publisher = this.at.verified.list().publishers.find((p) => p.id === a.publisher);
       if (!publisher || !NAME.test(a.name) || (a.source && !ownSource(a.source, publisher)) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
-      const files = [this.at.market, this.at.verified.kept].map((root) => {
-        const dir = join(root, 'skills', a.name);
-        try { return readPackage(dir).size === Object.keys(a.files).length ? matching(a, (f) => readFileSync(join(dir, f))) : undefined; } catch { return undefined; }
-      }).find(Boolean);
+      const files = this.at.verified.shown('skills', a);
       if (!files) return undefined;
       const { contents } = inspect(files, new Set(this.skills().filter((s) => !s.custom).map((s) => s.name)));
       return contents?.name === a.name && contents.version === a.version ? { files, contents, publisher } : undefined;
@@ -210,7 +216,7 @@ export class Market {
       const record = Object.hasOwn(records, a.name) ? records[a.name] : undefined;
       const state = !record || !mark ? 'new' : mark === a.files['SKILL.md'] ? 'installed' : mark === record.mark ? 'update' : 'changed';
       listings.push({
-        ...found.contents, developer: found.publisher.name, github: found.publisher.github, page: a.source && `https://github.com/${a.source.repo}/tree/${a.source.commit}${a.source.path ? `/${a.source.path}` : ''}`, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
+        ...found.contents, ...sizesOf(a, found.files), previewLater: pictureLater(a, found.files), developer: found.publisher.name, github: found.publisher.github, page: a.source && `https://github.com/${a.source.repo}/tree/${a.source.commit}${a.source.path ? `/${a.source.path}` : ''}`, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
         on: state !== 'new' && own.some((s) => s.name === a.name && s.on), installedVersion: state === 'new' ? undefined : record!.version,
       });
     }
@@ -227,11 +233,19 @@ export class Market {
     return !listed ? { withdrawn: true } : r[name]!.mark === mark ? { reviewed: r[name]!.version } : {};
   }
 
-  install(name: string): void {
-    const a = this.approvals().find((x) => x?.name === name);
+  private entry(name: string): Approval | undefined { return this.approvals().find((x) => x?.name === name); }
+
+  async picture(name: string): Promise<void> { const a = this.entry(name); if (a && this.approved(a)) await this.at.verified.picture('skills', a); }
+
+  // got: how much of the download is here
+  async install(name: string, got: (bytes: number) => void = () => {}): Promise<void> {
+    const a = this.entry(name);
     const found = a && this.approved(a);
     if (!found) throw new Error('This skill is not in the marketplace, or its files are not the ones that were reviewed.');
-    putSkill(this.at.dataDir, name, found.files, Object.hasOwn(this.records.get(), name));
+    const files = a!.source ? await this.at.verified.download('skills', a!, got) : found.files;
+    // The list may have changed meanwhile, and only now all files can be looked at.
+    if (JSON.stringify(this.entry(name)) !== JSON.stringify(a) || inspect(files).contents?.version !== a!.version) throw new Error('This skill is not in the marketplace, or its files are not the ones that were reviewed.');
+    putSkill(this.at.dataDir, name, files, Object.hasOwn(this.records.get(), name));
     this.records.distrust(name); // installed is not switched on
     this.records.save({ ...this.records.get(), [name]: { version: a!.version, mark: a!.files['SKILL.md']!, at: Date.now() } });
   }

@@ -93,6 +93,17 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const before = market.names();
     void verified.look(every).then((changed) => { if (!changed || closed) return; market.retire(before); extensions.retire(); send({ type: 'market' }); }).catch(() => {});
   };
+  // One download of the same thing at a time. The window gets to know how far it is.
+  const installing = new Map<string, Promise<void>>();
+  const install = (name: string, kind: 'extension' | undefined, work: (got: (bytes: number) => void) => Promise<void>) => {
+    const key = `${kind ?? 'skill'} ${name}`;
+    const going = installing.get(key);
+    if (going) return going;
+    let told = 0;
+    const p = work((done) => { if (Date.now() - told < 40) return; told = Date.now(); send({ type: 'install', name, kind, done }); }).finally(() => { installing.delete(key); send({ type: 'install', name, kind }); });
+    installing.set(key, p);
+    return p;
+  };
   let closed = false;
   const renewing = setInterval(renew, 6 * 3_600_000);
   renewing.unref();
@@ -319,11 +330,12 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       return { connections: [await roblox.status(retry)], skills: skills.all().map(({ name, description, custom, on, text, connection, mark }) => ({ name, description, custom, on, connection, ...(custom ? { text, ...market.standing(name, mark), ...community.standing(name) } : {}) })) };
     },
     market() { renew(60_000); return marketInfo(); }, // opening it also looks for a newer list
-    installSkill({ name }) { market.install(String(name)); return marketInfo(); },
+    async installSkill({ name }) { await install(String(name), undefined, (got) => market.install(String(name), got)); return marketInfo(); },
     removeSkill({ name }) { market.remove(String(name)); return marketInfo(); },
-    async installExtension({ name }) { await extensions.install(String(name)); return marketInfo(); },
+    async installExtension({ name }) { await install(String(name), 'extension', (got) => extensions.install(String(name), got)); return marketInfo(); },
     async removeExtension({ name }) { await extensions.remove(String(name)); return marketInfo(); },
     useExtension({ name, on, accepted }) { extensions.use(String(name), on === true, accepted); return marketInfo(); },
+    async loadPreview({ name, kind }) { await (kind === 'extension' ? extensions : market).picture(String(name)); return marketInfo(); },
     async checkRepo({ url, accepted }) { return { ...await community.check(url, accepted), market: marketInfo() }; },
     installUnverified({ id, accepted }) { community.install(String(id), accepted); return marketInfo(); },
     removeUnverified({ id }) { community.remove(String(id)); return marketInfo(); },

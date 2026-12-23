@@ -2060,5 +2060,14 @@
  "The extension {0} wants to do this, with exactly these details.": "확장 기능 {0}에서 정확히 이 내용으로 작업하려고 합니다.",
  "This extension is off now, was changed, or is no longer on the official list. It was not started.": "이 확장 기능은 지금 꺼져 있거나, 변경되었거나, 더 이상 공식 목록에 없습니다. 시작하지 않았습니다.",
  "The extension {0} did not work. {1}": "확장 기능 {0}이(가) 작동하지 않았습니다. {1}",
- "Don't ask again in this conversation": "이 대화에서 다시 묻지 않기"
+ "Don't ask again in this conversation": "이 대화에서 다시 묻지 않기",
+ "Downloading from GitHub": "GitHub에서 다운로드 중",
+ "Installing downloads the files from GitHub. The extension does not run until you switch it on.": "설치하면 GitHub에서 파일을 다운로드합니다. 직접 켤 때까지 확장 기능은 실행되지 않습니다.",
+ "Installing downloads the files from GitHub. The skill stays off until you switch it on.": "설치하면 GitHub에서 파일을 다운로드합니다. 직접 켤 때까지 스킬은 꺼져 있습니다.",
+ "These tools are part of Cinderpanda. The skill is text that teaches the AI how to use them.": "이 도구들은 Cinderpanda에 들어 있습니다. 스킬은 AI에게 도구 사용법을 가르치는 텍스트입니다.",
+ "Cinderpanda could not download the files from GitHub.": "GitHub에서 파일을 다운로드하지 못했습니다.",
+ "Check your internet connection and try again.": "인터넷 연결을 확인하고 다시 시도하세요.",
+ "GitHub sent files that are not the ones that were reviewed.": "GitHub에서 받은 파일이 심사한 것과 다릅니다.",
+ "Nothing was installed.": "아무것도 설치되지 않았습니다.",
+ "Downloaded from GitHub and checked: {0}": "GitHub에서 다운로드하고 확인함: {0}"
 }

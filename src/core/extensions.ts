@@ -8,17 +8,17 @@
 // - The files are compared with the reviewed ones again before each start.
 // - The program runs apart from Cinderpanda and with limits (extension-limits.ts).
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CATEGORIES } from '../shared/skills.ts';
 import type { ExtensionTool, MarketInfo, SkillListing } from '../shared/types.ts';
 import { launch } from './extension-limits.ts';
-import { checkFiles, EXTENSION_FILES, EXTENSION_NEEDS, ICON, markOf, PICTURES, readPackage, type Approval, type Package } from './market.ts';
+import { checkFiles, EXTENSION_NEEDS, ICON, markOf, pictureLater, PICTURES, readPackage, sizesOf, type Approval, type Package } from './market.ts';
 import { McpConnection } from './mcp/connection.ts';
 import type { Skill } from './skills.ts';
 import { ToolError, type Tool, type ToolParam } from './tools/types.ts';
-import { matching, NAME, ownSource, type Publisher, type Verified } from './verified.ts';
+import { NAME, ownSource, type Publisher, type Verified } from './verified.ts';
 
 const MAIN = 'main.mjs';
 const PREFIX = 'extension-'; // before its name where skills are listed, so it can't pass for one
@@ -76,8 +76,9 @@ export function parseManifest(json: string): { manifest?: Manifest; problems: st
 }
 
 // Looks whether an extension is complete and well formed. That says nothing about whether it is safe.
-export function inspectExtension(files: Package): { manifest?: Manifest; problems: string[] } {
-  const problems = checkFiles(files, EXTENSION_NEEDS, 'an extension', MAIN);
+// partly: its program is not loaded yet.
+export function inspectExtension(files: Package, partly = false): { manifest?: Manifest; problems: string[] } {
+  const problems = checkFiles(files, EXTENSION_NEEDS.filter((f) => !partly || f !== MAIN), 'an extension', MAIN);
   // A person has to be able to read it. Squeezed code hides what it does.
   if ((files.get(MAIN)?.toString('utf8') ?? '').split('\n').some((l) => l.length > 2000)) problems.push(`${MAIN} has lines of more than 2000 characters. Don't shrink the code, so people can read it.`);
   const { manifest, problems: more } = parseManifest(files.get('extension.json')?.toString('utf8') ?? '');
@@ -104,8 +105,8 @@ export class Extensions {
     try {
       const publisher = this.at.verified.list().publishers.find((p) => p.id === a.publisher);
       if (!publisher || !NAME.test(a.name) || (a.source && !ownSource(a.source, publisher)) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
-      const files = [this.at.market, this.at.verified.kept].map((root) => matching(a, (f) => readFileSync(join(root, 'extensions', a.name, f)), EXTENSION_FILES)).find(Boolean);
-      const { manifest } = files ? inspectExtension(files) : {};
+      const files = this.at.verified.shown('extensions', a);
+      const { manifest } = files ? inspectExtension(files, !!a.source) : {};
       return manifest?.name === a.name && manifest.version === a.version ? { files: files!, manifest, publisher } : undefined;
     } catch { return undefined; }
   }
@@ -133,7 +134,7 @@ export class Extensions {
       if (!found || listings.some((l) => l.name === a.name)) { left++; continue; }
       const r = this.record(a.name);
       const state = !r ? 'new' : !this.installed(a.name) ? 'changed' : a.version === r.version ? 'installed' : 'update';
-      listings.push({ ...shown(found.manifest, found.files), developer: found.publisher.name, github: found.publisher.github, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined,
+      listings.push({ ...shown(found.manifest, found.files), ...sizesOf(a, found.files), previewLater: pictureLater(a, found.files), developer: found.publisher.name, github: found.publisher.github, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined,
         page: a.source && `https://github.com/${a.source.repo}/tree/${a.source.commit}${a.source.path ? `/${a.source.path}` : ''}`, state, on: state !== 'changed' && !!r?.on, installedVersion: r?.version });
     }
     // Taken off the list since. It never runs again, but the user has to be able to see and remove it.
@@ -145,17 +146,25 @@ export class Extensions {
     return { listings, left, waiting };
   }
 
-  async install(name: string): Promise<void> {
-    const a = this.approvals().find((x) => x?.name === name);
+  private entry(name: string): Approval | undefined { return this.approvals().find((x) => x?.name === name); }
+
+  async picture(name: string): Promise<void> { const a = this.entry(name); if (a && this.approved(a)) await this.at.verified.picture('extensions', a); }
+
+  // got: how much of the download is here
+  async install(name: string, got: (bytes: number) => void = () => {}): Promise<void> {
+    const a = this.entry(name);
     const found = a && this.approved(a);
     if (!found) throw new Error('This extension is not in the marketplace, or its files are not the ones that were reviewed.');
+    const files = a!.source ? await this.at.verified.download('extensions', a!, got) : found.files;
+    // The list may have changed meanwhile, and only now the program can be looked at.
+    if (JSON.stringify(this.entry(name)) !== JSON.stringify(a) || inspectExtension(files).manifest?.version !== a!.version) throw new Error('This extension is not in the marketplace, or its files are not the ones that were reviewed.');
     this.off(name); // so no chat starts it again meanwhile
     await this.stop(name);
     const target = this.folder(name);
     const temp = join(this.at.dataDir, `extension-${randomUUID()}.new`);
     try {
       mkdirSync(temp, { recursive: true });
-      for (const [f, data] of found.files) writeFileSync(join(temp, f), data);
+      for (const [f, data] of files) writeFileSync(join(temp, f), data);
       mkdirSync(join(this.at.dataDir, 'extensions'), { recursive: true });
       const old = this.aside(target, name);
       try { renameSync(temp, target); } catch (e) { if (old) renameSync(old, target); throw e; }

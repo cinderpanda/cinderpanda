@@ -55,7 +55,7 @@ test('the tool groups name every permission their tools ask for', () => {
   }
 });
 
-test('one changed, added or missing file and the skill is not listed or installed', () => {
+test('one changed, added or missing file and the skill is not listed or installed', async () => {
   for (const spoil of [
     (d: string) => writeFileSync(join(d, 'SKILL.md'), `${skillFile} `),
     (d: string) => writeFileSync(join(d, 'README.md'), 'Something else'),
@@ -65,23 +65,23 @@ test('one changed, added or missing file and the skill is not listed or installe
     const { market, shop, own } = setup();
     spoil(join(market, 'skills', NAME));
     assert.deepEqual(shop.list(), { listings: [], left: 1, waiting: 0 });
-    assert.throws(() => shop.install(NAME), /not the ones that were reviewed/);
+    await assert.rejects(shop.install(NAME), /not the ones that were reviewed/);
     assert.equal(existsSync(own), false);
   }
   const { market, shop } = setup();
-  for (const name of ['../meeting-notes', '..', 'unknown', '__proto__', '']) assert.throws(() => shop.install(name), /not in the marketplace/);
+  for (const name of ['../meeting-notes', '..', 'unknown', '__proto__', '']) await assert.rejects(shop.install(name), /not in the marketplace/);
   for (const name of ['../meeting-notes', 'constructor', '__proto__']) assert.throws(() => shop.remove(name), /did not come from/);
   const catalog = JSON.parse(readFileSync(join(market, 'verified.json'), 'utf8'));
   writeFileSync(join(market, 'verified.json'), JSON.stringify({ ...catalog, skills: [{ ...catalog.skills[0], version: '2.0.0' }, null, { name: '../x' }] }));
-  assert.throws(() => shop.install('other'), /not in the marketplace/);
+  await assert.rejects(shop.install('other'), /not in the marketplace/);
   assert.deepEqual(shop.list(), { listings: [], left: 3, waiting: 0 }, 'a wrong version or a broken entry is left out');
   writeFileSync(join(market, 'verified.json'), JSON.stringify({ format: 2, skills: [] }));
   assert.throws(() => shop.list(), /newer version/);
 });
 
-test('installing switches nothing on, and an update switches it off again', () => {
+test('installing switches nothing on, and an update switches it off again', async () => {
   const { market, shop, own, one, mine, trusted, kept } = setup();
-  shop.install(NAME);
+  await shop.install(NAME);
   assert.deepEqual([one().state, one().on, mine()!.on], ['installed', false, false]);
   assert.deepEqual(readdirSync(own).sort(), readdirSync(SAMPLE).sort());
   trusted[NAME] = mine()!.mark;
@@ -95,22 +95,22 @@ test('installing switches nothing on, and an update switches it off again', () =
   writeFileSync(join(next, 'SKILL.md'), skillFile.replace('1.0.0', '1.1.0'));
   approve(next, '--market', market, '--approve');
   assert.deepEqual([one().state, one().installedVersion, one().version, one().on], ['update', '1.0.0', '1.1.0', true], 'the installed version keeps working');
-  shop.install(NAME);
+  await shop.install(NAME);
   assert.deepEqual([one().state, one().on, kept().length], ['installed', false, 1]);
   approve('--remove', NAME, '--market', market);
   assert.deepEqual(shop.standing(NAME, mine()!.mark), { withdrawn: true }, 'taken off the list, so no longer called verified');
   assert.deepEqual(readdirSync(join(market, 'skills')), []);
 });
 
-test('changes and skills of the user are never lost', () => {
+test('changes and skills of the user are never lost', async () => {
   const { shop, own, one, mine, trusted, kept, records } = setup();
   mkdirSync(own, { recursive: true });
   writeFileSync(join(own, 'SKILL.md'), 'my own work');
-  assert.throws(() => shop.install(NAME), /already have a skill of your own/);
+  await assert.rejects(shop.install(NAME), /already have a skill of your own/);
   assert.equal(readFileSync(join(own, 'SKILL.md'), 'utf8'), 'my own work');
 
   const b = setup();
-  b.shop.install(NAME);
+  await b.shop.install(NAME);
   b.trusted[NAME] = b.mine()!.mark;
   writeFileSync(join(b.own, 'SKILL.md'), `${skillFile}\nMine.`);
   assert.deepEqual([b.one().state, b.one().on, b.shop.standing(NAME, b.mine()!.mark)], ['changed', false, {}], 'a changed file is not called verified');
@@ -152,7 +152,7 @@ test('a link in the folder is not followed', (t) => {
   assert.match(inspect(readPackage(dir)).problems.join(), /link\/ doesn't belong/);
 });
 
-test('the official list is in order', () => {
+test('the official list is in order', async () => {
   const { skills, publishers } = parseVerified(readFileSync('market/verified.json', 'utf8'));
   assert.equal(new Set(skills.map((s) => s.name)).size, skills.length);
   for (const s of skills) {
@@ -199,7 +199,7 @@ test('the list and new skills come from GitHub, stay for offline use, and follow
     const n = o.asked.length;
     assert.equal(await verified.look(60_000), false);
     assert.equal(o.asked.length, n, 'not asked again so soon');
-    shop.install(NAME);
+    await shop.install(NAME);
     off.length = 0;
 
     const before = shop.names();
@@ -243,4 +243,53 @@ test('wrong files, a broken list or no internet change nothing for the worse', a
   } finally { o.server.close(); }
   const p = (x: object) => parseVerified(JSON.stringify({ format: 1, updated: '2026-01-01', publishers: [{ id: 'a', name: 'A', github: 'a', ...x }], skills: [] })).publishers.length;
   assert.deepEqual([p({}), p({ id: '../a' }), p({ name: 'A\u202eb' }), p({ name: ' ' }), p({ github: 'a/b' }), p({ github: 'evil.com' })], [1, 0, 0, 0, 0, 0]);
+});
+
+test('Install downloads the files at that moment, and only the reviewed ones', async () => {
+  const o = await online();
+  try {
+    const { verified, shop } = o.make();
+    const own = join(o.dataDir, 'skills', NAME);
+    const all = readdirSync(join(o.site, 'skills', NAME));
+    const total = all.reduce((n, f) => n + readFileSync(join(o.site, 'skills', NAME, f)).length, 0);
+    await verified.look();
+    assert.ok(all.includes('preview.png') && !o.asked.some((u) => u.endsWith('.png')), 'the preview waits until its page is opened');
+    const s = shop.list().listings[0]!;
+    assert.deepEqual([s.previewLater, s.preview, s.size], [true, undefined, total], 'the size is known before');
+
+    const preview = join(o.site, 'skills', NAME, 'preview.png');
+    const good = readFileSync(preview);
+    writeFileSync(preview, 'other');
+    await shop.picture(NAME);
+    assert.equal(shop.list().listings[0]!.preview, undefined, 'a wrong picture is never shown');
+    await assert.rejects(shop.install(NAME), /not the ones that were reviewed/);
+    assert.equal(existsSync(own), false, 'nothing installed');
+    writeFileSync(preview, good);
+    await shop.picture(NAME);
+    assert.ok(shop.list().listings[0]!.preview && !shop.list().listings[0]!.previewLater);
+
+    const from = o.asked.length;
+    const seen: number[] = [];
+    await shop.install(NAME, (n) => seen.push(n));
+    assert.equal(o.asked.length - from, all.length, 'every file came from GitHub now');
+    assert.ok(seen.every((n, i) => !i || n >= seen[i - 1]!) && seen.at(-1) === total, 'the progress ends at the whole size');
+    assert.deepEqual(readdirSync(own).sort(), all.sort());
+
+    shop.remove(NAME);
+    const download = verified.download.bind(verified);
+    verified.download = async (...a) => { const files = await download(...a); o.change((d) => { d.skills = []; }); await verified.look(); return files; };
+    await assert.rejects(shop.install(NAME), /not in the marketplace/);
+    assert.equal(existsSync(own), false, 'taken off the list during the download');
+  } finally { o.server.close(); }
+});
+
+test('without internet Install says so and changes nothing', async () => {
+  const o = await online();
+  const { verified, shop } = o.make();
+  await verified.look();
+  await shop.install(NAME);
+  shop.remove(NAME);
+  o.server.close(); o.server.closeAllConnections();
+  await assert.rejects(shop.install(NAME), /could not download the files/);
+  assert.deepEqual([shop.list().listings[0]!.state, existsSync(join(o.dataDir, 'skills', NAME))], ['new', false]);
 });

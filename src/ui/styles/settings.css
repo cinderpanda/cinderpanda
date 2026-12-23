@@ -202,6 +202,9 @@ summary:hover { color: var(--text); }
 .market-page { width: 100%; max-width: 58rem; margin: 0 auto; } .market-page .model-details { overflow: visible; border: 0; padding: .4rem 0 1.5rem; }
 .skill-head .model-actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0 0 0 auto; }
 .skill-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.2rem; margin-bottom: .6rem; } .skill-head > div:nth-child(2) { flex: 1 1 14rem; min-width: 0; display: grid; gap: .35rem; } .market .skill-head h3 { font-size: 1.9rem; line-height: 1.15; } .skill-head .model-by { margin: 0; }
+@keyframes picture-wait { 50% { opacity: .5; } }
+.market-page .market-picture.loading { aspect-ratio: 16 / 10; background: var(--sunken); animation: picture-wait 1.6s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .market-picture.loading { animation: none; } }
+.market-bar { flex: none; }
 .market-page .market-picture { max-height: none; margin: 0; background: none; }
 .skill-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.4rem; } .skill-intro .market-picture { flex: 0 1 30rem; width: 30rem; max-width: 100%; } .skill-intro > div { flex: 1 1 17rem; min-width: 0; display: grid; gap: .6rem; }
 .market .model-name svg, .verified svg { flex: none; color: var(--good); }

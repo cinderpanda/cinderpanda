@@ -200,10 +200,18 @@ test('its files come from the repository of the publisher, and only if they matc
   const site = createServer((q, r) => { const d = q.url === `/${VERIFIED_FILE}` ? list() : sent(q.url!.split(`/${repo}/${commit}/`)[1] ?? ''); r.writeHead(d ? 200 : 404); r.end(d); });
   await new Promise<void>((r) => site.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
-  const look = async () => { const [market, dataDir] = [tempDir(), tempDir()]; const verified = new Verified(market, dataDir, { base, local: true }); await verified.look(); return new Extensions({ market, dataDir, verified, program: process.execPath }, { get: () => ({}), save: () => {} }).list(); };
+  const look = async () => { const [market, dataDir] = [tempDir(), tempDir()]; const verified = new Verified(market, dataDir, { base, local: true }); await verified.look(); const it = new Extensions({ market, dataDir, verified, program: process.execPath }, { get: () => ({}), save: () => {} }); return { ...it.list(), it, dataDir }; };
   try {
     assert.equal((await look()).listings[0]?.name, NAME);
+    const a = await look();
+    assert.equal(existsSync(join(a.dataDir, 'verified', 'extensions', NAME, 'main.mjs')), false, 'no program before the user installs it');
     sent = (f) => (f === 'main.mjs' ? Buffer.from('other') : files.get(f));
+    await assert.rejects(a.it.install(NAME), /not the ones that were reviewed/);
+    assert.equal(existsSync(join(a.dataDir, 'extensions', NAME)), false);
+    sent = (f) => files.get(f);
+    await a.it.install(NAME);
+    assert.deepEqual(readFileSync(join(a.dataDir, 'extensions', NAME, 'main.mjs')), files.get('main.mjs'));
+    sent = (f) => (f === 'extension.json' ? Buffer.from('other') : files.get(f));
     assert.deepEqual([(await look()).listings.length, (await look()).waiting], [0, 1]);
     sent = (f) => files.get(f);
     repo = 'someone-else/dice';

@@ -261,7 +261,7 @@ export interface SkillListing {
   reviewedAt?: string; notes?: string; github?: string; page?: string; // only reviewed ones. The notes are the reviewer's, github the account of the publisher, page the reviewed version in the repository of the skill
   source?: SkillSource;
   connection?: string; ops: Op[]; // the tool group it brings, and the permissions behind it
-  triggers: string[]; text: string; readme: string; icon?: string; preview?: string; video?: string; size: number; disk: number; // bytes
+  triggers: string[]; text: string; readme: string; icon?: string; preview?: string; previewLater?: boolean; video?: string; size: number; disk: number; // bytes
   state: 'new' | 'installed' | 'update' | 'changed'; // changed: the installed file is no longer what was reviewed
   on: boolean; installedVersion?: string;
 }
@@ -366,6 +366,7 @@ export type CoreEvent =
   | { type: 'job'; job: Job }
   | { type: 'working'; working: Working }
   | { type: 'terms' } // newer ones arrived from the website
+  | { type: 'install'; name: string; kind?: 'extension'; done?: number } // how many bytes of a download are here, or nothing once it is over
   | { type: 'market' } // the list of verified skills changed
   | { type: 'setup-test'; id: string; test: SetupTest }
   | { type: 'conversations' }
@@ -428,10 +429,11 @@ export interface Api {
   cancelDownload(p: { model: string }): void;
   deleteModel(p: { model: string }): void;
   market(): MarketInfo;
-  installSkill(p: { name: string }): MarketInfo; // copies the files, and leaves the skill switched off
+  loadPreview(p: { name: string; kind?: 'extension' }): MarketInfo; // the picture on its page
+  installSkill(p: { name: string }): MarketInfo; // downloads and copies the files, and leaves the skill switched off
   removeSkill(p: { name: string }): MarketInfo;
   // Unverified skills from GitHub. accepted: the user read the warning and agreed. Without it nothing is loaded or installed.
-  installExtension(p: { name: string }): MarketInfo; // copies the files, and leaves it switched off
+  installExtension(p: { name: string }): MarketInfo; // downloads and copies the files, and leaves it switched off
   removeExtension(p: { name: string }): MarketInfo;
   useExtension(p: { name: string; on: boolean; accepted?: boolean }): MarketInfo; // accepted: the user read the warning
   checkRepo(p: { url: string; accepted: boolean }): { id?: string; problems: string[]; market: MarketInfo };

@@ -2060,5 +2060,14 @@
  "The extension {0} wants to do this, with exactly these details.": "拡張機能{0}が、この内容のとおりに実行しようとしています。",
  "This extension is off now, was changed, or is no longer on the official list. It was not started.": "この拡張機能は現在オフか、変更されたか、公式リストにもうありません。起動しませんでした。",
  "The extension {0} did not work. {1}": "拡張機能{0}は動作しませんでした。{1}",
- "Don't ask again in this conversation": "この会話では今後確認しない"
+ "Don't ask again in this conversation": "この会話では今後確認しない",
+ "Downloading from GitHub": "GitHubからダウンロード中",
+ "Installing downloads the files from GitHub. The extension does not run until you switch it on.": "インストールするとGitHubからファイルをダウンロードします。オンにするまで拡張機能は実行されません。",
+ "Installing downloads the files from GitHub. The skill stays off until you switch it on.": "インストールするとGitHubからファイルをダウンロードします。オンにするまでスキルはオフのままです。",
+ "These tools are part of Cinderpanda. The skill is text that teaches the AI how to use them.": "これらのツールはCinderpandaの一部です。スキルは、その使い方をAIに教えるテキストです。",
+ "Cinderpanda could not download the files from GitHub.": "GitHubからファイルをダウンロードできませんでした。",
+ "Check your internet connection and try again.": "インターネット接続を確認して、もう一度お試しください。",
+ "GitHub sent files that are not the ones that were reviewed.": "GitHubから届いたファイルが、審査したものと一致しません。",
+ "Nothing was installed.": "何もインストールされていません。",
+ "Downloaded from GitHub and checked: {0}": "GitHubからダウンロードして確認しました: {0}"
 }

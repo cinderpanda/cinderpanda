@@ -2060,5 +2060,14 @@
  "The extension {0} wants to do this, with exactly these details.": "De extensie {0} wil dit doen, met precies deze gegevens.",
  "This extension is off now, was changed, or is no longer on the official list. It was not started.": "Deze extensie staat nu uit, is veranderd of staat niet meer op de officiële lijst. Ze is niet gestart.",
  "The extension {0} did not work. {1}": "De extensie {0} werkte niet. {1}",
- "Don't ask again in this conversation": "Niet meer vragen in dit gesprek"
+ "Don't ask again in this conversation": "Niet meer vragen in dit gesprek",
+ "Downloading from GitHub": "Downloaden van GitHub",
+ "Installing downloads the files from GitHub. The extension does not run until you switch it on.": "Bij het installeren worden de bestanden van GitHub gedownload. De extensie wordt pas uitgevoerd als je haar aanzet.",
+ "Installing downloads the files from GitHub. The skill stays off until you switch it on.": "Bij het installeren worden de bestanden van GitHub gedownload. De vaardigheid blijft uit tot je hem aanzet.",
+ "These tools are part of Cinderpanda. The skill is text that teaches the AI how to use them.": "Deze hulpmiddelen horen bij Cinderpanda. De vaardigheid is tekst die de AI leert hoe ze werken.",
+ "Cinderpanda could not download the files from GitHub.": "Cinderpanda kon de bestanden niet van GitHub downloaden.",
+ "Check your internet connection and try again.": "Controleer je internetverbinding en probeer het opnieuw.",
+ "GitHub sent files that are not the ones that were reviewed.": "GitHub stuurde bestanden die niet de beoordeelde bestanden zijn.",
+ "Nothing was installed.": "Er is niets geïnstalleerd.",
+ "Downloaded from GitHub and checked: {0}": "Van GitHub gedownload en gecontroleerd: {0}"
 }

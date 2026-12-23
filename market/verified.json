@@ -24,6 +24,13 @@
         "SKILL.md": "4ef16b7788f24c1bd3fd52abd79674b47ddd0e084d882b5e58467383ee5df8db",
         "icon.png": "8cd7d9e17a51b6e2580bb96098defc9c33573f1edae717588a2a858ee594659d",
         "preview.png": "e4cf1d90767c66ae3711eec37baeeb9c370072111e4b7dc25d7b685e45eb3a58"
+      },
+      "sizes": {
+        "LICENSE": 1073,
+        "README.md": 2358,
+        "SKILL.md": 4362,
+        "icon.png": 26330,
+        "preview.png": 571054
       }
     }
   ]

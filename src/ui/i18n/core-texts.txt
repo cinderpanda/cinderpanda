@@ -715,6 +715,10 @@ Remove the connection remote-control from SKILL.md.
 Only skills from Cinderpanda itself may name Cinderpanda as their author.
 {0} is a verified publisher with another GitHub account. Only that account may use this name.
 This extension is not in the marketplace, or its files are not the ones that were reviewed.
+Cinderpanda could not download the files from GitHub.
+Check your internet connection and try again.
+GitHub sent files that are not the ones that were reviewed.
+Nothing was installed.
 This extension is not installed.
 This extension is no longer on the official list, so Cinderpanda does not start it.
 A file of this extension was changed, so Cinderpanda does not start it. Get the reviewed version again.
