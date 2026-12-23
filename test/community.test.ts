@@ -29,7 +29,7 @@ async function setup(repos: Record<string, Files> = { 'ann/notes': { ...good(), 
   const trusted: Record<string, string> = {};
   const reviewed = new Set<string>();
   const skills = new Skills('skills', join(dataDir, 'skills'), () => trusted);
-  const make = () => new Community(dataDir, { builtIn: () => new Set(['web-research']), reviewed: () => reviewed }, {
+  const make = () => new Community(dataDir, { builtIn: () => new Set(['web-research']), reviewed: () => reviewed, publishers: () => [{ name: 'Quiet Fox', github: 'quiet-fox' }] }, {
     get: () => records, save: (r) => { records = r; }, distrust: (n) => { delete trusted[n]; }, isOn: (n) => skills.all().some((s) => s.custom && s.on && s.name === n),
   }, github);
   const c = make();
@@ -160,4 +160,11 @@ test('a GitHub that misbehaves gets nowhere', async () => {
   assert.deepEqual([c.list(), readdirSync(dataDir)], [[], []]);
   fake.close();
   await assert.rejects(load(placeOf(URL1), github), /could not reach GitHub/);
+});
+
+test('only the account of a verified publisher may use its name', async () => {
+  const fox = { ...good(), 'SKILL.md': SKILL.replace('author: Ann', 'author: quiet fox') };
+  const { c } = await setup({ 'eve/fake': fox, 'Quiet-Fox/notes': fox });
+  assert.match((await c.check('https://github.com/eve/fake', true)).problems.join(), /verified publisher with another GitHub account/);
+  assert.deepEqual((await c.check('https://github.com/Quiet-Fox/notes', true)).problems, []);
 });

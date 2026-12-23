@@ -30,7 +30,7 @@ export const TERMS: Terms = {
       'Your chats, pictures, settings and what Cinderpanda remembers are stored on this PC. The person who makes Cinderpanda does not receive them. There is no tracking and no advertising.',
       'With a model on this PC, your messages stay on this PC. If you use a model through an API key or a website, your messages and everything the model needs for its work go to that provider. Its own terms and privacy rules then apply.',
       'Windows encrypts your API keys. Each one is only sent to the provider it belongs to.',
-      'At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It sends nothing about you or your chats. As with every website, GitHub, which runs it, can see your IP address.',
+      'At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.',
       'Cinderpanda also connects to the internet when you use something that needs it, such as web pages, downloads of models, or skills from GitHub.',
     ] },
     { title: 'Other companies', text: [

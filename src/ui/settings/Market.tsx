@@ -3,9 +3,10 @@
 // text, so nothing in it can act or load anything.
 import { BadgeCheck, Check, Download, ExternalLink, FileText, FolderGit2, RotateCcw, Search, ShieldAlert, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { VERIFIED_PAGE } from '../../shared/official.ts';
 import { OPS, standing, type Permissions, type Standing } from '../../shared/permissions.ts';
 import type { MarketInfo, SkillListing } from '../../shared/types.ts';
-import { api } from '../bridge.ts';
+import { api, onEvent } from '../bridge.ts';
 import { language, m, t } from '../i18n/index.ts';
 import { AddDialog, Compare, InstallDialog, Unverified } from './Community.tsx';
 import { UseSkill } from './UseSkill.tsx';
@@ -28,8 +29,8 @@ export function Market({ permissions, onGuide, onError }: Props) {
   const [picked, setPicked] = useState('');
   const [open, setOpen] = useState(false); // the unverified ones
   const [adding, setAdding] = useState(false);
-  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0, unverified: [] }); onError(e); }); }, [onError]);
-  useEffect(load, [load]);
+  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0, unverified: [], updated: '' }); onError(e); }); }, [onError]);
+  useEffect(() => { load(); return onEvent((e) => { if (e.type === 'market') load(); }); }, [load]);
   if (!data) return <p className="loading">{t('Opening the marketplace')}</p>;
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const all = open ? data.unverified : data.listings;
@@ -63,7 +64,7 @@ export function Market({ permissions, onGuide, onError }: Props) {
         {skill && <Details key={idOf(skill)} skill={skill} permissions={permissions} onChange={setData} onLoad={load} onError={onError} />}
       </div>
       <footer className="runtimes">
-        <p>{open ? t('Unverified skills stay in this list until you close Cinderpanda. Installed ones stay until you remove them.') : t('These skills come with Cinderpanda. Looking at them and installing them needs no internet.')}</p>
+        <p>{open ? t('Unverified skills stay in this list until you close Cinderpanda. Installed ones stay until you remove them.') : <>{data.checkedAt ? t('The official list on GitHub updates by itself. Last checked: {0}', new Date(data.checkedAt).toLocaleString(language(), { dateStyle: 'medium', timeStyle: 'short' })) : t('This list came with Cinderpanda. A newer one is loaded as soon as GitHub can be reached.')} <a href={VERIFIED_PAGE} target="_blank" rel="noreferrer">{t('See the list')}</a></>}</p>
         <button className="link market-add" onClick={() => setAdding(true)}><FolderGit2 size={14} />{t('Add from GitHub')}</button>
       </footer>
       {adding && <AddDialog onClose={() => setAdding(false)} onAdded={(m, id) => { setData(m); setPicked(id); setQuery(''); setOpen(true); setAdding(false); }} />}
@@ -81,16 +82,16 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
   const from = s.source;
   const install = () => { if (from) setAsking(true); else run(api('installSkill', { name: s.name })); };
   const remove = () => run(from ? api('removeUnverified', { id: from.id }) : api('removeSkill', { name: s.name }));
-  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Category'), s.category && t(s.category)], [m('Price'), t('Free ($0.00)')], [m('Licence'), s.license], [m('Download'), from ? t('{0}, from GitHub', kb(s.size)) : t('{0}, already part of Cinderpanda', kb(s.size))], [m('Space on this PC'), kb(s.disk)], [m('Reacts to'), s.triggers.join(', ')]].filter(([, v]) => v);
+  const facts = [[m('Version'), s.version], [m('Developer'), s.developer], [m('Category'), s.category && t(s.category)], [m('Price'), t('Free ($0.00)')], [m('Licence'), s.license], [m('Download'), from ? t('{0}, from GitHub', kb(s.size)) : t('{0}, already on this PC', kb(s.size))], [m('Space on this PC'), kb(s.disk)], [m('Reacts to'), s.triggers.join(', ')]].filter(([, v]) => v);
   return (
     <article className="model-details">
       {from && <Unverified />}
       {s.preview && <img className="market-picture" src={s.preview} alt={t('Preview of {0}', nameOf(s))} />}
       <h3>{nameOf(s)}</h3>
-      {s.developer && <p className="model-by">{from ? t('by {0}, by their own account', s.developer) : <span className="by"><span>{t('by {0}', s.developer)}</span><Mark size={17} /></span>}</p>}
+      {s.developer && <p className="model-by">{from ? t('by {0}, by their own account', s.developer) : <span className="by"><a href={`https://github.com/${s.github}`} target="_blank" rel="noreferrer">{t('by {0}', s.developer)}</a><Mark size={17} /></span>}</p>}
       {!from && <p className="market-tags">{s.category && <span>{t(s.category)}</span>}<span>{t('Free')}</span></p>}
       {from ? <p className="market-source"><a href={from.url} target="_blank" rel="noreferrer">{from.url} <ExternalLink size={13} /></a><small>{t('Exactly this version: {0}', from.commit.slice(0, 10))}</small></p>
-        : <p className="verified"><BadgeCheck size={16} aria-hidden />{t('Verified by Cinderpanda: version {0}, on {1}', s.version, day(s.reviewedAt!))}</p>}
+        : <p className="verified"><BadgeCheck size={16} aria-hidden /><a href={VERIFIED_PAGE} target="_blank" rel="noreferrer">{t('Verified by Cinderpanda: version {0}, on {1}', s.version, day(s.reviewedAt!))}</a></p>}
       <p>{from ? s.description : t(s.description)}</p>
       {s.state === 'update' && <p className="fit-line">{from ? t('You have version {0}. This is version {1}. After the update the skill is off until you switch it on again.', s.installedVersion ?? '', s.version) : t('You have version {0}. Version {1} was reviewed too. After the update the skill is off until you switch it on again.', s.installedVersion ?? '', s.version)}</p>}
       {s.state === 'changed' && <p className="fit-line no">{from ? t('The file on this PC was changed after you installed it.') : t('The file on this PC was changed. It is no longer the version that was reviewed.')}</p>}

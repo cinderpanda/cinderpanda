@@ -14,6 +14,7 @@ mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-market-'));
 const market = join(profile, 'test-market');
 const approve = (...args) => execFileSync(process.execPath, ['scripts/approve-skill.mjs', ...args, '--market', market], { stdio: 'pipe' });
+approve('--publisher', 'tests', '--name', 'Cinderpanda tests', '--github', 'cinderpanda');
 const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_MARKET: market } });
 const page = await app.firstWindow();
 const problems = [];
@@ -42,7 +43,7 @@ try {
   await go('market');
   await details.locator('.verified').waitFor();
   const text = await details.innerText();
-  for (const x of ['Verified by Cinderpanda: version 1.0.0', 'Cinderpanda tests', 'no guarantee that the skill is safe', 'Create and change files', 'Read and tried for this test.', 'already part of Cinderpanda']) assert.ok(text.includes(x), x);
+  for (const x of ['Verified by Cinderpanda: version 1.0.0', 'Cinderpanda tests', 'no guarantee that the skill is safe', 'Create and change files', 'Read and tried for this test.', 'already on this PC']) assert.ok(text.includes(x), x);
   assert.ok(await details.locator('img').evaluate((i) => i.complete && i.naturalWidth === 960), 'the picture is shown');
   assert.equal(await details.getByRole('switch').count(), 0);
   await shot('2-listing');

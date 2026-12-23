@@ -7,6 +7,7 @@ import type { Permissions } from '../shared/permissions.ts';
 import type { CoreEvent, RelayRequest } from '../shared/types.ts';
 import { randomUUID } from 'node:crypto';
 import type { CloudConnection, NewConnection } from '../shared/cloud.ts';
+import { VERIFIED_RAW } from '../shared/official.ts';
 import { TERMS_SITE } from '../shared/terms.ts';
 import { withoutSecrets } from '../core/redact.ts';
 import { paint, type Sheet } from '../shared/sheet.ts';
@@ -57,7 +58,7 @@ function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
     serviceName: 'Cinderpanda core',
     // More threads for files, or measuring a whole drive takes minutes.
-    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), CINDERPANDA_DATA: app.getPath('userData'), CINDERPANDA_TERMS: testing ? process.env.CINDERPANDA_TERMS ?? '' : TERMS_SITE, CINDERPANDA_APP: root, CINDERPANDA_PROMPTS: join(root, 'prompts'), CINDERPANDA_SKILLS: join(root, 'skills'), CINDERPANDA_MARKET: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_MARKET) || join(root, 'market'), CINDERPANDA_GITHUB: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_GITHUB) || '' },
+    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), CINDERPANDA_DATA: app.getPath('userData'), CINDERPANDA_TERMS: testing ? process.env.CINDERPANDA_TERMS ?? '' : TERMS_SITE, CINDERPANDA_VERIFIED: testing ? process.env.CINDERPANDA_VERIFIED ?? '' : VERIFIED_RAW, CINDERPANDA_APP: root, CINDERPANDA_PROMPTS: join(root, 'prompts'), CINDERPANDA_SKILLS: join(root, 'skills'), CINDERPANDA_MARKET: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_MARKET) || join(root, 'market'), CINDERPANDA_GITHUB: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_GITHUB) || '' },
   });
   core = child;
   ready = new Promise((resolve) => {

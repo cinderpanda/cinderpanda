@@ -1,7 +1,7 @@
 // The marketplace of reviewed skills.
 //
-// catalog.json names each approved skill with a fingerprint of every file, taken when a person
-// approved it. Everything shown comes from those files, so it always belongs to the version that was
+// verified.json (verified.ts) names each approved skill with a fingerprint of every file, taken when a
+// person approved it. Everything shown comes from those files, so it always belongs to the version that was
 // reviewed. If one byte differs, the skill is not listed. Nothing in a skill is ever run: a package
 // may hold only a few plain files, they are read as text, and the picture is checked to be one.
 //
@@ -14,19 +14,20 @@ import { CATEGORIES, CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type Ski
 import type { MarketInfo, SkillListing } from '../shared/types.ts';
 import { jpegSize, pngSize } from './images.ts';
 import { headOf, parseSkill, Skills, type Skill } from './skills.ts';
+import { matching, NAME, type Publisher, type Verified } from './verified.ts';
 
 export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
 export const PICTURES = ['preview.png', 'preview.jpg'];
 const MAX_TEXT_FILE = 64_000;
-const MAX_PICTURE = 1_000_000;
+export const MAX_PICTURE = 1_000_000;
 const VIDEO_SITES = ['www.youtube.com', 'youtube.com', 'youtu.be', 'vimeo.com'];
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/; // names Windows keeps for itself
 // Letters nobody sees, or that turn the direction of the text: a way to hide orders from a reader.
-const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
+export const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
 
 export type Package = Map<string, Buffer>;
 export type Contents = Pick<SkillListing, 'name' | 'title' | 'category' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
-export interface Approval { name: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
+export interface Approval { name: string; publisher: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
 export interface Installed { version: string; mark: string; at: number }
 
 export const markOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -136,7 +137,7 @@ export function putSkill(dataDir: string, name: string, files: Package, mine: bo
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
-interface Places { market: string; dataDir: string }
+interface Places { market: string; dataDir: string; verified: Verified }
 interface Records { get(): Record<string, Installed>; save(list: Record<string, Installed>): void; distrust(name: string): void }
 
 export class Market {
@@ -146,29 +147,37 @@ export class Market {
   constructor(at: Places, skills: () => Skill[], records: Records) { this.at = at; this.skills = skills; this.records = records; }
 
   private approvals(): Approval[] {
-    const file = join(this.at.market, 'catalog.json');
-    if (!existsSync(file)) return [];
-    let data: { format?: number; skills?: Approval[] };
-    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('Cinderpanda could not read the list of reviewed skills.'); }
-    if (data.format !== 1 || !Array.isArray(data.skills)) throw new Error('This list of reviewed skills needs a newer version of Cinderpanda.');
-    return data.skills;
+    return this.at.verified.list().skills;
   }
 
   // The files of an approved skill, or nothing if they are not exactly the ones that were reviewed.
-  private approved(a: Approval): { files: Package; contents: Contents } | undefined {
+  private approved(a: Approval): { files: Package; contents: Contents; publisher: Publisher } | undefined {
     try {
-      if (!/^[a-z0-9-]{1,64}$/.test(a.name) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
-      const files = readPackage(join(this.at.market, 'skills', a.name));
-      if (files.size !== Object.keys(a.files).length || ![...files].every(([f, data]) => Object.hasOwn(a.files, f) && a.files[f] === markOf(data))) return undefined;
+      const publisher = this.at.verified.list().publishers.find((p) => p.id === a.publisher);
+      if (!publisher || !NAME.test(a.name) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
+      const files = [this.at.market, this.at.verified.kept].map((root) => {
+        const dir = join(root, 'skills', a.name);
+        try { return readPackage(dir).size === Object.keys(a.files).length ? matching(a, (f) => readFileSync(join(dir, f))) : undefined; } catch { return undefined; }
+      }).find(Boolean);
+      if (!files) return undefined;
       const { contents } = inspect(files, new Set(this.skills().filter((s) => !s.custom).map((s) => s.name)));
-      return contents?.name === a.name && contents.version === a.version ? { files, contents } : undefined;
+      return contents?.name === a.name && contents.version === a.version ? { files, contents, publisher } : undefined;
     } catch { return undefined; }
   }
 
   // The names no unverified skill may take, also when the files of the reviewed one are damaged.
   names(): Set<string> { try { return new Set(this.approvals().map((a) => String(a?.name))); } catch { return new Set(); } }
 
-  list(): Omit<MarketInfo, 'unverified'> {
+  publishers(): Publisher[] { try { return this.at.verified.list().publishers; } catch { return []; } }
+
+  // Installed skills that are no longer listed. Called when the list changed: they are switched off, and
+  // the user can read why and switch them on again. Nothing is deleted.
+  retire(before: ReadonlySet<string>): void {
+    const now = this.names();
+    for (const name of Object.keys(this.records.get())) if (before.has(name) && !now.has(name)) this.records.distrust(name);
+  }
+
+  list(): Pick<MarketInfo, 'listings' | 'left'> {
     const records = this.records.get();
     const own = this.skills().filter((s) => s.custom);
     const listings: SkillListing[] = [];
@@ -180,7 +189,7 @@ export class Market {
       const record = Object.hasOwn(records, a.name) ? records[a.name] : undefined;
       const state = !record || !mark ? 'new' : mark === a.files['SKILL.md'] ? 'installed' : mark === record.mark ? 'update' : 'changed';
       listings.push({
-        ...found.contents, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
+        ...found.contents, developer: found.publisher.name, github: found.publisher.github, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
         on: state !== 'new' && own.some((s) => s.name === a.name && s.on), installedVersion: state === 'new' ? undefined : record!.version,
       });
     }

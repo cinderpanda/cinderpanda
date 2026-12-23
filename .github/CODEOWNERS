@@ -1,0 +1,5 @@
+# Only the owner of the repository decides what is verified, and how the app checks it.
+/market/ @cinderpanda
+/src/core/verified.ts @cinderpanda
+/src/shared/official.ts @cinderpanda
+/.github/ @cinderpanda

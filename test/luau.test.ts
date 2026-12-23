@@ -61,7 +61,7 @@ test('hidden tricks in scripts of strangers are found, normal ones are left alon
 });
 
 test('the building example in the skill runs without a question', () => {
-  const code = /```lua\n([\s\S]*?)```/.exec(readFileSync('skills/roblox-studio/SKILL.md', 'utf8'))![1]!;
+  const code = /```lua\r?\n([\s\S]*?)```/.exec(readFileSync('skills/roblox-studio/SKILL.md', 'utf8'))![1]!;
   const v = judgeLuau(code);
   assert.equal(v.risk, 'low', v.reasons.join(' '));
 });

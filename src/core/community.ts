@@ -90,7 +90,7 @@ export async function load(place: Place, github: GitHub = GITHUB): Promise<{ fil
   return { files, commit, others: list.length - wanted.length, problems };
 }
 
-interface Names { builtIn(): ReadonlySet<string>; reviewed(): ReadonlySet<string> }
+interface Names { builtIn(): ReadonlySet<string>; reviewed(): ReadonlySet<string>; publishers(): { name: string; github: string }[] }
 interface Records { get(): Record<string, CommunityRecord>; save(list: Record<string, CommunityRecord>): void; distrust(name: string): void; isOn(name: string): boolean }
 
 export class Community {
@@ -113,6 +113,8 @@ export class Community {
     if (seen.contents && this.names.reviewed().has(seen.contents.name)) all.push(`There is a verified skill called ${seen.contents.name}. An unverified one can't use its name.`);
     if (seen.contents?.connection === 'remote-control') all.push('Only verified skills and your own can control the PC. Remove the connection remote-control from SKILL.md.');
     if (/cinder\s*panda/i.test((seen.contents?.developer ?? '').normalize('NFKC'))) all.push('Only skills from Cinderpanda itself may name Cinderpanda as their author.');
+    const taken = this.names.publishers().find((p) => p.name.toLowerCase() === (seen.contents?.developer ?? '').normalize('NFKC').trim().toLowerCase());
+    if (taken && taken.github.toLowerCase() !== place.owner.toLowerCase()) all.push(`${taken.name} is a verified publisher with another GitHub account. Only that account may use this name.`);
     if (all.length || !seen.contents) return { problems: all };
     const url = `https://github.com/${place.owner}/${place.repo}${place.path.length ? `/tree/${commit}/${place.path.map(encodeURIComponent).join('/')}` : ''}`;
     const id = markOf(Buffer.from(`${place.owner}/${place.repo}/${place.path.join('/')}`.toLowerCase())).slice(0, 24); // a second look at the same place replaces the first

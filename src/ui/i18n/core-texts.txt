@@ -601,8 +601,8 @@ Change a script
 Write a script
 Read and accept the warning first: {0}.
 # ---- marketplace
-Cinderpanda could not read the list of reviewed skills.
-This list of reviewed skills needs a newer version of Cinderpanda.
+Cinderpanda could not read the list of verified skills.
+This list of verified skills needs a newer version of Cinderpanda.
 This skill is not in the marketplace, or its files are not the ones that were reviewed.
 You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.
 This skill did not come from the marketplace.
@@ -711,3 +711,4 @@ Read the warning and accept it first.
 Only verified skills and your own can control the PC.
 Remove the connection remote-control from SKILL.md.
 Only skills from Cinderpanda itself may name Cinderpanda as their author.
+{0} is a verified publisher with another GitHub account. Only that account may use this name.

@@ -31,6 +31,7 @@ import { Community, type GitHub } from './community.ts';
 import { TermsBook } from './terms.ts';
 import type { Way } from './cloud/net.ts';
 import { Market } from './market.ts';
+import { Verified } from './verified.ts';
 import { Skills } from './skills.ts';
 import { Store } from './store.ts';
 import { Toolbox } from './toolbox.ts';
@@ -55,9 +56,9 @@ type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...
 
 const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork']);
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; verifiedSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, verifiedSite, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'cinderpanda.db'));
   store.markInterrupted();
@@ -78,11 +79,21 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   if (store.getSettings().roblox) void roblox.status(); // joins in the background, so the first question finds it ready
   const skills = new Skills(skillsDir, join(dataDir, 'skills'), () => store.getOwnSkills());
   const distrust = (name: string) => { const { [name]: _off, ...rest } = store.getOwnSkills(); store.saveOwnSkills(rest); };
-  const market = new Market({ market: marketDir, dataDir }, () => skills.all(), { get: () => store.getMarket(), save: (list) => store.saveMarket(list), distrust });
-  const community = new Community(dataDir, { builtIn: () => new Set(new Skills(skillsDir, '').all().map((s) => s.name)), reviewed: () => market.names() }, {
+  const verified = new Verified(marketDir, dataDir, verifiedSite);
+  const market = new Market({ market: marketDir, dataDir, verified }, () => skills.all(), { get: () => store.getMarket(), save: (list) => store.saveMarket(list), distrust });
+  const community = new Community(dataDir, { builtIn: () => new Set(new Skills(skillsDir, '').all().map((s) => s.name)), reviewed: () => market.names(), publishers: () => market.publishers() }, {
     get: () => store.getCommunity(), save: (list) => store.saveCommunity(list), distrust, isOn: (name) => skills.all().some((s) => s.custom && s.on && s.name === name),
   }, github);
-  const marketInfo = () => ({ ...market.list(), unverified: community.list() });
+  const marketInfo = () => ({ ...market.list(), unverified: community.list(), updated: verified.list().updated, checkedAt: verified.checked() });
+  // The list of verified skills keeps itself up to date, once the terms are accepted.
+  const renew = (every = 0) => {
+    if (terms.state().due) return;
+    const before = market.names();
+    void verified.look(every).then((changed) => { if (!changed || closed) return; market.retire(before); send({ type: 'market' }); }).catch(() => {});
+  };
+  let closed = false;
+  const renewing = setInterval(renew, 6 * 3_600_000);
+  renewing.unref();
   let browsing = ''; // the chat that steers the browser
   const claim = (id: string) => {
     if (browsing !== id && gloss.isRunning(browsing)) throw new ToolError('Another chat is using the browser right now. Wait until it is done.');
@@ -195,9 +206,11 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const terms = new TermsBook({ get: () => store.getTerms(), save: (s) => store.saveTerms(s) });
   if (termsSite) void terms.look(termsSite).then((newer) => { if (newer && terms.state().due) send({ type: 'terms' }); }).catch(() => {}); // the app may have been closed meanwhile
 
+  renew();
+
   const api: Async<Api> = {
     terms: () => terms.state(),
-    acceptTerms: ({ updated }) => terms.accept(String(updated)),
+    acceptTerms: ({ updated }) => { const now = terms.accept(String(updated)); renew(); return now; },
     bootstrap: () => ({
       settings: store.getSettings(), permissions: store.getPermissions(), conversations: store.listConversations(),
       approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId), working: working(),
@@ -303,7 +316,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     async connections({ retry }) {
       return { connections: [await roblox.status(retry)], skills: skills.all().map(({ name, description, custom, on, text, connection, mark }) => ({ name, description, custom, on, connection, ...(custom ? { text, ...market.standing(name, mark), ...community.standing(name) } : {}) })) };
     },
-    market: marketInfo,
+    market() { renew(60_000); return marketInfo(); }, // opening it also looks for a newer list
     installSkill({ name }) { market.install(String(name)); return marketInfo(); },
     removeSkill({ name }) { market.remove(String(name)); return marketInfo(); },
     async checkRepo({ url, accepted }) { return { ...await community.check(url, accepted), market: marketInfo() }; },
@@ -412,5 +425,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const run = api[name] as (p: never) => unknown;
     Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
   }
-  return { api, gloss, store, jobs, async close() { library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
+  return { api, gloss, store, jobs, async close() { closed = true; clearInterval(renewing); library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
 }
