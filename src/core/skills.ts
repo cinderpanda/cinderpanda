@@ -15,8 +15,9 @@ export interface Skill extends SkillInfo { triggers: string[]; text: string; mar
 
 export class Skills {
   private dirs: { path: string; custom: boolean }[];
+  private extra: () => Skill[]; // installed extensions, which a model sees the same way
   private trusted: () => Record<string, string>; // name -> mark of the file the user switched on
-  constructor(builtIn: string, own: string, trusted: () => Record<string, string> = () => ({})) { this.trusted = trusted; this.dirs = [{ path: builtIn, custom: false }, { path: own, custom: true }]; }
+  constructor(builtIn: string, own: string, trusted: () => Record<string, string> = () => ({}), extra: () => Skill[] = () => []) { this.trusted = trusted; this.extra = extra; this.dirs = [{ path: builtIn, custom: false }, { path: own, custom: true }]; }
 
   // Read from disk every time, so editing a skill needs no restart. A skill with the same name in
   // the user's own folder replaces the built-in one, once it is switched on.
@@ -38,7 +39,7 @@ export class Skills {
     return [...found.values()];
   }
 
-  usable(): Skill[] { return this.all().filter((s) => s.on); }
+  usable(): Skill[] { return [...this.all().filter((s) => s.on && !s.connection?.startsWith('extension:')), ...this.extra()]; }
 
   // Worked out from the conversation itself, so it survives restarts and model changes.
   active(messages: ModelMessage[]): Skill[] {

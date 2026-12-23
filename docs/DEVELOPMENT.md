@@ -228,6 +228,16 @@ The check only says that the files are complete and well formed, never that a sk
 
 The core refuses the first two steps without the user's word, whatever the window does. A listing is gone when Cinderpanda closes. An installed skill keeps its warning for good, and can't take the name of a built-in or a reviewed one. It also can't name Cinderpanda or a verified publisher with another GitHub account as its author or bring the tools of Remote Control.
 
+## Extensions
+
+An extension is a program that gives the AI new tools. [EXTENSIONS.md](EXTENSIONS.md) says how to make one. `verified.json` has a list `extensions` beside `skills`, with the same entries and the same rules for repositories and fingerprints. `scripts/approve-skill.mjs` handles both: a folder with an `extension.json` is an extension.
+
+- **Only from the list.** There is no way to install one from a link. The core (`src/core/extensions.ts`) refuses to switch one on without the accepted warning.
+- **Only unchanged.** Before each use, all files are compared with the reviewed ones. If one differs or was added, it does not start. One that left the list is switched off at once and never starts again.
+- **Only what was reviewed reaches the model.** Names, descriptions and arguments of the tools come from `extension.json`, never from the running program. Its answers are marked as information, not instructions.
+- **The guard before every use.** `extension.look` and `extension.act` are permissions like the others. Tools that change something ask. Tools that only look run by themselves, but ask once in each chat if the extension uses the internet.
+- **Limits** (`src/core/extension-limits.ts`). It runs as a process of its own with Node's permission model, and a script before it closes the internet except for its sites. This is no wall against a program made to break out, so the review counts.
+
 ## Remote Control
 
 A verified skill with [a repository of its own](https://github.com/cinderpanda/remote-control). It holds only the text for the AI, an icon and a preview. The code that moves the mouse and checks each step is part of the app, because a skill can't contain a program. A new way of clicking therefore needs a new app, better instructions only a new skill. Switching it on shows a warning, and the core refuses without it. It brings two tools: `look_at_pc` reads windows through Windows' own description of them (UI Automation), `control_pc` takes a whole plan of up to 25 steps.
@@ -267,6 +277,7 @@ node test/e2e/attach.mjs <folder> [model]    attached documents
 node test/e2e/summary.mjs <folder> [model]    summary of 60 pages with facts far apart
 node test/e2e/skill-guide.mjs <folder>    follows the guide for own skills, both pages in all languages
 node test/e2e/market.mjs <folder>    the marketplace: look, install, switch on, repair, remove, all languages
+node test/e2e/extensions.mjs <folder>    extensions: install, warning, use in a chat, change, taken off the list, all languages
 node test/e2e/verified.mjs <folder>    the official list arrives from a stand-in for GitHub
 node test/e2e/community.mjs <folder>    unverified skills, with a stand-in for GitHub
 node test/e2e/prompt.mjs <folder>       the system prompt setting, in all languages

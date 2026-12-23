@@ -18,7 +18,8 @@ export class McpConnection {
   private command: string;
   private args: string[];
 
-  constructor(command: string, args: string[]) { this.command = command; this.args = args; }
+  private place: { env?: Record<string, string>; cwd?: string };
+  constructor(command: string, args: string[], place: { env?: Record<string, string>; cwd?: string } = {}) { this.command = command; this.args = args; this.place = place; }
 
   get open() { return !!this.client; }
 
@@ -31,7 +32,7 @@ export class McpConnection {
 
   private async start() {
     this.log = '';
-    const transport = new StdioClientTransport({ command: this.command, args: this.args, stderr: 'pipe' });
+    const transport = new StdioClientTransport({ command: this.command, args: this.args, stderr: 'pipe', ...this.place });
     transport.stderr?.on('data', (d: unknown) => { this.log = (this.log + String(d)).slice(-2000); });
     const client = new Client({ name: 'cinderpanda', version: '0.4.0' });
     client.onclose = () => { if (this.client === client) { this.client = undefined; this.tools = []; } };

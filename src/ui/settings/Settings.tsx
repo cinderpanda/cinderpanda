@@ -34,7 +34,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
   const close = () => { (document.activeElement as HTMLElement | null)?.blur(); onClose(); };
   const props = { settings, dark, onSave, onError: fail };
   return (
-    <dialog ref={ref} className={`settings${back ? ' full' : ''}`} onCancel={(e) => { e.preventDefault(); if (back) back(); else close(); }} aria-labelledby="settings-title">
+    <dialog ref={ref} className={`settings${back ? ' full' : ''}`} onCancel={(e) => { e.preventDefault(); if (back) back(); else close(); }} onClose={(e) => { if (e.target === e.currentTarget) close(); }} aria-labelledby="settings-title">
       <nav aria-label={t('Settings')}>
         <h2 id="settings-title">{t('Settings')}</h2>
         {PAGES.map(([id, name, Icon]) => <button key={id} data-tour={`page-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)}><Icon size={16} /><span>{t(name)}</span></button>)}

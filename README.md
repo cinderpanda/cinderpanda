@@ -85,9 +85,15 @@ Skills teach the AI how to do something. The marketplace in the app has two kind
 
 The app reads the official list from this repository at the start and every few hours, so changes arrive by themselves. The list holds a SHA-256 fingerprint of every file. If a file differs by one letter, the skill is not shown as verified.
 
-Only the owner of this repository can change the list. A pull request can suggest a skill, but nothing counts until the owner accepts it. Skills hold only text and pictures, never a program, and stay off until you switch them on.
+Only the owner of this repository can change the list. A pull request can suggest a skill, but nothing counts until the owner accepts it. Skills hold only text and pictures, and stay off until you switch them on.
 
 Each skill has a repository of its own with its versions. The first one is [Remote Control](https://github.com/cinderpanda/remote-control). When a new version is verified, the app offers it as an update.
+
+### Extensions
+
+A skill is text. An **extension** is a small program that gives the AI new tools, and it has a list of its own in the marketplace. Because it is a program, only extensions a person has read and tested can be installed. It runs apart from the app, can't open your files or start other programs, and reaches only the sites it names. Cinderpanda asks you before it changes, sends or saves something.
+
+There are no extensions on the list yet. [docs/EXTENSIONS.md](docs/EXTENSIONS.md) shows how to make one.
 
 ## Safety
 

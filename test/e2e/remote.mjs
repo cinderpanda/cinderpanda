@@ -165,7 +165,7 @@ try {
 
   // Cinderpanda's own window is out of reach.
   await call('savePermissions', { rules: { 'remote.control': 'allow' }, accepted: ['remote.control'] });
-  replies.length = 0; replies.push(plan('Open the settings', { do: 'click', window: 'Cinderpanda', on: 'Settings' }), { text: ['It was refused.'] });
+  replies.length = 0; replies.push(plan('Open the settings', { do: 'click', window: 'Cinderpanda (Cinderpanda)', on: 'Settings' }), { text: ['It was refused.'] });
   await ask('Open your settings');
   await page.getByText('It was refused.', { exact: true }).waitFor(); await idle();
   assert.match(asked.at(-1).messages.findLast((m) => m.role === 'tool').content, /blocked[\s\S]*never controls its own window/);

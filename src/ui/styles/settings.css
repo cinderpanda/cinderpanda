@@ -215,6 +215,8 @@ summary:hover { color: var(--text); }
 .market-ops { display: grid; gap: .3rem; }
 .market-ops li { display: flex; justify-content: space-between; gap: 1rem; }
 .market-ops small { color: var(--soft); text-align: right; }
+.market-tools span { min-width: 0; } .market-tools span small { display: block; text-align: left; } .market-tools li > small { flex: none; max-width: 40%; }
+.market-kinds { flex: 0 0 auto; }
 .market-text { margin-top: .5rem; padding: .7rem .9rem; border-radius: var(--r); background: var(--sunken); font: .9rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .market .unverified .model-name svg { color: var(--bad); }
 .market .by { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; } .market .by > span:first-child { overflow: hidden; text-overflow: ellipsis; } .market .mark { display: inline-flex; flex: none; color: var(--good); } .market .model-row.on .mark { color: inherit; }

@@ -20,7 +20,7 @@ export const FINAL_STATES: TaskState[] = ['COMPLETED', 'FAILED', 'CANCELLED', 'I
 export const isFinal = (s: TaskState) => FINAL_STATES.includes(s);
 
 export type StepStatus = 'running' | 'waiting' | 'ok' | 'failed' | 'denied' | 'blocked' | 'cancelled' | 'unknown';
-export type StepKind = 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image' | 'plan' | 'memory';
+export type StepKind = 'extension' | 'thinking' | 'note' | 'relay' | 'system' | 'files' | 'powershell' | 'roblox' | 'skill' | 'model' | 'browser' | 'clipboard' | 'image' | 'plan' | 'memory';
 // What a tool is doing, for the companion's animation.
 export type Doing = 'searching' | 'reading' | 'coding' | 'executing';
 
@@ -253,7 +253,9 @@ export interface SkillInfo { name: string; description: string; custom: boolean;
 
 // A skill in the marketplace. With a source it is an unverified one from GitHub, and nobody has reviewed it.
 export interface SkillSource { id: string; url: string; commit: string; others: number; loaded: boolean } // others: files Cinderpanda did not load. loaded: its files are here to install
+export interface ExtensionTool { name: string; title: string; description: string; changes: boolean } // changes: it changes, sends or saves something
 export interface SkillListing {
+  kind?: 'extension'; tools?: ExtensionTool[]; sites?: string[]; storage?: boolean; withdrawn?: boolean; // only extensions. sites: all it can reach. withdrawn: no longer on the list, so it never runs
   name: string; description: string; version: string; developer: string; license: string;
   title?: string; category?: string; // how the name is shown, and the kind of skill
   reviewedAt?: string; notes?: string; github?: string; page?: string; // only reviewed ones. The notes are the reviewer's, github the account of the publisher, page the reviewed version in the repository of the skill
@@ -263,7 +265,7 @@ export interface SkillListing {
   state: 'new' | 'installed' | 'update' | 'changed'; // changed: the installed file is no longer what was reviewed
   on: boolean; installedVersion?: string;
 }
-export interface MarketInfo { listings: SkillListing[]; left: number; waiting: number; unverified: SkillListing[]; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. waiting: not loaded from GitHub yet. updated: the date in the official list, checkedAt: when GitHub last answered
+export interface MarketInfo { listings: SkillListing[]; left: number; waiting: number; extensions: { listings: SkillListing[]; left: number; waiting: number }; unverified: SkillListing[]; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. waiting: not loaded from GitHub yet. updated: the date in the official list, checkedAt: when GitHub last answered
 
 // ---- look and feel ----
 export interface ThemeColors { bg: string; side: string; chat: string; bubble: string; reply: string; line: string; text: string; accent: string; accent2: string }
@@ -429,6 +431,9 @@ export interface Api {
   installSkill(p: { name: string }): MarketInfo; // copies the files, and leaves the skill switched off
   removeSkill(p: { name: string }): MarketInfo;
   // Unverified skills from GitHub. accepted: the user read the warning and agreed. Without it nothing is loaded or installed.
+  installExtension(p: { name: string }): MarketInfo; // copies the files, and leaves it switched off
+  removeExtension(p: { name: string }): MarketInfo;
+  useExtension(p: { name: string; on: boolean; accepted?: boolean }): MarketInfo; // accepted: the user read the warning
   checkRepo(p: { url: string; accepted: boolean }): { id?: string; problems: string[]; market: MarketInfo };
   installUnverified(p: { id: string; accepted: boolean }): MarketInfo;
   removeUnverified(p: { id: string }): MarketInfo;

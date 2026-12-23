@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Blocks, BookHeart, BookOpen, Check, ChevronRight, ClipboardCopy, ClipboardList, FileText, Globe, Image, ListChecks, ListTodo, MessageSquareText, MonitorCog, ShieldX, Sparkle, Terminal, TriangleAlert } from 'lucide-react';
+import { ArrowLeftRight, Blocks, BookHeart, BookOpen, Check, ChevronRight, ClipboardCopy, ClipboardList, FileText, Globe, Image, ListChecks, ListTodo, MessageSquareText, MonitorCog, Puzzle, ShieldX, Sparkle, Terminal, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Reasoning } from './Reasoning.tsx';
 import { isFinal, type PlanItem, type Step, type Task } from '../shared/types.ts';
@@ -7,7 +7,7 @@ import { CopyButton } from './CopyButton.tsx';
 import { language, m, t, tc } from './i18n/index.ts';
 import { Picture } from './pictures.tsx';
 
-const ICONS = { thinking: Sparkle, note: MessageSquareText, relay: ClipboardCopy, system: MonitorCog, files: FileText, powershell: Terminal, roblox: Blocks, skill: BookOpen, model: ArrowLeftRight, browser: Globe, clipboard: ClipboardList, plan: ListTodo, image: Image, memory: BookHeart };
+const ICONS = { extension: Puzzle, thinking: Sparkle, note: MessageSquareText, relay: ClipboardCopy, system: MonitorCog, files: FileText, powershell: Terminal, roblox: Blocks, skill: BookOpen, model: ArrowLeftRight, browser: Globe, clipboard: ClipboardList, plan: ListTodo, image: Image, memory: BookHeart };
 // What a model wrote itself stays in its language; only Cinderpanda's own titles are translated.
 const titleOf = (s: Step) => (s.kind === 'powershell' ? t(s.title) : tc(s.title, s.kind === 'note'));
 const STATUS: Record<Step['status'], string> = {

@@ -20,6 +20,9 @@ export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
 export const PICTURES = ['preview.png', 'preview.jpg'];
 export const ICON = 'icon.png';
 export const FILES = [...REQUIRED, ICON, ...PICTURES]; // all a skill may consist of
+// All an extension may consist of. main.mjs is its program.
+export const EXTENSION_NEEDS = ['extension.json', 'main.mjs', 'README.md', 'LICENSE'];
+export const EXTENSION_FILES = [...EXTENSION_NEEDS, ICON, ...PICTURES];
 const MAX_TEXT_FILE = 64_000;
 export const MAX_PICTURE = 1_000_000;
 const MAX_ICON = 300_000;
@@ -37,13 +40,14 @@ export interface Installed { version: string; mark: string; at: number }
 
 export const markOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
-// Looks whether a package is complete and well formed. That says nothing about whether it is safe.
-export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()): { contents?: Contents; problems: string[] } {
+// The files of a skill or an extension (kind): all there, and each really what its name says. code: the file that is a program.
+export function checkFiles(files: Package, required: string[], kind: string, code?: string): string[] {
   const problems: string[] = [];
-  for (const f of REQUIRED) if (!files.get(f)?.length) problems.push(`${f} is missing or empty.`);
+  for (const f of required) if (!files.get(f)?.length) problems.push(`${f} is missing or empty.`);
   for (const [f, data] of files) {
-    if (REQUIRED.includes(f)) {
-      if (data.length > MAX_TEXT_FILE) problems.push(`${f} is larger than ${MAX_TEXT_FILE / 1000} KB.`);
+    if (required.includes(f)) {
+      const most = f === code ? MAX_PICTURE : MAX_TEXT_FILE;
+      if (data.length > most) problems.push(`${f} is larger than ${most / 1000} KB.`);
       let text = '';
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch { problems.push(`${f} is not a text file in UTF-8.`); }
       if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) problems.push(`${f} contains characters that don't belong in a text.`);
@@ -54,9 +58,15 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
     } else if (PICTURES.includes(f)) {
       const size = f.endsWith('.png') ? pngSize(data) : jpegSize(data);
       if (!size || data.length > MAX_PICTURE || size.width > 4000 || size.height > 4000) problems.push(`${f} is not a picture Cinderpanda can show. It takes real PNG and JPEG files up to 1 MB.`);
-    } else problems.push(`${f.slice(0, 80)} doesn't belong in a skill. Allowed are ${FILES.join(', ')}.`);
+    } else problems.push(`${f.slice(0, 80)} doesn't belong in ${kind}. Allowed are ${[...required, ICON, ...PICTURES].join(', ')}.`);
   }
   if (PICTURES.every((f) => files.has(f))) problems.push('There may be only one preview picture.');
+  return problems;
+}
+
+// Looks whether a skill is complete and well formed. That says nothing about whether it is safe.
+export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()): { contents?: Contents; problems: string[] } {
+  const problems = checkFiles(files, REQUIRED, 'a skill');
   const raw = files.get('SKILL.md')?.toString('utf8') ?? '';
   const head = headOf(raw);
   if (raw && !head) problems.push('SKILL.md has no settings between two lines of three hyphens at its start.');

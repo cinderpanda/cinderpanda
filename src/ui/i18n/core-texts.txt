@@ -714,3 +714,13 @@ Only verified skills and your own can control the PC.
 Remove the connection remote-control from SKILL.md.
 Only skills from Cinderpanda itself may name Cinderpanda as their author.
 {0} is a verified publisher with another GitHub account. Only that account may use this name.
+This extension is not in the marketplace, or its files are not the ones that were reviewed.
+This extension is not installed.
+This extension is no longer on the official list, so Cinderpanda does not start it.
+A file of this extension was changed, so Cinderpanda does not start it. Get the reviewed version again.
+This extension changes, sends or saves something.
+This extension uses the internet. What you see here can be sent there.
+The extension {0} wants to do this, with exactly these details.
+This extension is off now, was changed, or is no longer on the official list. It was not started.
+The extension {0} did not work. {1}
+Don't ask again in this conversation

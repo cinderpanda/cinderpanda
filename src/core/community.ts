@@ -68,7 +68,7 @@ async function get(way: Way, path: string, accept: string, most: number, missing
 }
 
 // Loads the files a skill may have, all from one commit, so nothing can change between two of them.
-export async function load(place: Place, github: GitHub = GITHUB): Promise<{ files: Package; commit: string; others: number; problems: string[] }> {
+export async function load(place: Place, github: GitHub = GITHUB, allowed = FILES): Promise<{ files: Package; commit: string; others: number; problems: string[] }> {
   const root = `/repos/${place.owner}/${place.repo}`;
   const inner = place.path.map((p) => `/${encodeURIComponent(p)}`).join('');
   const commit = (await get(github.api, `${root}/commits/${place.ref ?? 'HEAD'}`, 'application/vnd.github.sha', 1000, place.ref ? 'GitHub has no public repository or branch at this address.' : 'GitHub has no public repository at this address.')).toString('utf8').trim();
@@ -78,7 +78,7 @@ export async function load(place: Place, github: GitHub = GITHUB): Promise<{ fil
   if (!Array.isArray(list)) throw new Error('Use the link to the repository or to a folder in it, not to a file or another page.');
   const files: Package = new Map();
   const problems: string[] = [];
-  const wanted = list.filter((f) => FILES.includes(f?.name));
+  const wanted = list.filter((f) => allowed.includes(f?.name));
   for (const f of wanted) {
     if (f.type !== 'file') { problems.push(`${f.name} is not a plain file.`); continue; }
     if (!(f.size <= MAX_FILE)) { problems.push(`${f.name} is larger than ${MAX_FILE / 1000} KB.`); continue; }

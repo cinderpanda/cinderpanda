@@ -36,8 +36,9 @@ export class Toolbox {
   private browser?: Omit<BrowserContext, 'conversationId' | 'said' | 'seen' | 'sight' | 'maySend' | 'describe'> & { maySend(): BrowserContext['maySend']; describer(): Promise<BrowserContext['describe']> };
   private pictures?: (list: ImageRef[]) => Tool[];
   private sets: Record<string, (conversationId: string) => Tool[]>; // connection of a skill -> its tools
+  private extension: (name: string) => Tool[];
   private seen = new Map<string, Set<string>>(); // conversation id -> addresses found on pages
-  constructor(base: Toolbox['base'], skills: Skills, roblox: RobloxStudio, browser?: Toolbox['browser'], pictures?: (list: ImageRef[]) => Tool[], sets: Toolbox['sets'] = {}) { this.pictures = pictures; this.sets = sets; this.base = base; this.skills = skills; this.roblox = roblox; this.browser = browser; }
+  constructor(base: Toolbox['base'], skills: Skills, roblox: RobloxStudio, browser?: Toolbox['browser'], pictures?: (list: ImageRef[]) => Tool[], sets: Toolbox['sets'] = {}, extension?: (name: string) => Tool[]) { this.extension = extension ?? (() => []); this.pictures = pictures; this.sets = sets; this.base = base; this.skills = skills; this.roblox = roblox; this.browser = browser; }
 
   async for(conversationId: string, messages: ModelMessage[], depth: Depth = 'medium', sight: BrowserContext['sight'] = 'text', lean = false, bare = false): Promise<Toolset> {
     // bare: the user wants no skills. What comes with a skill, like the browser, is then left out too.
@@ -84,6 +85,7 @@ export class Toolbox {
       tools.push(...this.pictures(left));
     }
     for (const [name, make] of Object.entries(this.sets)) if (active.some((s) => s.connection === name)) tools.push(...make(conversationId).filter((t) => !tools.some((x) => x.name === t.name)));
+    for (const s of active) if (s.connection?.startsWith('extension:')) tools.push(...this.extension(s.connection.slice(10)));
     if (this.browser && active.some((s) => s.connection === 'browser')) {
       const seen = this.seen.get(conversationId) ?? new Set<string>();
       this.seen.set(conversationId, seen);

@@ -1,0 +1,33 @@
+{
+  "name": "dice-roller",
+  "title": "Dice Roller",
+  "category": "Games",
+  "description": "Roll dice with real random numbers and remember the results",
+  "version": "1.0.0",
+  "author": "Cinderpanda tests",
+  "license": "MIT",
+  "triggers": ["roll the dice", "roll a die", "dice roller"],
+  "instructions": "Use the roll tool whenever the user wants dice rolled. Never make up a number. Save a result only if the user asks for it.",
+  "storage": true,
+  "tools": [
+    {
+      "name": "roll",
+      "title": "Roll dice",
+      "description": "Roll one or more dice and get the numbers.",
+      "changes": false,
+      "params": {
+        "dice": { "type": "integer", "description": "How many dice, 1 to 20", "required": true },
+        "sides": { "type": "integer", "description": "Sides of each die, 6 if left out" }
+      }
+    },
+    {
+      "name": "save_result",
+      "title": "Save a result",
+      "description": "Write a result to the list of saved results.",
+      "changes": true,
+      "params": {
+        "text": { "type": "string", "description": "What to save", "required": true }
+      }
+    }
+  ]
+}

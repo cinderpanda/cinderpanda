@@ -9,37 +9,36 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utim
 import { dirname, join } from 'node:path';
 import { pinnedFetch, type Way } from './cloud/net.ts';
 import { VERIFIED_FILE } from '../shared/official.ts';
-import { FILES, HIDDEN, markOf, MAX_PICTURE, type Approval, type Package, type Source } from './market.ts';
+import { EXTENSION_FILES, FILES, HIDDEN, markOf, MAX_PICTURE, type Approval, type Package, type Source } from './market.ts';
 
 const MOST = 1_000_000; // bytes of the list
 const DATE = /^\d{4}-\d\d-\d\d$/;
 export const NAME = /^[a-z0-9-]{1,64}$/;
 
 export interface Publisher { id: string; name: string; github: string } // github: the name of the account
-export interface VerifiedList { updated: string; publishers: Publisher[]; skills: Approval[] }
+export interface VerifiedList { updated: string; publishers: Publisher[]; skills: Approval[]; extensions: Approval[] }
 
 // Broken entries for publishers are left out, and with them their skills. The skills are checked in market.ts.
 export function parseVerified(json: string): VerifiedList {
-  let data: { format?: unknown; updated?: unknown; publishers?: unknown; skills?: unknown };
+  let data: { format?: unknown; updated?: unknown; publishers?: unknown; skills?: unknown; extensions?: unknown };
   try { data = JSON.parse(json); } catch { throw new Error('Cinderpanda could not read the list of verified skills.'); }
   if (data?.format !== 1 || !Array.isArray(data.publishers) || !Array.isArray(data.skills) || typeof data.updated !== 'string' || !DATE.test(data.updated)) throw new Error('This list of verified skills needs a newer version of Cinderpanda.');
   const publishers = (data.publishers as Partial<Publisher>[]).filter((p): p is Publisher => typeof p?.id === 'string' && NAME.test(p.id)
     && typeof p.name === 'string' && !!p.name.trim() && p.name.length <= 80 && !HIDDEN.test(p.name) && !/\p{Cc}/u.test(p.name)
     && typeof p.github === 'string' && /^[a-z\d][a-z\d-]{0,38}$/i.test(p.github));
-  return { updated: data.updated, publishers, skills: data.skills as Approval[] };
+  return { updated: data.updated, publishers, skills: data.skills as Approval[], extensions: Array.isArray(data.extensions) ? data.extensions as Approval[] : [] };
 }
 
 const read = (file: string) => { try { return parseVerified(readFileSync(file, 'utf8')); } catch { return undefined; } };
-const plainFile = (f: string) => FILES.includes(f);
 
 // Only a repository of the publisher itself counts, and only one exact version of it.
 export const ownSource = (s: Source, p: Publisher) => typeof s?.repo === 'string' && /^[\w-]+\/(?!\.+$)[\w.-]{1,100}$/.test(s.repo) && s.repo.split('/')[0]!.toLowerCase() === p.github.toLowerCase()
   && typeof s.commit === 'string' && /^[0-9a-f]{40}$/.test(s.commit) && (s.path === undefined || (typeof s.path === 'string' && s.path.length < 300 && s.path.split('/').every((x) => /^[\w .()+@-]+$/.test(x) && !/^\.+$/.test(x))));
 
 // The files of a package, or nothing if one is missing or not the listed one.
-export function matching(a: Approval, load: (file: string) => Buffer): Package | undefined {
+export function matching(a: Approval, load: (file: string) => Buffer, allowed = FILES): Package | undefined {
   try {
-    const files: Package = new Map(Object.keys(a.files).filter(plainFile).map((f) => [f, load(f)]));
+    const files: Package = new Map(Object.keys(a.files).filter((f) => allowed.includes(f)).map((f) => [f, load(f)]));
     return files.size === Object.keys(a.files).length && [...files].every(([f, data]) => a.files[f] === markOf(data)) ? files : undefined;
   } catch { return undefined; }
 }
@@ -58,7 +57,7 @@ export class Verified {
   list(): VerifiedList {
     const online = this.site && read(this.file);
     const own = join(this.bundled, 'verified.json');
-    if (!online) return existsSync(own) ? parseVerified(readFileSync(own, 'utf8')) : { updated: '', publishers: [], skills: [] };
+    if (!online) return existsSync(own) ? parseVerified(readFileSync(own, 'utf8')) : { updated: '', publishers: [], skills: [], extensions: [] };
     const here = read(own);
     return here && here.updated > online.updated ? here : online;
   }
@@ -89,16 +88,16 @@ export class Verified {
     if (changed) this.write(this.file, data);
     else utimesSync(this.file, new Date(), new Date());
     const list = this.list(); // the one that counts
-    for (const a of list.skills) {
+    for (const [folder, allowed, a] of [...list.skills.map((x) => ['skills', FILES, x] as const), ...list.extensions.map((x) => ['extensions', EXTENSION_FILES, x] as const)]) {
       const by = list.publishers.find((p) => p.id === a?.publisher);
       if (!by || !a.source || !ownSource(a.source, by) || !NAME.test(a.name) || !a.files || typeof a.files !== 'object') continue;
-      const here = [this.bundled, this.kept].some((root) => matching(a, (f) => readFileSync(join(root, 'skills', a.name, f))));
-      if (here || !Object.keys(a.files).every(plainFile)) continue;
+      const here = [this.bundled, this.kept].some((root) => matching(a, (f) => readFileSync(join(root, folder, a.name, f)), allowed));
+      if (here || !Object.keys(a.files).every((f) => allowed.includes(f))) continue;
       const files: Package = new Map();
       try { for (const f of Object.keys(a.files)) files.set(f, await this.get(way, `${[a.source.repo, a.source.commit, ...(a.source.path?.split('/') ?? []).map(encodeURIComponent)].join('/')}/${f}`, MAX_PICTURE)); } catch { continue; } // the next look tries again
-      if (!matching(a, (f) => files.get(f)!)) continue;
-      rmSync(join(this.kept, 'skills', a.name), { recursive: true, force: true }); // only a copy of what is on GitHub
-      for (const [f, d] of files) this.write(join(this.kept, 'skills', a.name, f), d);
+      if (!matching(a, (f) => files.get(f)!, allowed)) continue;
+      rmSync(join(this.kept, folder, a.name), { recursive: true, force: true }); // only a copy of what is on GitHub
+      for (const [f, d] of files) this.write(join(this.kept, folder, a.name, f), d);
       changed = true;
     }
     return changed;

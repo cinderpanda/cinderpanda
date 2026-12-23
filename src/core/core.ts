@@ -30,6 +30,7 @@ import { describePage } from './sight.ts';
 import { Community, type GitHub } from './community.ts';
 import { TermsBook } from './terms.ts';
 import type { Way } from './cloud/net.ts';
+import { Extensions } from './extensions.ts';
 import { Market } from './market.ts';
 import { Verified } from './verified.ts';
 import { Skills } from './skills.ts';
@@ -77,19 +78,20 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const backups = join(dataDir, 'backups');
   const roblox = given ?? new RobloxStudio({ enabled: () => store.getSettings().roblox, keep, backup: (name, text) => keepText(backups, name, text) });
   if (store.getSettings().roblox) void roblox.status(); // joins in the background, so the first question finds it ready
-  const skills = new Skills(skillsDir, join(dataDir, 'skills'), () => store.getOwnSkills());
   const distrust = (name: string) => { const { [name]: _off, ...rest } = store.getOwnSkills(); store.saveOwnSkills(rest); };
   const verified = new Verified(marketDir, dataDir, verifiedSite);
+  const extensions = new Extensions({ market: marketDir, dataDir, verified, program: process.execPath }, { get: () => store.getExtensions(), save: (list) => store.saveExtensions(list) });
+  const skills = new Skills(skillsDir, join(dataDir, 'skills'), () => store.getOwnSkills(), () => extensions.asSkills());
   const market = new Market({ market: marketDir, dataDir, verified }, () => skills.all(), { get: () => store.getMarket(), save: (list) => store.saveMarket(list), distrust });
   const community = new Community(dataDir, { builtIn: () => new Set(new Skills(skillsDir, '').all().map((s) => s.name)), reviewed: () => market.names(), publishers: () => market.publishers() }, {
     get: () => store.getCommunity(), save: (list) => store.saveCommunity(list), distrust, isOn: (name) => skills.all().some((s) => s.custom && s.on && s.name === name),
   }, github);
-  const marketInfo = () => ({ ...market.list(), unverified: community.list(), updated: verified.list().updated, checkedAt: verified.checked() });
+  const marketInfo = () => ({ ...market.list(), extensions: extensions.list(), unverified: community.list(), updated: verified.list().updated, checkedAt: verified.checked() });
   // The list of verified skills keeps itself up to date, once the terms are accepted.
   const renew = (every = 0) => {
     if (terms.state().due) return;
     const before = market.names();
-    void verified.look(every).then((changed) => { if (!changed || closed) return; market.retire(before); send({ type: 'market' }); }).catch(() => {});
+    void verified.look(every).then((changed) => { if (!changed || closed) return; market.retire(before); extensions.retire(); send({ type: 'market' }); }).catch(() => {});
   };
   let closed = false;
   const renewing = setInterval(renew, 6 * 3_600_000);
@@ -135,7 +137,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       files: () => organizerTools(moves, dataDir),
       pc: () => [...pcTools, folderOverview(dataDir)],
       'remote-control': remote,
-    },
+    }, (name) => extensions.tools(name),
   );
   const testPage = join(appDir, 'assets', 'browser-test.html');
   const finishTest = (id: string, test: SetupTest) => { store.saveTest(id, test); emit({ type: 'setup-test', id, test }); return test; };
@@ -319,6 +321,9 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     market() { renew(60_000); return marketInfo(); }, // opening it also looks for a newer list
     installSkill({ name }) { market.install(String(name)); return marketInfo(); },
     removeSkill({ name }) { market.remove(String(name)); return marketInfo(); },
+    async installExtension({ name }) { await extensions.install(String(name)); return marketInfo(); },
+    async removeExtension({ name }) { await extensions.remove(String(name)); return marketInfo(); },
+    useExtension({ name, on, accepted }) { extensions.use(String(name), on === true, accepted); return marketInfo(); },
     async checkRepo({ url, accepted }) { return { ...await community.check(url, accepted), market: marketInfo() }; },
     installUnverified({ id, accepted }) { community.install(String(id), accepted); return marketInfo(); },
     removeUnverified({ id }) { community.remove(String(id)); return marketInfo(); },
@@ -425,5 +430,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const run = api[name] as (p: never) => unknown;
     Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
   }
-  return { api, gloss, store, jobs, async close() { closed = true; clearInterval(renewing); library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); store.close(); } };
+  return { api, gloss, store, jobs, async close() { closed = true; clearInterval(renewing); library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); await extensions.close(); store.close(); } };
 }
