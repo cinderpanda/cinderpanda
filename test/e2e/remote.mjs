@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { _electron } from 'playwright-core';
 import { WindowsHands } from '../../src/core/remote/hands.ts';
 import { APP_EXE } from '../../scripts/brand.mjs';
+import { RAW } from '../../src/shared/official.ts';
 import { settle } from './settle.mjs';
 
 const shots = process.argv[2];
@@ -44,7 +45,7 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 
 const start = async () => {
-  const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_OLLAMA: `http://127.0.0.1:${server.address().port}` } });
+  const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_VERIFIED: RAW, CINDERPANDA_OLLAMA: `http://127.0.0.1:${server.address().port}` } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
   page.on('console', (m) => { if (m.type() === 'error') { console.error('CONSOLE', m.text()); process.exitCode = 1; } });
@@ -80,6 +81,7 @@ try {
   // The listing, and the warning before the skill can be used.
   await page.locator('[data-tour=settings]').click();
   await page.locator('[data-tour=page-market]').click();
+  await page.locator('.market .shop-row', { hasText: 'Remote Control' }).click({ timeout: 20_000 }); // it comes from GitHub
   const details = page.locator('.market .model-details');
   await details.getByRole('heading', { name: 'Remote Control' }).waitFor();
   assert.equal(await details.locator('.model-by .mark').getAttribute('title'), 'Verified');
@@ -96,6 +98,8 @@ try {
   await use.click();
   await page.getByRole('button', { name: 'Yes, switch it on' }).click();
   await until(() => use.isChecked(), 'the skill is on');
+  await page.keyboard.press('Escape'); // back to the list
+  await page.locator('.market .shop-row').waitFor();
   await page.keyboard.press('Escape');
   await page.reload();
   console.log('ok  the listing, and no control before the warning was accepted');

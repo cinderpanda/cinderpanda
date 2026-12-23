@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "publishers": [
     {
       "id": "cinderpanda",
@@ -12,12 +12,18 @@
     {
       "name": "remote-control",
       "publisher": "cinderpanda",
-      "version": "1.0.0",
-      "reviewedAt": "2026-12-22",
+      "source": {
+        "repo": "cinderpanda/remote-control",
+        "commit": "84738d2e957abb0d93ab50b6459b7e68233dab04"
+      },
+      "version": "1.1.1",
+      "reviewedAt": "2026-12-23",
       "files": {
         "LICENSE": "d1d0bfd74c2dfe3fdc29d757d9b3477e6628ceb44b37d905bb6750c420178613",
-        "README.md": "4b9df3bf50baad91470861667aaa494cf89409cdc18e241e82db851040874a41",
-        "SKILL.md": "ed8cdb1e04f00422ef99a2a6f882bea592d027a61b07efc0c75e3e46c0b7d119"
+        "README.md": "23cf39db14b52a48de60f8104d2ff4c310e3c91457768ec84f915bd395be0fec",
+        "SKILL.md": "4ef16b7788f24c1bd3fd52abd79674b47ddd0e084d882b5e58467383ee5df8db",
+        "icon.png": "8cd7d9e17a51b6e2580bb96098defc9c33573f1edae717588a2a858ee594659d",
+        "preview.png": "e4cf1d90767c66ae3711eec37baeeb9c370072111e4b7dc25d7b685e45eb3a58"
       }
     }
   ]

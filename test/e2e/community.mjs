@@ -32,6 +32,8 @@ const call = async (method, params = {}) => { const r = await page.evaluate(([m,
 const market = async () => { await page.locator('[data-tour=settings]').click(); await page.locator('[data-tour=page-market]').click(); await page.locator('.market').waitFor(); };
 const tab = (n) => page.locator('.market .chips button').nth(n).click();
 const dialog = () => page.locator('dialog.critical');
+const row = () => page.locator('.market .shop-row').first();
+const back = () => page.locator('.settings.full .settings-page > header .quiet').click();
 const details = () => page.locator('.market .model-details');
 const cut = (root) => page.evaluate((r) => { const a = document.querySelector(r); return [a, ...a.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.closest('svg') && e.tagName !== 'INPUT').map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 50)}`); }, root);
 try {
@@ -71,9 +73,11 @@ try {
   assert.ok(!/Verified by Cinderpanda|exactly the files that were reviewed/.test(text), 'it never looks reviewed');
   assert.ok(await details().evaluate((d) => d.firstElementChild.classList.contains('unverified-banner')), 'the banner comes first');
   await shot('4-listing');
+  await back();
   await tab(0);
-  assert.equal(await page.locator('.market .model-row').count(), 0, 'not among the verified ones');
+  assert.equal(await page.locator('.market .shop-row').count(), 0, 'not among the verified ones');
   await tab(1);
+  await row().click();
   await details().getByRole('button', { name: 'Install at your own risk' }).click();
   const install = dialog().getByRole('button', { name: 'Install anyway' });
   assert.equal(await install.isDisabled(), true);
@@ -89,6 +93,7 @@ try {
   await use.waitFor();
   assert.equal(await use.isChecked(), false);
   assert.ok(!existsSync(join(profile, 'skills', 'meeting-notes', 'install.ps1')));
+  await back();
   await page.locator('[data-tour=page-connections]').click();
   await page.locator('.skills li', { hasText: 'meeting-notes' }).getByText('Unverified, from https://github.com/ann/notes').waitFor();
   console.log('ok  listed apart, installed only after a second warning, and still off');
@@ -100,6 +105,7 @@ try {
   await size(1280, 900);
   await market();
   await tab(1);
+  await row().click();
   await details().locator('.unverified-banner').waitFor();
   assert.equal(await details().getByRole('button', { name: 'Remove', exact: true }).count(), 1);
   console.log('ok  after a restart an installed one still carries the warning');
@@ -113,13 +119,17 @@ try {
     await page.reload();
     await market();
     await tab(1);
-    await details().getByText(words[id].UNVERIFIED, { exact: true }).waitFor();
+    await row().waitFor();
     await page.locator('.market-more summary').click();
     for (const w of [1280, 900, 700]) {
       await size(w, 860);
       await page.waitForTimeout(120);
       assert.deepEqual(await cut('.market'), [], `${id}, ${w} wide`);
       if (id === 'de' && w === 900) await shot('6-german');
+      await row().click();
+      await details().getByText(words[id].UNVERIFIED, { exact: true }).waitFor();
+      assert.deepEqual(await cut('.market'), [], `${id}, page, ${w} wide`);
+      await back();
     }
     await page.locator('.market-add').click();
     await dialog().waitFor();

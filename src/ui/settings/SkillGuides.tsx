@@ -144,10 +144,10 @@ export function SubmitSkill() {
       </Steps>
 
       <h4>{t('What belongs in a submission')}</h4>
-      <pre className="tree">{`${EXAMPLE_NAME}\n├ SKILL.md\n├ README.md\n├ LICENSE\n└ preview.png`}</pre>
+      <pre className="tree">{`${EXAMPLE_NAME}\n├ SKILL.md\n├ README.md\n├ LICENSE\n├ icon.png\n└ preview.png`}</pre>
       <Needs long rows={[
         [t('Required files'), 'SKILL.md, README.md, LICENSE'],
-        [t('Optional'), t('A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo')],
+        [t('Optional'), t('Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo')],
         [t('Information'), t('Name, version, developer, what the skill is for, and the tool group it needs with the reason')],
         [t('Contact'), t('A way to reach you. Choose one that others may see')],
       ]} />

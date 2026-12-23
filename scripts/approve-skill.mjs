@@ -1,16 +1,19 @@
 // Puts a skill into the marketplace after a person has reviewed it.
 //
-//   node scripts/approve-skill.mjs <folder>                             checks it and shows all of its text
-//   node scripts/approve-skill.mjs <folder> --approve ["review note"]   adds it, or a new version of it
+//   node scripts/approve-skill.mjs <link>                               checks it and shows all of its text
+//   node scripts/approve-skill.mjs <link> --approve ["review note"]   adds it, or a new version of it
 //   node scripts/approve-skill.mjs --remove <name>                      takes it off the list
 //   node scripts/approve-skill.mjs --publisher <id> --name <name> --github <account>   adds or changes a verified publisher
 //
+// The link leads to the skill's repository on GitHub, best to a version: https://github.com/name/skill/tree/v1.0.0
+// A folder works too. Its files then become part of the app.
 // The check only looks whether the files are complete and well formed. Whether the skill is safe is
 // for the person who reads it to judge. --market <folder> works on another marketplace, for tests.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { inspect, markOf, PICTURES, readPackage } from '../src/core/market.ts';
-import { parseVerified } from '../src/core/verified.ts';
+import { load, placeOf } from '../src/core/community.ts';
+import { ICON, inspect, markOf, PICTURES, readPackage } from '../src/core/market.ts';
+import { ownSource, parseVerified } from '../src/core/verified.ts';
 import { OPS } from '../src/shared/permissions.ts';
 
 const args = process.argv.slice(2);
@@ -45,27 +48,31 @@ if (gone !== undefined) {
   save();
   console.log(`${one.name} (github.com/${one.github}) is a verified publisher.`);
 } else {
-  if (!args[0] || !existsSync(args[0])) stop('Give the folder of the skill.');
-  const files = readPackage(args[0]);
+  const place = args[0]?.startsWith('https://') ? placeOf(args[0]) : undefined;
+  if (!place && (!args[0] || !existsSync(args[0]))) stop('Give the link to the skill on GitHub, or its folder.');
+  const { files, commit } = place ? await load(place) : { files: readPackage(args[0]) };
+  const source = place && { repo: `${place.owner}/${place.repo}`, commit, ...(place.path.length && { path: place.path.join('/') }) };
   const { contents: c, problems } = inspect(files, new Set(readdirSync(join(root, 'skills'))));
   if (!c) stop(`Not ready:\n${problems.map((p) => `- ${p}`).join('\n')}`);
   if (note === undefined) {
-    for (const [f, data] of files) if (!PICTURES.includes(f)) console.log(`---- ${f}\n${data.toString('utf8').trim()}\n`);
+    for (const [f, data] of files) if (![ICON, ...PICTURES].includes(f)) console.log(`---- ${f}\n${data.toString('utf8').trim()}\n`);
     console.log(`${c.name} ${c.version} by ${c.developer}. The files are complete. Permissions: ${c.ops.map((op) => OPS[op].label).join(', ') || 'no tools'}.`);
     console.log('This says nothing about safety. Read everything above, look at the picture and try the skill. Then run it again with --approve.');
   } else {
     const by = catalog.publishers.find((p) => p.name === c.developer);
     if (!by) stop(`${c.developer} is not a verified publisher yet. Check who that is, then add them with --publisher, --name and --github.`);
+    if (source && !ownSource(source, by)) stop(`This repository does not belong to github.com/${by.github}, the account of ${by.name}.`);
     const old = catalog.skills.find((s) => s.name === c.name);
     const marks = Object.fromEntries([...files].map(([f, data]) => [f, markOf(data)]));
     if (old?.version === c.version && JSON.stringify(Object.entries(old.files).sort()) !== JSON.stringify(Object.entries(marks).sort())) stop(`Version ${c.version} is already listed with other files. A changed skill needs a new version number.`);
     const to = join(market, 'skills', c.name);
-    if (resolve(args[0]) !== to) {
+    if (source) rmSync(to, { recursive: true, force: true }); // now it has a repository of its own
+    else if (resolve(args[0]) !== to) {
       rmSync(to, { recursive: true, force: true });
       mkdirSync(to, { recursive: true });
       for (const [f, data] of files) writeFileSync(join(to, f), data);
     }
-    catalog.skills = [...catalog.skills.filter((s) => s !== old), { name: c.name, publisher: by.id, version: c.version, reviewedAt: today(), ...(note && { notes: note }), files: marks }];
+    catalog.skills = [...catalog.skills.filter((s) => s !== old), { name: c.name, publisher: by.id, ...(source && { source }), version: c.version, reviewedAt: today(), ...(note && { notes: note }), files: marks }];
     save();
     console.log(`Listed ${c.name} ${c.version}.`);
   }

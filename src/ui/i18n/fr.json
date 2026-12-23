@@ -1683,7 +1683,6 @@
  "Off: no model gets to read it": "Désactivée : aucun modèle ne la lit",
  "Security": "Sécurité",
  "These are exactly the files that were reviewed. Cinderpanda compares them each time.": "Ce sont exactement les fichiers qui ont été examinés. Cinderpanda les compare à chaque fois.",
- "There is no program in it, only text for the AI and at most one picture.": "Elle ne contient aucun programme, seulement du texte pour l'IA et au plus une image.",
  "From the review:": "D'après l'examen :",
  "Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.": "Vérifiée signifie qu'une personne a lu et testé cette version. Ce n'est pas une garantie que la compétence est sûre ou sans erreur.",
  "Permissions it uses": "Autorisations utilisées",
@@ -1693,7 +1692,6 @@
  "Open the marketplace": "Ouvrir le catalogue",
  "From the marketplace, verified version {0}. It switches off when its file changes": "Du catalogue, version vérifiée {0}. Elle se désactive si son fichier change",
  "Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.": "Ajoutez ces lignes aux réglages de SKILL.md, avec vos propres informations. Le catalogue les affiche.",
- "A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo": "Une image nommée preview.png ou preview.jpg, de 1 Mo au plus, et une ligne qui commence par video: avec un lien vers YouTube ou Vimeo",
  "This skill is not in the marketplace, or its files are not the ones that were reviewed.": "Cette compétence n'est pas dans le catalogue, ou ses fichiers ne sont pas ceux qui ont été examinés.",
  "You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.": "Vous avez déjà une compétence à vous nommée {0}. Renommez-la d'abord, pour que rien de ce qui est à vous ne soit remplacé.",
  "This skill did not come from the marketplace.": "Cette compétence ne vient pas du catalogue.",
@@ -1708,7 +1706,6 @@
  "I understand that this skill is not verified and can do harm": "Je comprends que cette compétence n'est pas vérifiée et peut causer des dommages",
  "Load and check": "Charger et contrôler",
  "A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.": "Une compétence de GitHub peut contenir du code malveillant, des ordres cachés pour l'IA ou des failles de sécurité. Cinderpanda ne l'a pas examinée.",
- "Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda ne charge que ses fichiers texte et une image depuis github.com et regarde s'ils sont complets. Ce n'est pas un contrôle de sécurité. Rien n'est installé ni exécuté.",
  "Link to the repository on GitHub": "Lien vers le dépôt sur GitHub",
  "This skill can't be listed:": "Cette compétence ne peut pas être listée :",
  "Install an unverified skill?": "Installer une compétence non vérifiée ?",
@@ -2009,5 +2006,13 @@
  "Cinderpanda could not read the list of verified skills.": "Cinderpanda n'a pas pu lire la liste des compétences vérifiées.",
  "This list of verified skills needs a newer version of Cinderpanda.": "Cette liste de compétences vérifiées demande une version plus récente de Cinderpanda.",
  "{0} is a verified publisher with another GitHub account. Only that account may use this name.": "{0} est un éditeur vérifié avec un autre compte GitHub. Seul ce compte peut utiliser ce nom.",
- "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "À chaque démarrage, Cinderpanda regarde sur cinderpanda.github.io s’il existe des conditions plus récentes. Il charge aussi la liste des compétences vérifiées depuis GitHub, au démarrage et toutes les quelques heures. Il n’envoie rien sur vous ni sur vos discussions. Comme pour tout site web, GitHub, qui héberge les deux, peut voir votre adresse IP."
+ "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "À chaque démarrage, Cinderpanda regarde sur cinderpanda.github.io s’il existe des conditions plus récentes. Il charge aussi la liste des compétences vérifiées depuis GitHub, au démarrage et toutes les quelques heures. Il n’envoie rien sur vous ni sur vos discussions. Comme pour tout site web, GitHub, qui héberge les deux, peut voir votre adresse IP.",
+ "Back to the marketplace": "Retour au catalogue",
+ "Not loaded yet: {0}. That happens by itself as soon as GitHub can be reached.": "Pas encore chargé : {0}. Cela se fera tout seul dès que GitHub sera accessible.",
+ "There is no program in it, only text for the AI and pictures.": "Elle ne contient aucun programme, seulement du texte pour l'IA et des images.",
+ "Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda ne charge que ses fichiers texte et ses images depuis github.com et regarde s'ils sont complets. Ce n'est pas un contrôle de sécurité. Rien n'est installé ni exécuté.",
+ "Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo": "Images : icon.png, carrée et de 300 Ko au plus, et preview.png ou preview.jpg, de 1 Mo au plus. Aussi une ligne qui commence par video: avec un lien vers YouTube ou Vimeo",
+ "{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.": "{0} doit être une image PNG carrée de 64 à 1024 pixels, de 300 Ko au plus.",
+ "Its repository on GitHub": "Son dépôt sur GitHub",
+ "Version {0}": "Version {0}"
 }

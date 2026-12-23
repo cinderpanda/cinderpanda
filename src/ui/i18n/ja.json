@@ -1683,7 +1683,6 @@
  "Off: no model gets to read it": "オフ：どのモデルにも読まれません",
  "Security": "セキュリティ",
  "These are exactly the files that were reviewed. Cinderpanda compares them each time.": "審査したファイルとまったく同じです。Cinderpanda が毎回照合します。",
- "There is no program in it, only text for the AI and at most one picture.": "プログラムは入っていません。AI 向けの文章と、多くても画像 1 枚だけです。",
  "From the review:": "審査から：",
  "Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.": "確認済みとは、人がこのバージョンを読んで試したという意味です。スキルが安全であることや、間違いがないことを保証するものではありません。",
  "Permissions it uses": "使う権限",
@@ -1693,7 +1692,6 @@
  "Open the marketplace": "マーケットを開く",
  "From the marketplace, verified version {0}. It switches off when its file changes": "マーケットのスキル、確認済みバージョン {0}。ファイルが変わるとオフになります",
  "Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.": "SKILL.md の設定に、次の行を自分の情報で加えます。マーケットに表示されます。",
- "A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo": "preview.png または preview.jpg という名前の画像（1 MB まで）と、video: で始まる YouTube か Vimeo のリンクの行",
  "This skill is not in the marketplace, or its files are not the ones that were reviewed.": "このスキルはマーケットにないか、ファイルが審査したものと一致しません。",
  "You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.": "{0} という自分のスキルがすでにあります。上書きされないように、先に名前を変えてください。",
  "This skill did not come from the marketplace.": "このスキルはマーケットのものではありません。",
@@ -1708,7 +1706,6 @@
  "I understand that this skill is not verified and can do harm": "このスキルが未確認で、害を及ぼすおそれがあることを理解しました",
  "Load and check": "読み込んで調べる",
  "A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.": "GitHub のスキルには、悪意のあるコード、AI への隠れた命令、セキュリティの穴が含まれているおそれがあります。Cinderpanda は審査していません。",
- "Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda は github.com からテキストファイルと画像 1 枚だけを読み込み、そろっているかを見ます。安全性の確認ではありません。何もインストールも実行もしません。",
  "Link to the repository on GitHub": "GitHub リポジトリのリンク",
  "This skill can't be listed:": "このスキルは一覧に載せられません：",
  "Install an unverified skill?": "未確認のスキルをインストールしますか？",
@@ -2009,5 +2006,13 @@
  "Cinderpanda could not read the list of verified skills.": "Cinderpanda は確認済みスキルの一覧を読み込めませんでした。",
  "This list of verified skills needs a newer version of Cinderpanda.": "この確認済みスキルの一覧には、新しいバージョンの Cinderpanda が必要です。",
  "{0} is a verified publisher with another GitHub account. Only that account may use this name.": "{0} は別の GitHub アカウントを持つ確認済みの公開者です。この名前を使えるのはそのアカウントだけです。",
- "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "Cinderpanda は起動するたびに、新しい利用規約がないか cinderpanda.github.io を確認します。また、起動時と数時間ごとに、確認済みスキルの一覧を GitHub から読み込みます。あなたやチャットに関する情報は何も送りません。どのウェブサイトでも同じですが、両方を運営している GitHub にはあなたの IP アドレスが見えます。"
+ "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "Cinderpanda は起動するたびに、新しい利用規約がないか cinderpanda.github.io を確認します。また、起動時と数時間ごとに、確認済みスキルの一覧を GitHub から読み込みます。あなたやチャットに関する情報は何も送りません。どのウェブサイトでも同じですが、両方を運営している GitHub にはあなたの IP アドレスが見えます。",
+ "Back to the marketplace": "マーケットに戻る",
+ "Not loaded yet: {0}. That happens by itself as soon as GitHub can be reached.": "未読み込み: {0}。GitHub に接続でき次第、自動で読み込みます。",
+ "There is no program in it, only text for the AI and pictures.": "プログラムは入っていません。AI 向けの文章と画像だけです。",
+ "Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda は github.com からテキストファイルと画像だけを読み込み、そろっているかを見ます。安全性の確認ではありません。何もインストールも実行もしません。",
+ "Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo": "画像: 正方形で 300 KB までの icon.png と、1 MB までの preview.png または preview.jpg。video: で始まる YouTube か Vimeo のリンクの行も使えます",
+ "{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.": "{0} は 64 から 1024 ピクセルの正方形の PNG 画像で、300 KB までにしてください。",
+ "Its repository on GitHub": "GitHub のリポジトリ",
+ "Version {0}": "バージョン {0}"
 }

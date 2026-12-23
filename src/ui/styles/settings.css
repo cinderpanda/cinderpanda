@@ -185,7 +185,25 @@ summary:hover { color: var(--text); }
 }
 
 /* ---- marketplace ---- */
-.models-split.alone { grid-template-columns: minmax(0, 1fr); }
+/* The list: icon, name, price. The picked one stands out. */
+.market .models-list { border: 0; border-top: 1px solid var(--line); padding: .6rem 1.5rem 1rem; } .market .models-list h4 { padding-left: 0; }
+.shop-row { display: grid; grid-template: "icon name price side" auto "icon text text side" auto / auto fit-content(60%) minmax(0, 1fr) auto; justify-content: stretch; align-items: center; gap: .1rem .9rem; width: 100%; margin-bottom: .5rem; padding: .85rem 1rem; border: 1px solid var(--line); background: none; text-align: left; font-weight: var(--w); }
+.shop-row:hover { background: var(--sunken); }
+.shop-row.on { background: var(--cinder-wash); border-color: var(--cinder); }
+.skill-icon { grid-area: icon; flex: none; display: grid; place-items: center; border-radius: 22%; object-fit: cover; } .skill-icon.none { background: var(--sunken); border: 1px solid var(--line); color: var(--soft); }
+.shop-name { grid-area: name; display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: 1.08rem; } .shop-name b { font-weight: 650; overflow-wrap: anywhere; } .shop-name svg { flex: none; }
+.shop-price, .market-tags .price { justify-self: start; padding: .1rem .65rem; border: 1px solid transparent; border-radius: 99px; background: var(--good-wash, var(--sunken)); color: var(--good); font-size: .88rem; font-weight: 600; white-space: nowrap; } .shop-price { grid-area: price; }
+.shop-row small { grid-area: text; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .shop-row.on small { color: var(--text); }
+.shop-side { grid-area: side; display: inline-flex; align-items: center; gap: .35rem; color: var(--soft); font-size: .92rem; } .shop-row.on .shop-side { color: var(--text); } .shop-side em { font-style: normal; font-weight: 650; color: var(--cinder); }
+.shop-row.unverified .shop-name svg { color: var(--bad); }
+/* One skill on the whole settings window. */
+.settings.full[open] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .settings.full nav { display: none; }
+.settings.full .settings-page > header { padding-left: 1rem; }
+.market-page { width: 100%; max-width: 58rem; margin: 0 auto; } .market-page .model-details { overflow: visible; border: 0; padding: .4rem 0 1.5rem; }
+.skill-head .model-actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0 0 0 auto; }
+.skill-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.2rem; margin-bottom: .6rem; } .skill-head > div:nth-child(2) { flex: 1 1 14rem; min-width: 0; display: grid; gap: .35rem; } .market .skill-head h3 { font-size: 1.9rem; line-height: 1.15; } .skill-head .model-by { margin: 0; }
+.market-page .market-picture { max-height: none; margin: 0; background: none; }
+.skill-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem 1.4rem; } .skill-intro .market-picture { flex: 0 1 30rem; width: 30rem; max-width: 100%; } .skill-intro > div { flex: 1 1 17rem; min-width: 0; display: grid; gap: .6rem; }
 .market .model-name svg, .verified svg { flex: none; color: var(--good); }
 .market .model-row.on .model-name svg { color: inherit; }
 .market-empty { display: grid; justify-items: start; gap: .6rem; max-width: 32rem; padding: 1.2rem .7rem; color: var(--soft); }

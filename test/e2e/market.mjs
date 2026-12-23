@@ -24,6 +24,8 @@ const size = (w, h) => app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getA
 const shot = async (n) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${n}.png`) }); };
 const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.cinderpanda.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
 const go = async (p) => { await page.locator(`[data-tour=page-${p}]`).click(); };
+const row = () => page.locator('.market .shop-row').first();
+const back = () => page.locator('.settings.full .settings-page > header .quiet').click();
 const details = page.locator('.market .model-details');
 const button = (name) => details.getByRole('button', { name, exact: true });
 const cut = () => page.evaluate(() => { const a = document.querySelector('.market'); return [a, ...a.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.closest('svg') && e.tagName !== 'INPUT').map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 50)}`); });
@@ -41,6 +43,17 @@ try {
 
   approve('test/fixtures/market/meeting-notes', '--approve', 'Read and tried for this test.');
   await go('market');
+  assert.deepEqual([await row().locator('b').innerText(), await row().locator('.shop-price').innerText(), await row().locator('.skill-icon').count(), await row().getAttribute('aria-current')], ['meeting-notes', 'Free', 1, 'true']);
+  const colour = (l) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert.notEqual(await colour(row()), await colour(page.locator('.settings-page')), 'the picked one has a background of its own');
+  await shot('1-list');
+  await row().click();
+  await details.locator('.verified').waitFor();
+  assert.equal(await page.locator('.settings nav').isVisible(), false, 'it fills the window');
+  await page.keyboard.press('Escape');
+  await row().waitFor();
+  assert.equal(await row().evaluate((e) => e === document.activeElement), true, 'Esc goes back, and the keyboard goes on from there');
+  await page.keyboard.press('Enter');
   await details.locator('.verified').waitFor();
   const text = await details.innerText();
   for (const x of ['Verified by Cinderpanda: version 1.0.0', 'Cinderpanda tests', 'no guarantee that the skill is safe', 'Create and change files', 'Read and tried for this test.', 'already on this PC']) assert.ok(text.includes(x), x);
@@ -57,12 +70,15 @@ try {
   await page.waitForTimeout(300);
   assert.equal((await call('market')).listings[0].on, true);
   await shot('3-installed');
+  await back();
+  await row().getByText('Installed').waitFor();
   await go('connections');
   await page.locator('.skills li', { hasText: 'meeting-notes' }).getByText('verified version 1.0.0').waitFor();
   console.log('ok  look, install, and only then switch on');
 
   appendFileSync(join(profile, 'skills', 'meeting-notes', 'SKILL.md'), '\nMore.');
   await page.getByRole('button', { name: 'Open the marketplace' }).click();
+  await row().click();
   await details.getByText('no longer the version that was reviewed').waitFor();
   assert.equal(await use.isChecked(), false);
   await shot('4-changed');
@@ -83,12 +99,16 @@ try {
     await page.reload();
     await page.locator('[data-tour=settings]').click();
     await go('market');
-    await button(words[id]['Get the reviewed version']).waitFor();
+    await row().waitFor();
     for (const w of [1280, 900, 700]) {
       await size(w, 860);
       await page.waitForTimeout(150);
       assert.deepEqual(await cut(), [], `${id}, ${w} wide`);
+      await row().click();
+      await button(words[id]['Get the reviewed version']).waitFor();
+      assert.deepEqual(await cut(), [], `${id}, page, ${w} wide`);
       if (id === 'de' && w !== 1280) await shot(`5-german-${w}`);
+      await back();
     }
   }
   assert.deepEqual(problems, []);

@@ -1683,7 +1683,6 @@
  "Off: no model gets to read it": "Desativada: nenhum modelo a lê",
  "Security": "Segurança",
  "These are exactly the files that were reviewed. Cinderpanda compares them each time.": "São exatamente os arquivos que foram avaliados. O Cinderpanda os compara toda vez.",
- "There is no program in it, only text for the AI and at most one picture.": "Não há programa nela, só texto para a IA e no máximo uma imagem.",
  "From the review:": "Da avaliação:",
  "Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.": "Verificada significa que uma pessoa leu e testou esta versão. Não é garantia de que a habilidade seja segura ou livre de erros.",
  "Permissions it uses": "Permissões que usa",
@@ -1693,7 +1692,6 @@
  "Open the marketplace": "Abrir o catálogo",
  "From the marketplace, verified version {0}. It switches off when its file changes": "Do catálogo, versão verificada {0}. Ela é desativada se o arquivo mudar",
  "Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.": "Adicione estas linhas às configurações em SKILL.md, com os seus dados. O catálogo as mostra.",
- "A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo": "Uma imagem chamada preview.png ou preview.jpg, de até 1 MB, e uma linha que começa com video: com um link do YouTube ou Vimeo",
  "This skill is not in the marketplace, or its files are not the ones that were reviewed.": "Esta habilidade não está no catálogo, ou os arquivos dela não são os que foram avaliados.",
  "You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.": "Você já tem uma habilidade sua chamada {0}. Mude o nome dela primeiro, para que nada seu seja substituído.",
  "This skill did not come from the marketplace.": "Esta habilidade não veio do catálogo.",
@@ -1708,7 +1706,6 @@
  "I understand that this skill is not verified and can do harm": "Entendo que esta habilidade não é verificada e pode causar danos",
  "Load and check": "Carregar e conferir",
  "A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.": "Uma habilidade do GitHub pode conter código malicioso, ordens escondidas para a IA ou falhas de segurança. O Cinderpanda não a avaliou.",
- "Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "O Cinderpanda carrega só os arquivos de texto e uma imagem de github.com e vê se estão completos. Isso não verifica a segurança. Nada é instalado nem executado.",
  "Link to the repository on GitHub": "Link do repositório no GitHub",
  "This skill can't be listed:": "Esta habilidade não pode ser listada:",
  "Install an unverified skill?": "Instalar uma habilidade não verificada?",
@@ -2009,5 +2006,13 @@
  "Cinderpanda could not read the list of verified skills.": "O Cinderpanda não conseguiu ler a lista de habilidades verificadas.",
  "This list of verified skills needs a newer version of Cinderpanda.": "Esta lista de habilidades verificadas precisa de uma versão mais nova do Cinderpanda.",
  "{0} is a verified publisher with another GitHub account. Only that account may use this name.": "{0} é um editor verificado com outra conta do GitHub. Só essa conta pode usar este nome.",
- "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "A cada início, o Cinderpanda verifica em cinderpanda.github.io se há termos mais novos. Ele também carrega do GitHub a lista de habilidades verificadas, no início e a cada poucas horas. Ele não envia nada sobre você nem sobre suas conversas. Como em qualquer site, o GitHub, que hospeda os dois, pode ver seu endereço IP."
+ "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "A cada início, o Cinderpanda verifica em cinderpanda.github.io se há termos mais novos. Ele também carrega do GitHub a lista de habilidades verificadas, no início e a cada poucas horas. Ele não envia nada sobre você nem sobre suas conversas. Como em qualquer site, o GitHub, que hospeda os dois, pode ver seu endereço IP.",
+ "Back to the marketplace": "Voltar ao catálogo",
+ "Not loaded yet: {0}. That happens by itself as soon as GitHub can be reached.": "Ainda não carregadas: {0}. Isso acontece sozinho assim que o GitHub puder ser acessado.",
+ "There is no program in it, only text for the AI and pictures.": "Não há programa nela, só texto para a IA e imagens.",
+ "Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "O Cinderpanda carrega só os arquivos de texto e as imagens de github.com e vê se estão completos. Isso não verifica a segurança. Nada é instalado nem executado.",
+ "Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo": "Imagens: icon.png, quadrada e de até 300 KB, e preview.png ou preview.jpg, de até 1 MB. Também uma linha que começa com video: com um link do YouTube ou Vimeo",
+ "{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.": "{0} precisa ser uma imagem PNG quadrada de 64 a 1024 pixels, de até 300 KB.",
+ "Its repository on GitHub": "Seu repositório no GitHub",
+ "Version {0}": "Versão {0}"
 }

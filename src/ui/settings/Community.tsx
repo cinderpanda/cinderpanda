@@ -47,7 +47,7 @@ export function AddDialog({ onClose, onAdded }: { onClose(): void; onAdded(m: Ma
     <Risk title={t('Warning: nobody has checked this skill')} tick={t('I understand that this skill is not verified and can do harm')} action={t('Load and check')} ready={!!url.trim()} busy={state.busy} onClose={onClose} onAccept={check}>
       <div id="critical-text" className="critical-text">
         <p><b>{t('A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.')}</b></p>
-        <p>{t('Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.')}</p>
+        <p>{t('Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.')}</p>
       </div>
       <label className="market-link"><span>{t('Link to the repository on GitHub')}</span><input value={url} onChange={(e) => { setUrl(e.target.value); setState({}); }} placeholder="https://github.com/name/repository" spellCheck={false} autoComplete="off" /></label>
       {state.problems && <div className="market-problems" role="alert"><p>{t('This skill can\'t be listed:')}</p><ul>{state.problems.map((p) => <li key={p}>{tc(p)}</li>)}</ul></div>}

@@ -1683,7 +1683,6 @@
  "Off: no model gets to read it": "关闭：任何模型都不会读到它",
  "Security": "安全",
  "These are exactly the files that were reviewed. Cinderpanda compares them each time.": "这些文件与审核过的完全一致。Cinderpanda 每次都会比对。",
- "There is no program in it, only text for the AI and at most one picture.": "其中没有程序，只有给 AI 的文字和最多一张图片。",
  "From the review:": "审核说明：",
  "Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.": "已验证表示有人阅读并测试过此版本。这并不保证技能安全或没有错误。",
  "Permissions it uses": "使用的权限",
@@ -1693,7 +1692,6 @@
  "Open the marketplace": "打开技能市场",
  "From the marketplace, verified version {0}. It switches off when its file changes": "来自技能市场，已验证版本 {0}。文件更改后会自动关闭",
  "Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.": "在 SKILL.md 的设置中添加以下几行，并填入你自己的信息。技能市场会显示它们。",
- "A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo": "一张名为 preview.png 或 preview.jpg 的图片（最大 1 MB），以及以 video: 开头、指向 YouTube 或 Vimeo 链接的一行",
  "This skill is not in the marketplace, or its files are not the ones that were reviewed.": "此技能不在技能市场中，或其文件与审核过的不一致。",
  "You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.": "你已经有一个名为 {0} 的自己的技能。请先给它改名，以免你的内容被替换。",
  "This skill did not come from the marketplace.": "此技能不是来自技能市场。",
@@ -1708,7 +1706,6 @@
  "I understand that this skill is not verified and can do harm": "我明白此技能未经验证，可能造成危害",
  "Load and check": "加载并检查",
  "A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.": "来自 GitHub 的技能可能包含恶意代码、给 AI 的隐藏指令或安全漏洞。Cinderpanda 没有审核过它。",
- "Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda 只从 github.com 加载它的文本文件和一张图片，并查看是否齐全。这不是安全检查。不会安装或运行任何内容。",
  "Link to the repository on GitHub": "GitHub 仓库的链接",
  "This skill can't be listed:": "无法列出此技能：",
  "Install an unverified skill?": "要安装未经验证的技能吗？",
@@ -2009,5 +2006,13 @@
  "Cinderpanda could not read the list of verified skills.": "Cinderpanda 无法读取已验证技能的列表。",
  "This list of verified skills needs a newer version of Cinderpanda.": "此已验证技能列表需要更新版本的 Cinderpanda。",
  "{0} is a verified publisher with another GitHub account. Only that account may use this name.": "{0} 是使用另一个 GitHub 账号的已验证发布者。只有该账号可以使用此名称。",
- "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "每次启动时，Cinderpanda 都会到 cinderpanda.github.io 查看是否有更新的条款。它还会在启动时以及每隔几小时从 GitHub 加载已验证技能的列表。它不会发送任何关于你或你的聊天的信息。与访问任何网站一样，运营这两者的 GitHub 可以看到你的 IP 地址。"
+ "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "每次启动时，Cinderpanda 都会到 cinderpanda.github.io 查看是否有更新的条款。它还会在启动时以及每隔几小时从 GitHub 加载已验证技能的列表。它不会发送任何关于你或你的聊天的信息。与访问任何网站一样，运营这两者的 GitHub 可以看到你的 IP 地址。",
+ "Back to the marketplace": "返回市场",
+ "Not loaded yet: {0}. That happens by itself as soon as GitHub can be reached.": "尚未加载：{0}。一旦能连接 GitHub，就会自动加载。",
+ "There is no program in it, only text for the AI and pictures.": "其中没有程序，只有给 AI 的文字和图片。",
+ "Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda 只从 github.com 加载它的文本文件和图片，并查看是否齐全。这不是安全检查。不会安装或运行任何内容。",
+ "Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo": "图片：icon.png（正方形，最大 300 KB），以及 preview.png 或 preview.jpg（最大 1 MB）。还可以有一行以 video: 开头、指向 YouTube 或 Vimeo 的链接",
+ "{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.": "{0} 必须是 64 到 1024 像素的正方形 PNG 图片，最大 300 KB。",
+ "Its repository on GitHub": "它在 GitHub 上的仓库",
+ "Version {0}": "版本 {0}"
 }

@@ -1683,7 +1683,6 @@
  "Off: no model gets to read it": "꺼짐: 어떤 모델도 읽지 않습니다",
  "Security": "보안",
  "These are exactly the files that were reviewed. Cinderpanda compares them each time.": "심사한 파일과 정확히 같습니다. Cinderpanda가 매번 비교합니다.",
- "There is no program in it, only text for the AI and at most one picture.": "프로그램은 없고 AI를 위한 글과 많아야 그림 한 장만 있습니다.",
  "From the review:": "심사 내용:",
  "Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.": "확인됨은 사람이 이 버전을 읽고 시험했다는 뜻입니다. 스킬이 안전하거나 오류가 없다는 보장은 아닙니다.",
  "Permissions it uses": "사용하는 권한",
@@ -1693,7 +1692,6 @@
  "Open the marketplace": "마켓 열기",
  "From the marketplace, verified version {0}. It switches off when its file changes": "마켓에서 받은 스킬, 확인된 버전 {0}. 파일이 바뀌면 꺼집니다",
  "Add these lines to the settings in SKILL.md, with your own details. The marketplace shows them.": "SKILL.md의 설정에 다음 줄을 내 정보로 추가하세요. 마켓에 표시됩니다.",
- "A picture called preview.png or preview.jpg, up to 1 MB, and a line starting with video: and a link to YouTube or Vimeo": "이름이 preview.png 또는 preview.jpg인 1 MB 이하의 그림과, video: 로 시작하는 YouTube 또는 Vimeo 링크 한 줄",
  "This skill is not in the marketplace, or its files are not the ones that were reviewed.": "이 스킬은 마켓에 없거나 파일이 심사한 것과 다릅니다.",
  "You already have a skill of your own called {0}. Rename it first, so nothing of yours is replaced.": "{0}(이)라는 내 스킬이 이미 있습니다. 내 파일이 바뀌지 않도록 먼저 이름을 바꾸세요.",
  "This skill did not come from the marketplace.": "이 스킬은 마켓에서 받은 것이 아닙니다.",
@@ -1708,7 +1706,6 @@
  "I understand that this skill is not verified and can do harm": "이 스킬이 확인되지 않았고 해를 끼칠 수 있음을 이해합니다",
  "Load and check": "불러와서 살펴보기",
  "A skill from GitHub may contain malicious code, hidden orders for the AI or security holes. Cinderpanda has not reviewed it.": "GitHub의 스킬에는 악성 코드, AI에게 내리는 숨은 명령 또는 보안 허점이 있을 수 있습니다. Cinderpanda는 심사하지 않았습니다.",
- "Cinderpanda loads only its text files and one picture from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda는 github.com에서 텍스트 파일과 그림 한 장만 불러와 빠진 것이 없는지 봅니다. 안전성 검사가 아닙니다. 아무것도 설치하거나 실행하지 않습니다.",
  "Link to the repository on GitHub": "GitHub 저장소 링크",
  "This skill can't be listed:": "이 스킬은 목록에 올릴 수 없습니다:",
  "Install an unverified skill?": "확인되지 않은 스킬을 설치할까요?",
@@ -2009,5 +2006,13 @@
  "Cinderpanda could not read the list of verified skills.": "Cinderpanda가 확인된 스킬 목록을 읽지 못했습니다.",
  "This list of verified skills needs a newer version of Cinderpanda.": "이 확인된 스킬 목록에는 더 새로운 버전의 Cinderpanda가 필요합니다.",
  "{0} is a verified publisher with another GitHub account. Only that account may use this name.": "{0}은(는) 다른 GitHub 계정을 쓰는 확인된 게시자입니다. 그 계정만 이 이름을 사용할 수 있습니다.",
- "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "Cinderpanda는 시작할 때마다 cinderpanda.github.io에서 새 약관이 있는지 확인합니다. 또한 시작할 때와 몇 시간마다 GitHub에서 확인된 스킬 목록을 불러옵니다. 사용자나 채팅에 관한 정보는 아무것도 보내지 않습니다. 다른 웹사이트와 마찬가지로, 둘 다 운영하는 GitHub는 IP 주소를 볼 수 있습니다."
+ "At every start, Cinderpanda looks at cinderpanda.github.io for newer terms. It also loads the list of verified skills from GitHub, at the start and every few hours. It sends nothing about you or your chats. As with every website, GitHub, which runs both, can see your IP address.": "Cinderpanda는 시작할 때마다 cinderpanda.github.io에서 새 약관이 있는지 확인합니다. 또한 시작할 때와 몇 시간마다 GitHub에서 확인된 스킬 목록을 불러옵니다. 사용자나 채팅에 관한 정보는 아무것도 보내지 않습니다. 다른 웹사이트와 마찬가지로, 둘 다 운영하는 GitHub는 IP 주소를 볼 수 있습니다.",
+ "Back to the marketplace": "마켓으로 돌아가기",
+ "Not loaded yet: {0}. That happens by itself as soon as GitHub can be reached.": "아직 불러오지 않음: {0}. GitHub에 연결되면 자동으로 불러옵니다.",
+ "There is no program in it, only text for the AI and pictures.": "프로그램은 없고 AI를 위한 글과 그림만 있습니다.",
+ "Cinderpanda loads only its text files and pictures from github.com and looks whether they are complete. That is no check of its safety. Nothing is installed or run.": "Cinderpanda는 github.com에서 텍스트 파일과 그림만 불러와 빠진 것이 없는지 봅니다. 안전성 검사가 아닙니다. 아무것도 설치하거나 실행하지 않습니다.",
+ "Pictures: icon.png, a square one up to 300 KB, and preview.png or preview.jpg, up to 1 MB. Also a line starting with video: and a link to YouTube or Vimeo": "그림: 300 KB 이하의 정사각형 icon.png와 1 MB 이하의 preview.png 또는 preview.jpg. video: 로 시작하는 YouTube 또는 Vimeo 링크 한 줄도 넣을 수 있습니다",
+ "{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.": "{0}은(는) 64~1024픽셀의 정사각형 PNG 그림이어야 하며 300 KB 이하여야 합니다.",
+ "Its repository on GitHub": "GitHub 저장소",
+ "Version {0}": "버전 {0}"
 }

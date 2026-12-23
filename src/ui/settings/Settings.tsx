@@ -1,4 +1,4 @@
-import { Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
+import { ArrowLeft, Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { standing, type Permissions } from '../../shared/permissions.ts';
 import { CLOSING } from '../../shared/types.ts';
@@ -26,20 +26,21 @@ interface Props { permissions: Permissions; relays: RelayRequest[]; copied: stri
 export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, site, onPage, onSave, onUse, onSwitch, onClose, onIntro }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
+  const [back, setBack] = useState<() => void>(); // set while a skill fills the whole window
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
   useEffect(() => { ref.current?.showModal(); }, []);
-  useEffect(() => setError(''), [page]);
+  useEffect(() => setError(''), [page, back]);
   // Text that is still being typed is saved when its field loses focus.
   const close = () => { (document.activeElement as HTMLElement | null)?.blur(); onClose(); };
   const props = { settings, dark, onSave, onError: fail };
   return (
-    <dialog ref={ref} className="settings" onCancel={(e) => { e.preventDefault(); close(); }} aria-labelledby="settings-title">
+    <dialog ref={ref} className={`settings${back ? ' full' : ''}`} onCancel={(e) => { e.preventDefault(); if (back) back(); else close(); }} aria-labelledby="settings-title">
       <nav aria-label={t('Settings')}>
         <h2 id="settings-title">{t('Settings')}</h2>
         {PAGES.map(([id, name, Icon]) => <button key={id} data-tour={`page-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)}><Icon size={16} /><span>{t(name)}</span></button>)}
       </nav>
       <div className={`settings-page page-${page}`}>
-        <header><h2>{t(PAGES.find(([id]) => id === page)![1])}</h2><button className="icon" onClick={close} aria-label={t('Close settings')}><X size={18} /></button></header>
+        <header>{back ? <button className="quiet" onClick={back}><ArrowLeft size={17} />{t('Back to the marketplace')}</button> : <h2>{t(PAGES.find(([id]) => id === page)![1])}</h2>}<button className="icon" onClick={close} aria-label={t('Close settings')}><X size={18} /></button></header>
         {error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>}
         {page === 'general' && <General {...props} onIntro={onIntro} />}
         {page === 'guides' && <Guides first={site} relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
@@ -48,7 +49,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
         {page === 'connections' && <Connections permissions={permissions} onMarket={() => onPage('market')} {...props} />}
-        {page === 'market' && <Market permissions={permissions} onGuide={() => onPage('guides', 'skill')} onError={fail} />}
+        {page === 'market' && <Market permissions={permissions} onGuide={() => onPage('guides', 'skill')} onBack={setBack} onError={fail} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
       </div>

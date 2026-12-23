@@ -14,20 +14,25 @@ import { CATEGORIES, CONNECTION_OPS, MAX_SKILL_TEXT, SKILL_CONNECTIONS, type Ski
 import type { MarketInfo, SkillListing } from '../shared/types.ts';
 import { jpegSize, pngSize } from './images.ts';
 import { headOf, parseSkill, Skills, type Skill } from './skills.ts';
-import { matching, NAME, type Publisher, type Verified } from './verified.ts';
+import { matching, NAME, ownSource, type Publisher, type Verified } from './verified.ts';
 
 export const REQUIRED = ['SKILL.md', 'README.md', 'LICENSE'];
 export const PICTURES = ['preview.png', 'preview.jpg'];
+export const ICON = 'icon.png';
+export const FILES = [...REQUIRED, ICON, ...PICTURES]; // all a skill may consist of
 const MAX_TEXT_FILE = 64_000;
 export const MAX_PICTURE = 1_000_000;
+const MAX_ICON = 300_000;
 const VIDEO_SITES = ['www.youtube.com', 'youtube.com', 'youtu.be', 'vimeo.com'];
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/; // names Windows keeps for itself
 // Letters nobody sees, or that turn the direction of the text: a way to hide orders from a reader.
 export const HIDDEN = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069]|[\u{e0000}-\u{e007f}]/u;
 
 export type Package = Map<string, Buffer>;
-export type Contents = Pick<SkillListing, 'name' | 'title' | 'category' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'preview' | 'video' | 'size' | 'disk'>;
-export interface Approval { name: string; publisher: string; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
+export type Contents = Pick<SkillListing, 'name' | 'title' | 'category' | 'description' | 'version' | 'developer' | 'license' | 'connection' | 'ops' | 'triggers' | 'text' | 'readme' | 'icon' | 'preview' | 'video' | 'size' | 'disk'>;
+// source: the repository of the skill and the exact version of it. Without one, its files come with the app.
+export interface Source { repo: string; commit: string; path?: string }
+export interface Approval { name: string; publisher: string; source?: Source; version: string; reviewedAt: string; notes?: string; files: Record<string, string> }
 export interface Installed { version: string; mark: string; at: number }
 
 export const markOf = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -43,10 +48,13 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch { problems.push(`${f} is not a text file in UTF-8.`); }
       if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(text)) problems.push(`${f} contains characters that don't belong in a text.`);
       if (HIDDEN.test(text)) problems.push(`${f} contains invisible characters. They can hide something from a reader.`);
+    } else if (f === ICON) {
+      const size = pngSize(data);
+      if (!size || data.length > MAX_ICON || size.width !== size.height || size.width < 64 || size.width > 1024) problems.push(`${f} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.`);
     } else if (PICTURES.includes(f)) {
       const size = f.endsWith('.png') ? pngSize(data) : jpegSize(data);
       if (!size || data.length > MAX_PICTURE || size.width > 4000 || size.height > 4000) problems.push(`${f} is not a picture Cinderpanda can show. It takes real PNG and JPEG files up to 1 MB.`);
-    } else problems.push(`${f.slice(0, 80)} doesn't belong in a skill. Allowed are ${[...REQUIRED, ...PICTURES].join(', ')}.`);
+    } else problems.push(`${f.slice(0, 80)} doesn't belong in a skill. Allowed are ${FILES.join(', ')}.`);
   }
   if (PICTURES.every((f) => files.has(f))) problems.push('There may be only one preview picture.');
   const raw = files.get('SKILL.md')?.toString('utf8') ?? '';
@@ -78,6 +86,7 @@ export function inspect(files: Package, builtIn: ReadonlySet<string> = new Set()
       name: skill.name, title: head.title || undefined, category: head.category || undefined, description: skill.description, version: head.version!, developer: head.author!, license: head.license!,
       connection: skill.connection, ops: skill.connection ? [...CONNECTION_OPS[skill.connection as SkillConnection]] : [],
       triggers: skill.triggers, text: skill.text, readme: files.get('README.md')!.toString('utf8').replace(/^\ufeff/, ''),
+      icon: files.has(ICON) ? `data:image/png;base64,${files.get(ICON)!.toString('base64')}` : undefined,
       preview: picture && `data:image/${picture.endsWith('.png') ? 'png' : 'jpeg'};base64,${files.get(picture)!.toString('base64')}`,
       video: videoLink(head.video), size: sizes.reduce((a, b) => a + b, 0), disk: sizes.reduce((a, b) => a + Math.ceil(b / 4096) * 4096, 0),
     },
@@ -154,7 +163,7 @@ export class Market {
   private approved(a: Approval): { files: Package; contents: Contents; publisher: Publisher } | undefined {
     try {
       const publisher = this.at.verified.list().publishers.find((p) => p.id === a.publisher);
-      if (!publisher || !NAME.test(a.name) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
+      if (!publisher || !NAME.test(a.name) || (a.source && !ownSource(a.source, publisher)) || !/^\d{4}-\d\d-\d\d$/.test(a.reviewedAt)) return undefined;
       const files = [this.at.market, this.at.verified.kept].map((root) => {
         const dir = join(root, 'skills', a.name);
         try { return readPackage(dir).size === Object.keys(a.files).length ? matching(a, (f) => readFileSync(join(dir, f))) : undefined; } catch { return undefined; }
@@ -177,23 +186,25 @@ export class Market {
     for (const name of Object.keys(this.records.get())) if (before.has(name) && !now.has(name)) this.records.distrust(name);
   }
 
-  list(): Pick<MarketInfo, 'listings' | 'left'> {
+  list(): Pick<MarketInfo, 'listings' | 'left' | 'waiting'> {
     const records = this.records.get();
     const own = this.skills().filter((s) => s.custom);
     const listings: SkillListing[] = [];
     let left = 0;
+    let waiting = 0;
     for (const a of this.approvals()) {
       const found = this.approved(a);
+      if (!found && a?.source) { waiting++; continue; }
       if (!found || listings.some((l) => l.name === a.name)) { left++; continue; }
       const mark = markHere(this.at.dataDir, a.name);
       const record = Object.hasOwn(records, a.name) ? records[a.name] : undefined;
       const state = !record || !mark ? 'new' : mark === a.files['SKILL.md'] ? 'installed' : mark === record.mark ? 'update' : 'changed';
       listings.push({
-        ...found.contents, developer: found.publisher.name, github: found.publisher.github, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
+        ...found.contents, developer: found.publisher.name, github: found.publisher.github, page: a.source && `https://github.com/${a.source.repo}/tree/${a.source.commit}${a.source.path ? `/${a.source.path}` : ''}`, reviewedAt: a.reviewedAt, notes: typeof a.notes === 'string' ? a.notes.slice(0, 600) : undefined, state,
         on: state !== 'new' && own.some((s) => s.name === a.name && s.on), installedVersion: state === 'new' ? undefined : record!.version,
       });
     }
-    return { listings, left };
+    return { listings, left, waiting };
   }
 
   // reviewed: the version, while the skill is exactly what the marketplace gave out and is still listed.

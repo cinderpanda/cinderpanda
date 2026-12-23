@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { pinnedFetch, type Way } from './cloud/net.ts';
 import type { SkillListing } from '../shared/types.ts';
-import { inspect, markHere, markOf, PICTURES, putSkill, readSkill, REQUIRED, setAside, type Contents, type Package } from './market.ts';
+import { FILES, inspect, markHere, markOf, putSkill, readSkill, setAside, type Contents, type Package } from './market.ts';
 
 const MAX_FILE = 1_000_000;
 const MAX_LIST = 3_000_000;
@@ -78,7 +78,7 @@ export async function load(place: Place, github: GitHub = GITHUB): Promise<{ fil
   if (!Array.isArray(list)) throw new Error('Use the link to the repository or to a folder in it, not to a file or another page.');
   const files: Package = new Map();
   const problems: string[] = [];
-  const wanted = list.filter((f) => [...REQUIRED, ...PICTURES].includes(f?.name));
+  const wanted = list.filter((f) => FILES.includes(f?.name));
   for (const f of wanted) {
     if (f.type !== 'file') { problems.push(`${f.name} is not a plain file.`); continue; }
     if (!(f.size <= MAX_FILE)) { problems.push(`${f.name} is larger than ${MAX_FILE / 1000} KB.`); continue; }

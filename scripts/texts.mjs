@@ -35,7 +35,7 @@ export function collect() {
   for (const [d, e] of [['max', ['none', 'on']], ['none', ['on']], ['max', []]]) texts.add(explainDepth(d, e, '{0}'));
   texts.add('{0} has no level for {1}. It uses its nearest one: {2}.'); texts.add('{0} can\'t switch thinking off. It uses its lowest level: {1}.');
   for (const c of CATEGORIES) texts.add(c);
-  for (const s of readdirSync('market/skills')) texts.add(/^description: (.*)$/m.exec(readFileSync(join('market/skills', s, 'SKILL.md'), 'utf8'))[1].trim());
+  if (existsSync('market/skills')) for (const s of readdirSync('market/skills')) texts.add(/^description: (.*)$/m.exec(readFileSync(join('market/skills', s, 'SKILL.md'), 'utf8'))[1].trim());
   for (const s of TERMS.sections) [s.title, ...s.text].forEach((y) => texts.add(y));
   for (const c of CLOUD) if (c.note) texts.add(c.note);
   for (const k of ['a b', 'sk-ant-admin', 'sk-admin-', 'x']) texts.add(detectKey(k).problem);

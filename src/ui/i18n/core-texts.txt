@@ -634,6 +634,8 @@ This listing is gone. Load the skill from GitHub again.
 {0} contains invisible characters. They can hide something from a reader.
 {0} is not a picture Cinderpanda can show. It takes real PNG and JPEG files up to 1 MB.
 There may be only one preview picture.
+{0} has to be a square PNG picture from 64 to 1024 pixels, up to 300 KB.
+Let the AI use programs on your PC for you: open them, click, type, arrange windows and control music. You approve its whole plan once and watch its cursor work
 SKILL.md has no settings between two lines of three hyphens at its start.
 name in SKILL.md is missing or not allowed. Use a to z in lower case, numbers and hyphens, at most 64 characters.
 Cinderpanda has a skill called {0} itself. Choose another name.

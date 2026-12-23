@@ -1,14 +1,15 @@
 // The official list of verified publishers and skills: market/verified.json in the repository on GitHub.
 //
 // A copy comes with the app, so everything works offline. While the app runs, it looks for a newer one.
-// The list names each skill with a fingerprint of every file. Files that are not here yet are loaded
-// from the same folder on GitHub and kept only if they match. Nothing is installed or switched on here,
+// The list names each skill with a fingerprint of every file. The files lie in the skill's own repository.
+// They are loaded from the one version the list names, and kept only if they match. Nothing is installed or switched on here,
 // and the list can't change a permission: it only decides what is called verified.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pinnedFetch, type Way } from './cloud/net.ts';
-import { HIDDEN, markOf, MAX_PICTURE, PICTURES, REQUIRED, type Approval, type Package } from './market.ts';
+import { VERIFIED_FILE } from '../shared/official.ts';
+import { FILES, HIDDEN, markOf, MAX_PICTURE, type Approval, type Package, type Source } from './market.ts';
 
 const MOST = 1_000_000; // bytes of the list
 const DATE = /^\d{4}-\d\d-\d\d$/;
@@ -29,7 +30,11 @@ export function parseVerified(json: string): VerifiedList {
 }
 
 const read = (file: string) => { try { return parseVerified(readFileSync(file, 'utf8')); } catch { return undefined; } };
-const plainFile = (f: string) => REQUIRED.includes(f) || PICTURES.includes(f);
+const plainFile = (f: string) => FILES.includes(f);
+
+// Only a repository of the publisher itself counts, and only one exact version of it.
+export const ownSource = (s: Source, p: Publisher) => typeof s?.repo === 'string' && /^[\w-]+\/(?!\.+$)[\w.-]{1,100}$/.test(s.repo) && s.repo.split('/')[0]!.toLowerCase() === p.github.toLowerCase()
+  && typeof s.commit === 'string' && /^[0-9a-f]{40}$/.test(s.commit) && (s.path === undefined || (typeof s.path === 'string' && s.path.length < 300 && s.path.split('/').every((x) => /^[\w .()+@-]+$/.test(x) && !/^\.+$/.test(x))));
 
 // The files of a package, or nothing if one is missing or not the listed one.
 export function matching(a: Approval, load: (file: string) => Buffer): Package | undefined {
@@ -78,17 +83,19 @@ export class Verified {
   }
 
   private async load(way: Way): Promise<boolean> {
-    const data = await this.get(way, 'verified.json', MOST);
-    const list = parseVerified(data.toString('utf8'));
+    const data = await this.get(way, VERIFIED_FILE, MOST);
+    parseVerified(data.toString('utf8')); // throws if it is none
     let changed = !existsSync(this.file) || !readFileSync(this.file).equals(data);
     if (changed) this.write(this.file, data);
     else utimesSync(this.file, new Date(), new Date());
+    const list = this.list(); // the one that counts
     for (const a of list.skills) {
-      if (!NAME.test(a?.name) || !a.files || typeof a.files !== 'object') continue;
+      const by = list.publishers.find((p) => p.id === a?.publisher);
+      if (!by || !a.source || !ownSource(a.source, by) || !NAME.test(a.name) || !a.files || typeof a.files !== 'object') continue;
       const here = [this.bundled, this.kept].some((root) => matching(a, (f) => readFileSync(join(root, 'skills', a.name, f))));
       if (here || !Object.keys(a.files).every(plainFile)) continue;
       const files: Package = new Map();
-      try { for (const f of Object.keys(a.files)) files.set(f, await this.get(way, `skills/${a.name}/${f}`, MAX_PICTURE)); } catch { continue; } // the next look tries again
+      try { for (const f of Object.keys(a.files)) files.set(f, await this.get(way, `${[a.source.repo, a.source.commit, ...(a.source.path?.split('/') ?? []).map(encodeURIComponent)].join('/')}/${f}`, MAX_PICTURE)); } catch { continue; } // the next look tries again
       if (!matching(a, (f) => files.get(f)!)) continue;
       rmSync(join(this.kept, 'skills', a.name), { recursive: true, force: true }); // only a copy of what is on GitHub
       for (const [f, d] of files) this.write(join(this.kept, 'skills', a.name, f), d);

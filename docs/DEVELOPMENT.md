@@ -52,7 +52,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | MCP and Roblox Studio | `src/core/mcp/` (`roblox.ts` holds the rules for each tool) |
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Cinderpanda\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, the official list `src/core/verified.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
-| Remote Control | `src/core/remote/` (`judge.ts` holds the rules, `script.ts` the Windows part), cursor and bar in `src/main/remote.ts`, the skill in `market/skills/remote-control`. See below |
+| Remote Control | `src/core/remote/` (`judge.ts` holds the rules, `script.ts` the Windows part), cursor and bar in `src/main/remote.ts`, the skill in its own repository, [cinderpanda/remote-control](https://github.com/cinderpanda/remote-control). See below |
 | Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
 | System prompt | `src/core/prompts.ts`, setting on `src/ui/settings/Models.tsx`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
@@ -203,18 +203,18 @@ The guard never reads any of this, so permissions and approvals are the same wit
 
 ## Skill marketplace
 
-`market/verified.json` is the official list: verified publishers, and approved skills with a SHA-256 of every file. The app (`src/core/verified.ts`) loads it from the `main` branch of `github.com/cinderpanda/cinderpanda` at the start, every six hours and when the marketplace opens, once the terms are accepted. Files of new skills come from `market/skills/` in the same place and are kept only if they match. The list that comes with the app counts offline, or if its `updated` date is later. A broken list is ignored.
+`market/verified.json` is the official list: verified publishers, and approved skills with a SHA-256 of every file. The app (`src/core/verified.ts`) loads it from the `main` branch of `github.com/cinderpanda/cinderpanda` at the start, every six hours and when the marketplace opens, once the terms are accepted. Each skill lies in a repository of its publisher (`source`: repository and one exact commit). Its files come from there and are kept only if they match. A repository of anyone else is refused. Until its files are loaded, a skill is counted as "Not loaded yet". The list that comes with the app counts offline, or if its `updated` date is later. A broken list is ignored.
 
 A skill counts only while its publisher is in the list too. When a skill leaves the list, the app switches an installed one off, says why and deletes nothing. A new version is offered as an update, never installed by itself. Changes in your working copy show in your own app only until it has loaded the list from GitHub, so push them. Never rename the GitHub account: someone else could take the old name, and with it the list.
 
 If a file differs from the one that was approved, the skill is not listed. Installing copies the files and leaves the skill off. Removed and replaced versions go to `backups/skills` in the profile.
 
-Approving a skill is work for a person. Look at the folder first, add its publisher once, then the skill, and push:
+Approving a skill is work for a person. Look at the repository first, add its publisher once, then the skill, and push. For an update: raise `version` in SKILL.md, push, make a tag such as `v1.2.0`, and approve the link to that tag. Everyone who has the skill then sees *Update*:
 
 ```
-node scripts/approve-skill.mjs <folder>                             checks the files and shows all of the text
-node scripts/approve-skill.mjs <folder> --approve ["review note"]   lists it, or a new version of it
-node scripts/approve-skill.mjs --remove <name>                      takes it off the list and deletes its folder in market/skills
+node scripts/approve-skill.mjs https://github.com/name/skill/tree/v1.0.0    checks the files and shows all of the text
+node scripts/approve-skill.mjs <the same link> --approve ["review note"]   lists it, or a new version of it
+node scripts/approve-skill.mjs --remove <name>                      takes it off the list
 node scripts/approve-skill.mjs --publisher <id> --name <shown name> --github <account>   adds a verified publisher. The name has to be the author in SKILL.md
 ```
 
@@ -222,7 +222,7 @@ The check only says that the files are complete and well formed, never that a sk
 
 **Unverified skills** come from a GitHub link the user gives, and have their own page in the marketplace. Everything from there is untrusted, and each step is separate:
 
-1. **Load and check.** Only after the accepted warning. Cinderpanda asks `api.github.com` for the newest version and takes at most five files of exactly that version from `raw.githubusercontent.com`: SKILL.md, README.md, LICENSE and one picture. It follows no redirects, compares each file with GitHub's own fingerprint, and writes nothing.
+1. **Load and check.** Only after the accepted warning. Cinderpanda asks `api.github.com` for the newest version and takes at most six files of exactly that version from `raw.githubusercontent.com`: SKILL.md, README.md, LICENSE, icon.png and one preview picture. It follows no redirects, compares each file with GitHub's own fingerprint, and writes nothing.
 2. **Install.** Only after a second accepted warning. Copies exactly the files that were shown.
 3. **Use.** Off until the user switches it on, like every skill of their own. The guard decides about each action as always.
 
@@ -230,7 +230,7 @@ The core refuses the first two steps without the user's word, whatever the windo
 
 ## Remote Control
 
-A verified skill in the marketplace. Switching it on shows a warning, and the core refuses without it. It brings two tools: `look_at_pc` reads windows through Windows' own description of them (UI Automation), `control_pc` takes a whole plan of up to 25 steps.
+A verified skill with [a repository of its own](https://github.com/cinderpanda/remote-control). It holds only the text for the AI, an icon and a preview. The code that moves the mouse and checks each step is part of the app, because a skill can't contain a program. A new way of clicking therefore needs a new app, better instructions only a new skill. Switching it on shows a warning, and the core refuses without it. It brings two tools: `look_at_pc` reads windows through Windows' own description of them (UI Automation), `control_pc` takes a whole plan of up to 25 steps.
 
 - **One yes per plan.** The approval card lists every step in full. "Don't ask again in this conversation" and the permission "Control windows, mouse and keyboard" let ordinary plans run by themselves. Risky steps always ask: buttons such as Delete, Send or Install, Windows settings, password managers, Enter in chat programs, typing where it can start programs, and closing a window the AI has not worked in.
 - **Checked before you are asked.** The names in a plan are looked up in the real window first. A wrong name, a missing choice or a field left empty goes back to the model, so you only see plans that fit. This reads the window only if your permissions let the model look without asking, and never in a password manager.

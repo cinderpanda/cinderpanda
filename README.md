@@ -22,7 +22,7 @@ It does more than chat. It reads and writes documents, sorts files, runs scripts
 
 ### Remote Control
 
-The AI uses programs on your PC: it opens them, clicks, types and arranges windows. You see the whole plan first and approve it once. While it works, a cursor with the name of the AI shows where it is, and Ctrl+Alt+Esc stops it at once. Risky steps, such as sending or deleting, always ask.
+The AI uses programs on your PC: it opens them, clicks, types and arranges windows. You see the whole plan first and approve it once. While it works, a cursor with the name of the AI shows where it is, and Ctrl+Alt+Esc stops it at once. Risky steps, such as sending or deleting, always ask. It is a free skill you install in the marketplace, from [its own repository](https://github.com/cinderpanda/remote-control).
 
 <img src="docs/screens/remote-plan.png" width="760" alt="A plan for Remote Control, waiting for approval">
 
@@ -81,9 +81,13 @@ Skills teach the AI how to do something. The marketplace in the app has two kind
 
 <img src="docs/screens/marketplace.png" width="760" alt="The marketplace">
 
+<img src="docs/screens/skill.png" width="760" alt="The page of Remote Control in the marketplace">
+
 The app reads the official list from this repository at the start and every few hours, so changes arrive by themselves. The list holds a SHA-256 fingerprint of every file. If a file differs by one letter, the skill is not shown as verified.
 
-Only the owner of this repository can change the list. A pull request can suggest a skill, but nothing counts until the owner accepts it. Skills hold only text and one picture, never a program, and stay off until you switch them on.
+Only the owner of this repository can change the list. A pull request can suggest a skill, but nothing counts until the owner accepts it. Skills hold only text and pictures, never a program, and stay off until you switch them on.
+
+Each skill has a repository of its own with its versions. The first one is [Remote Control](https://github.com/cinderpanda/remote-control). When a new version is verified, the app offers it as an update.
 
 ## Safety
 

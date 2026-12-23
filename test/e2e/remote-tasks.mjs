@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
 import { APP_EXE } from '../../scripts/brand.mjs';
+import { RAW } from '../../src/shared/official.ts';
 import { WindowsHands } from '../../src/core/remote/hands.ts';
 import { settle } from './settle.mjs';
 
@@ -65,7 +66,7 @@ const OURS = /^(Panda Workshop|Calculator|Kalkulator|Rechner|Setup guide|Save as
 const began = Date.now();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
-const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
+const app = await _electron.launch({ executablePath: APP_EXE, args: ['.', '--lang=en-US'], env: { ...process.env, CINDERPANDA_PROFILE: profile, CINDERPANDA_VERIFIED: RAW } });
 const page = await app.firstWindow();
 const call = async (m, p = {}) => page.evaluate(async ([a, b]) => { const r = await window.cinderpanda.call(a, b); if (r.error) throw new Error(r.error); return r.ok; }, [m, p]);
 // Prints no texts from these windows, only the plans.
@@ -121,6 +122,7 @@ let good = 0;
 try {
   await settle(page);
   await call('saveSettings', { provider: 'ollama', model, autoDepth: false, depth: flags.includes('--think') ? 'medium' : 'simple' });
+  while (!(await call('market')).listings.length) await new Promise((r) => setTimeout(r, 500)); // it comes from GitHub
   await call('installSkill', { name: 'remote-control' });
   await call('useOwnSkill', { name: 'remote-control', on: true, accepted: true });
   for (const n of picked) {

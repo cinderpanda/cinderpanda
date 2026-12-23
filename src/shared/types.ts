@@ -256,14 +256,14 @@ export interface SkillSource { id: string; url: string; commit: string; others: 
 export interface SkillListing {
   name: string; description: string; version: string; developer: string; license: string;
   title?: string; category?: string; // how the name is shown, and the kind of skill
-  reviewedAt?: string; notes?: string; github?: string; // only reviewed ones. The notes are the reviewer's, github the account of the publisher
+  reviewedAt?: string; notes?: string; github?: string; page?: string; // only reviewed ones. The notes are the reviewer's, github the account of the publisher, page the reviewed version in the repository of the skill
   source?: SkillSource;
   connection?: string; ops: Op[]; // the tool group it brings, and the permissions behind it
-  triggers: string[]; text: string; readme: string; preview?: string; video?: string; size: number; disk: number; // bytes
+  triggers: string[]; text: string; readme: string; icon?: string; preview?: string; video?: string; size: number; disk: number; // bytes
   state: 'new' | 'installed' | 'update' | 'changed'; // changed: the installed file is no longer what was reviewed
   on: boolean; installedVersion?: string;
 }
-export interface MarketInfo { listings: SkillListing[]; left: number; unverified: SkillListing[]; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. updated: the date in the official list, checkedAt: when GitHub last answered
+export interface MarketInfo { listings: SkillListing[]; left: number; waiting: number; unverified: SkillListing[]; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. waiting: not loaded from GitHub yet. updated: the date in the official list, checkedAt: when GitHub last answered
 
 // ---- look and feel ----
 export interface ThemeColors { bg: string; side: string; chat: string; bubble: string; reply: string; line: string; text: string; accent: string; accent2: string }
