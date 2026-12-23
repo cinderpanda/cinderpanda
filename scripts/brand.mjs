@@ -2,6 +2,7 @@
 // comes from the version texts inside the file. electron.exe itself stays as it is.
 // Windows also knows the app by its shortcut in the start menu, see src/main/identity.ts.
 import { readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const DIST = join(import.meta.dirname, '..', 'node_modules', 'electron', 'dist');
@@ -69,6 +70,7 @@ export function describe(program, texts) {
 // Only when it is missing or Electron was updated: the file is large.
 export async function brand() {
   const source = join(DIST, 'electron.exe');
+  if (!await stat(source).catch(() => undefined)) createRequire(import.meta.url)('electron'); // npm install doesn't load the program itself. Asking for its path does, and checks it
   const now = await stat(source);
   const made = await stat(APP_EXE).catch(() => undefined);
   const stamp = `${now.size} ${Math.round(now.mtimeMs)} ${JSON.stringify(TEXTS)}`;
