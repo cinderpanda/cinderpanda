@@ -6,11 +6,13 @@ import { BadgeCheck, BookOpenText, Check, Download, ExternalLink, FileText, Fold
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EXTENSION_PAGE, VERIFIED_PAGE } from '../../shared/official.ts';
 import { OPS, standing, type Permissions, type Standing } from '../../shared/permissions.ts';
-import type { MarketInfo, SkillListing } from '../../shared/types.ts';
+import type { MarketInfo, Settings, SkillListing } from '../../shared/types.ts';
 import { api, onEvent } from '../bridge.ts';
 import { language, m, t } from '../i18n/index.ts';
 import { AddDialog, Compare, InstallDialog, Unverified } from './Community.tsx';
 import { UseExtension, UseSkill } from './UseSkill.tsx';
+import { VoiceIcon, VoicePage } from './VoicePage.tsx';
+import { VOICE } from '../../shared/voice.ts';
 
 const NOW: Record<Standing, string> = { alone: m('Runs by itself'), checked: m('Runs after a check'), asks: m('Asks first'), never: m('Never') };
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1000)).toLocaleString(language())} KB`;
@@ -24,19 +26,19 @@ const Icon = ({ skill: s, size }: { skill: SkillListing; size: number }) => s.ic
 
 const idOf = (s: SkillListing) => s.source?.id ?? s.name;
 
-interface Props { permissions: Permissions; onGuide(): void; onBack(back: (() => () => void) | undefined): void; onError(e: unknown): void } // onBack: how to leave the page of a skill, while one is open
+interface Props { settings: Settings; onSave(p: Partial<Settings>): void; first?: string; permissions: Permissions; onGuide(): void; onBack(back: (() => () => void) | undefined): void; onError(e: unknown): void } // onBack: how to leave the page of a skill, while one is open
 
-export function Market({ permissions, onGuide, onBack, onError }: Props) {
+export function Market({ settings, onSave, first, permissions, onGuide, onBack, onError }: Props) {
   const [data, setData] = useState<MarketInfo>();
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState('');
-  const [viewing, setViewing] = useState(false); // the picked one fills the page
+  const [picked, setPicked] = useState(first ?? '');
+  const [viewing, setViewing] = useState(!!first); // the picked one fills the page
   const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false); // the unverified ones
-  const [programs, setPrograms] = useState(false); // extensions instead of skills
+  const [programs, setPrograms] = useState(first === VOICE); // extensions instead of skills
   const show = (extensions: boolean) => { setPrograms(extensions); setOpen(false); setQuery(''); };
   const [adding, setAdding] = useState(false);
-  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0, waiting: 0, extensions: { listings: [], left: 0, waiting: 0 }, unverified: [], updated: '' }); onError(e); }); }, [onError]);
+  const load = useCallback(() => { api('market').then(setData).catch((e) => { setData({ listings: [], left: 0, waiting: 0, extensions: { listings: [], left: 0, waiting: 0 }, unverified: [], voice: { program: false, installed: [], disk: 0 }, updated: '' }); onError(e); }); }, [onError]);
   useEffect(() => { load(); return onEvent((e) => { if (e.type === 'market') load(); }); }, [load]);
   useEffect(() => { onBack(viewing ? () => () => setViewing(false) : undefined); return () => onBack(undefined); }, [viewing, onBack]);
   // Back in the list, the keyboard goes on where it was.
@@ -49,6 +51,8 @@ export function Market({ permissions, onGuide, onBack, onError }: Props) {
   const shown = all.filter((s) => words.every((w) => `${s.name} ${nameOf(s)} ${s.category ? t(s.category) : ''} ${s.description} ${s.developer} ${s.source?.url ?? ''}`.toLowerCase().includes(w)));
   const skill = shown.find((s) => idOf(s) === picked) ?? shown[0];
   const seen = all.find((s) => idOf(s) === picked);
+  if (viewing && programs && picked === VOICE) return <div className="market market-page"><VoicePage data={data} settings={settings} onChange={setData} onSave={onSave} onError={onError} /></div>;
+  const talks = programs && words.every((w) => `${t('Voice input')} ${t('Talk instead of typing')} cinderpanda team`.toLowerCase().includes(w));
   if (viewing && seen) return <div className="market market-page"><Details key={picked} skill={seen} permissions={permissions} onChange={setData} onLoad={load} onError={onError} /></div>;
   return (
     <div className="models market">
@@ -64,7 +68,15 @@ export function Market({ permissions, onGuide, onBack, onError }: Props) {
         </div>}
       </div>
       <div className="models-list" ref={list}>
-          {programs && <p className="hint">{t('A skill is text that teaches the AI. An extension is a small program that gives it new tools.')}</p>}
+          {programs && <p className="hint">{t('A skill is text that teaches the AI. An extension is a small program that adds something new.')}</p>}
+          {talks && <><h4>{t('Made by Cinderpanda')}</h4>
+            <button className={`shop-row${picked === VOICE ? ' on' : ''}`} aria-current={picked === VOICE || undefined} onClick={() => { setPicked(VOICE); setViewing(true); }}>
+              <VoiceIcon size={48} />
+              <span className="shop-name"><b>{t('Voice input')}</b><span className="mark" role="img" aria-label={t('Official')} title={t('Official')}><BadgeCheck size={16} aria-hidden /></span></span>
+              <span className="shop-price">{t('Free')}</span>
+              <small>Cinderpanda Team. {t('Talk instead of typing')}</small>
+              <span className="shop-side">{data.voice.installed.length > 0 && data.voice.program ? <><Check size={14} aria-hidden />{t('Installed')}</> : null}</span>
+            </button></>}
           {shown.length > 0 && <h4>{open ? t('From the community, not verified') : programs ? t('Verified extensions') : t('Verified skills')}</h4>}
           {shown.map((s) => (
             <button key={idOf(s)} className={`shop-row${s === skill ? ' on' : ''}${s.source ? ' unverified' : ''}`} aria-current={s === skill || undefined} onClick={() => { setPicked(idOf(s)); setViewing(true); }}>
@@ -75,7 +87,7 @@ export function Market({ permissions, onGuide, onBack, onError }: Props) {
               <span className="shop-side">{s.state === 'new' ? null : s.withdrawn ? <><TriangleAlert size={14} aria-hidden />{t('Taken off the list')}</> : s.state === 'update' ? <em>{t('Update')}</em> : s.state === 'changed' ? <><TriangleAlert size={14} aria-hidden />{t('Changed')}</> : <><Check size={14} aria-hidden />{t('Installed')}</>}</span>
             </button>
           ))}
-          {programs && !all.length && !waiting && <div className="market-empty"><p><b>{t('No extensions here yet')}</b></p><p>{t('An extension appears here after a person has read all of its code and tested it.')}</p><p><a href={EXTENSION_PAGE} target="_blank" rel="noreferrer">{t('How to make an extension')} <ExternalLink size={13} /></a></p></div>}
+          {programs && !all.length && !waiting && <div className="market-empty"><p><b>{t('No extensions by others yet')}</b></p><p>{t('An extension appears here after a person has read all of its code and tested it.')}</p><p><a href={EXTENSION_PAGE} target="_blank" rel="noreferrer">{t('How to make an extension')} <ExternalLink size={13} /></a></p></div>}
           {!programs && !open && !all.length && !waiting && <div className="market-empty"><p><b>{t('No skills here yet')}</b></p><p>{t('A skill appears here after a person has read and tested it. Until then you can make your own.')}</p><button onClick={onGuide}>{t('Create a skill')}</button></div>}
           {open && !all.length && <div className="market-empty"><p><b>{t('No unverified skills loaded')}</b></p><p>{t('With a link to a GitHub repository you can load a skill that nobody has checked for Cinderpanda. Do that only if you trust its author.')}</p></div>}
           {all.length > 0 && !shown.length && <p className="none">{programs ? t('No extension matches that.') : t('No skill matches that.')}</p>}

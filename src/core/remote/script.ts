@@ -44,6 +44,8 @@ public static class CinderpandaHands {
   [DllImport("user32")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern short GetAsyncKeyState(int k);
+  [DllImport("user32")] static extern int GetSystemMetrics(int n);
+  [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int n);
   [DllImport("user32", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] i, int size);
   [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
@@ -77,6 +79,7 @@ public static class CinderpandaHands {
     var h = new IntPtr(Convert.ToInt64(o["id"]));
     if (!IsWindow(h)) throw new Wrong("That window is closed.");
     switch (op) {
+      case "watch": return Watch(h, o);
       case "look": return Look(h, Convert.ToInt32(o["max"]));
       case "find": return Find(h, (string)o["on"], o.ContainsKey("field") && true.Equals(o["field"]), o.ContainsKey("near"), o.ContainsKey("strict"));
       case "focus": { CheckFront(h); var f = AutomationElement.FocusedElement; return f == null ? new { } : Read(f); }
@@ -124,7 +127,7 @@ public static class CinderpandaHands {
   }
   static object Describe(IntPtr h) {
     bool admin; var path = PathOf(RealPid(h), out admin);
-    return new { id = Handle(h), title = Text(h), program = System.IO.Path.GetFileNameWithoutExtension(path), path = path, cls = Class(h), small = IsIconic(h), front = GetAncestor(GetForegroundWindow(), 3) == h, admin = admin };
+    return new { id = Handle(h), title = Text(h), program = System.IO.Path.GetFileNameWithoutExtension(path), path = path, cls = Class(h), small = IsIconic(h), front = GetAncestor(GetForegroundWindow(), 3) == h, admin = admin, top = (GetWindowLong(h, -20) & 8) != 0 };
   }
   static bool Shown(IntPtr h) { int c; if (!IsWindowVisible(h)) return false; return DwmGetWindowAttribute(h, 14, out c, 4) != 0 || c == 0; }
   static object Windows() {
@@ -377,6 +380,32 @@ public static class CinderpandaHands {
     else { x = w.L + (x - a.X) * scale; y = w.T + (y - a.Y) * scale; }
     p = new POINT { X = (int)x, Y = (int)y };
     return true;
+  }
+  // For Pawsteps: waits a moment for the user's own click on a part of the window, and tells where that part is
+  // now. Only a click on it is told, nothing about other clicks or keys.
+  static bool held;
+  static object Watch(IntPtr h, Dictionary<string, object> o) {
+    var e = o.ContainsKey("ref") && o["ref"] != null ? Ref(o) : null;
+    var button = GetSystemMetrics(23) != 0 ? 2 : 1; // for left-handed people the buttons are swapped
+    var fresh = true.Equals(o["fresh"]);
+    if (fresh) { held = (GetAsyncKeyState(button) & 0x8000) != 0; object s; if (e != null && e.Current.IsOffscreen && e.TryGetCurrentPattern(ScrollItemPattern.Pattern, out s)) { try { ((ScrollItemPattern)s).ScrollIntoView(); Thread.Sleep(150); } catch (InvalidOperationException) { } } }
+    RECT box = new RECT(); var gone = false; object item = null;
+    try { if (e != null) { box = Place(h, e); item = Read(e); } } catch (ElementNotAvailableException) { gone = true; } catch (COMException) { gone = true; }
+    var clicked = false; var until = Environment.TickCount + Convert.ToInt32(o["ms"]);
+    while (true) {
+      var state = GetAsyncKeyState(button); var down = (state & 0x8000) != 0; var pressed = down && !held || !held && (state & 1) != 0; held = down;
+      if (pressed && !fresh && e != null) { POINT p; GetCursorPos(out p); if (p.X >= box.L - 3 && p.X <= box.R + 3 && p.Y >= box.T - 3 && p.Y <= box.B + 3 && Same(h, WindowFromPoint(p))) { clicked = true; break; } }
+      if (Environment.TickCount - until >= 0) break;
+      Thread.Sleep(12);
+    }
+    return new { clicked = clicked, front = Same(h, GetForegroundWindow()), blocked = !IsWindowEnabled(h), gone = gone, item = item, box = box.R > box.L ? (object)new { x = box.L, y = box.T, w = box.R - box.L, h = box.B - box.T } : null };
+  }
+  static RECT Place(IntPtr h, AutomationElement e) {
+    var b = e.Current.BoundingRectangle; if (e.Current.IsOffscreen || b.IsEmpty || double.IsInfinity(b.X) || b.Width < 1) return new RECT();
+    IntPtr own; POINT p; double x = b.X + b.Width / 2, y = b.Y + b.Height / 2, scale = 1;
+    if (Real(h, e, out own, out p)) { RECT w; GetWindowRect(h, out w); var l = new POINT { X = w.L, Y = w.T }; var r = new POINT { X = w.R, Y = w.B }; PhysicalToLogicalPointForPerMonitorDPI(h, ref l); PhysicalToLogicalPointForPerMonitorDPI(h, ref r); scale = (double)(w.R - w.L) / Math.Max(1, r.X - l.X); x = p.X; y = p.Y; }
+    double wide = b.Width * scale / 2, high = b.Height * scale / 2;
+    return new RECT { L = (int)(x - wide), T = (int)(y - high), R = (int)(x + wide), B = (int)(y + high) };
   }
   class Aimed { public POINT p; public int sure = 2; public bool exact; public string other; public AutomationElement e; }
   static Aimed Aim(IntPtr h, Dictionary<string, object> o) {

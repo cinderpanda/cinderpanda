@@ -112,6 +112,7 @@ export class Community {
     const all = [...problems, ...seen.problems.filter((p) => !problems.some((q) => q.split(' ')[0] === p.split(' ')[0]))];
     if (seen.contents && this.names.reviewed().has(seen.contents.name)) all.push(`There is a verified skill called ${seen.contents.name}. An unverified one can't use its name.`);
     if (seen.contents?.connection === 'remote-control') all.push('Only verified skills and your own can control the PC. Remove the connection remote-control from SKILL.md.');
+    if (seen.contents?.connection === 'pawsteps') all.push('Only verified skills and your own can read your open windows. Remove the connection pawsteps from SKILL.md.');
     if (/cinder\s*panda/i.test((seen.contents?.developer ?? '').normalize('NFKC'))) all.push('Only skills from Cinderpanda itself may name Cinderpanda as their author.');
     const taken = this.names.publishers().find((p) => p.name.toLowerCase() === (seen.contents?.developer ?? '').normalize('NFKC').trim().toLowerCase());
     if (taken && taken.github.toLowerCase() !== place.owner.toLowerCase()) all.push(`${taken.name} is a verified publisher with another GitHub account. Only that account may use this name.`);

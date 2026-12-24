@@ -20,7 +20,9 @@ import { m, resolveLanguage, setLanguage, t, tc, useLanguage } from './i18n/inde
 import { Tour, type Section } from './Tour.tsx';
 import { Welcome } from './Welcome.tsx';
 import { SettingsDialog, type Page } from './settings/Settings.tsx';
+import { useTalk } from './talk.ts';
 import { ThinkMenu } from './ThinkMenu.tsx';
+import { VOICE } from '../shared/voice.ts';
 import { FilesOfChat, Outcome, Thread } from './Thread.tsx';
 
 const SUGGESTIONS = [m('What is using the most memory right now?'), m('How much space is left on my drives?'), m('Which version of Firefox do I have?')];
@@ -169,7 +171,8 @@ export function App() {
   useEffect(() => { if (wanted) setLanguage(wanted).then(() => setWords({
     ready: t('Ready for {0}'), readyBody: t('The next message is on your clipboard. Paste it into the same chat.'), folder: t('Choose a folder'), font: t('Choose a font'), fonts: t('Fonts'),
     cut: t('Cut'), copy: t('Copy'), paste: t('Paste'), all: t('Select all'),
-    remoteBar: t('{0} is controlling this PC'), remoteStep: t('Step {0} of {1}'), remoteStop: t('Stop'), trayOpen: t('Open Cinderpanda'), trayBusy: t('Working'), trayIdle: t('Nothing is running'), trayStop: t('Stop all work'), trayQuit: t('Quit'), trayQuitBusy: t('Stop all work and quit'),
+    remoteBar: t('{0} is controlling this PC'), remoteStep: t('Step {0} of {1}'), remoteStop: t('Stop'),
+    guideBy: t('{0} shows you the next step'), guideNext: t('Next'), guideStop: t('Stop'), guideWait: t('Looking for the next step'), trayOpen: t('Open Cinderpanda'), trayBusy: t('Working'), trayIdle: t('Nothing is running'), trayStop: t('Stop all work'), trayQuit: t('Quit'), trayQuitBusy: t('Stop all work and quit'),
     trayHidden: t('Cinderpanda goes on here'), trayHiddenBody: t('You find it next to the clock. Click the panda to open the window again.'),
   })).catch(fail); }, [wanted, fail]);
   const ready = !!settings;
@@ -230,6 +233,11 @@ export function App() {
   if (found) lastActive.current = found;
   const active = lastActive.current?.id === current ? lastActive.current : undefined;
   const running = messages.find((m) => m.task && !isFinal(m.task.state))?.task;
+  // Spoken words are sent at once, unless something is being written. Then they are added to it.
+  const talk = useTalk({ voice: settings?.voice, running, onError: fail, onText: async (text) => {
+    if (composerRef.current?.say(text)) return;
+    if (!await send({ text, images: [], files: [], docs: [] })) composerRef.current?.say(text, true);
+  } });
   runningRef.current = running?.id;
   const stop = () => { if (running) api('cancel', { taskId: running.id }).catch(fail); };
   const hidePanel = () => { setPanel(false); setWide(false); hiddenDuring.current = running?.id; };
@@ -246,7 +254,7 @@ export function App() {
   const task = messages.findLast((m) => m.task)?.task;
   const errorBar = error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>;
   const composer = (
-    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} onSend={send} onStop={stop} onUse={use} onKeys={() => openKeys()}>
+    <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} talk={talk} onMic={() => { if (settings?.voice.on) talk.toggle(); else { setSite(VOICE); setPage('market'); } }} onSend={send} onStop={stop} onUse={use} onKeys={() => openKeys()}>
       <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={openKeys} />
       {permissions && <button type="button" data-tour="permissions" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={t('{0}. Click to change permissions', t(MODES[permissions.mode].label))} aria-label={t('Permissions: {0}', t(MODES[permissions.mode].label))}><ShieldCheck size={14} /><span>{t(MODES[permissions.mode].short)}</span></button>}
       {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(d) => { void save(d === 'auto' ? { autoDepth: true, newChatDepth: 'last' } : { depth: d, autoDepth: false }); }} onSave={save} />}

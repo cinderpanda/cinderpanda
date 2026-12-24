@@ -50,7 +50,7 @@ test('a listing shows what was reviewed, with the permissions behind its tools',
 
 test('the tool groups name every permission their tools ask for', () => {
   const used = (file: string) => [...new Set([...readFileSync(`src/core/tools/${file}.ts`, 'utf8').matchAll(/op: '([a-z.]+)'/g)].map((m) => m[1]))];
-  for (const [group, file] of [['browser', 'browser'], ['documents', 'documents'], ['files', 'organizer'], ['pc', 'pc'], ['pictures', 'pictures'], ['remote-control', '../remote/remote']] as const) {
+  for (const [group, file] of [['browser', 'browser'], ['documents', 'documents'], ['files', 'organizer'], ['pc', 'pc'], ['pictures', 'pictures'], ['remote-control', '../remote/remote'], ['pawsteps', '../remote/guide']] as const) {
     for (const op of used(file)) if (!(group === 'browser' && op === 'files.read') && op !== 'secrets') assert.ok(CONNECTION_OPS[group].includes(op as never), `${group}: ${op}`);
   }
 });

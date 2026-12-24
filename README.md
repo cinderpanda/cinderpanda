@@ -26,6 +26,10 @@ The AI uses programs on your PC: it opens them, clicks, types and arranges windo
 
 <img src="docs/screens/remote-plan.png" width="760" alt="A plan for Remote Control, waiting for approval">
 
+### Voice input
+
+Talk instead of typing. Install it in the marketplace under Extensions, where you choose a smaller or a larger speech model. Your voice becomes text on your PC and is never saved. While the AI thinks, two quiet beeps tell you that it heard you. The microphone stays off until you switch it on, and you always see when it listens.
+
 ### Code beside the chat
 
 Longer code opens in its own place with files, colours and line numbers. The model changes single places instead of writing everything again, and you see each changed line.

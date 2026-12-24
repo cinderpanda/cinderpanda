@@ -27,6 +27,7 @@ export const OPS = {
   software: { group: 'This PC', label: 'Install or remove programs', note: 'Asks every time', always: true },
   'remote.see': { group: 'Remote Control', label: 'See open windows and what is in them', note: 'Only names, texts and buttons. Never what is in a password field' },
   'remote.control': { group: 'Remote Control', label: 'Control windows, mouse and keyboard', note: 'Shows you the whole plan first. Risky steps always ask', usual: 'asks', danger: 'The AI could click and type in your programs without showing you the plan first. Only risky steps, such as deleting or sending, would still ask.' },
+  'guide.see': { group: 'Pawsteps', label: 'Read the window you need help with', note: 'Only names and texts, and only when you ask for help. Never what is in a password field', usual: 'asks', danger: 'The AI could read the window you used last without asking you first. With a cloud model, its texts leave your PC.' },
   'extension.look': { group: 'Extensions', label: 'Look things up with extensions', note: 'Asks the first time in a chat if the extension uses the internet', usual: 'checked' },
   'extension.act': { group: 'Extensions', label: 'Change, send or save things with extensions', note: 'Shows you exactly what is sent to the extension', usual: 'asks', danger: 'The AI could change or send things through an extension without showing you first.' },
   network: { group: 'This PC', label: 'Scripts that use the internet', note: 'The browser has its own settings' },

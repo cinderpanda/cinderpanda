@@ -8,7 +8,7 @@ import { isInside } from '../tools/paths.ts';
 export const ACTIONS = ['open', 'click', 'double_click', 'right_click', 'set', 'type', 'press', 'scroll', 'wait', 'show', 'minimize', 'maximize', 'close'] as const;
 export type Action = (typeof ACTIONS)[number];
 export interface PcStep { do: Action; window?: string; guess?: boolean; clicked?: boolean; on?: string; which?: number; text?: string; app?: { name: string; id: string } }
-export interface Win { id: string; title: string; program: string; path: string; cls: string; small: boolean; front: boolean; admin: boolean }
+export interface Win { id: string; title: string; program: string; path: string; cls: string; small: boolean; front: boolean; admin: boolean; top?: boolean } // top: always stays above the others
 export interface Spot { name?: string; type?: string; password?: boolean; choice?: string; closes?: boolean } // choice: what is picked in a list
 export interface Places { program: string; dataDir: string } // Cinderpanda's own program and data
 

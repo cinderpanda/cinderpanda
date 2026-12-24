@@ -49,6 +49,7 @@ export interface Tool extends ToolSpec {
   kind: StepKind;
   doing: Doing;
   fit?(text: string, max: number): string; // shortens its result better than cutting out the middle
+  withUser?: boolean; // most of its time is the user doing something, so it doesn't count for the limits of a task
   internal?: boolean; // only changes what the model is told, so there is nothing for the guard to judge
   plan(args: Args, signal?: AbortSignal): Plan | Promise<Plan>;
 }

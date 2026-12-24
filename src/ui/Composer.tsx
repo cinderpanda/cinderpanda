@@ -1,16 +1,18 @@
-import { ArrowUp, FileText, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, FileText, Mic, Paperclip, Square, X } from 'lucide-react';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { KEY_IN_TEXT } from '../shared/cloud.ts';
 import type { DocRef, ImageRef, ProviderStatus, Target, Task, TextPart } from '../shared/types.ts';
 import { language, t, tc } from './i18n/index.ts';
 import { labelOf } from './ModelMenu.tsx';
+import type { Talk } from './talk.ts';
+import { TalkBar } from './TalkBar.tsx';
 import { attach, DocChip, LONG_PASTE, nameOf, Picture, type Attachment } from './pictures.tsx';
 
 export interface Draft { text: string; images: ImageRef[]; files: TextPart[]; docs: DocRef[] }
-export interface ComposerHandle { add(files: File[]): void }
-interface Props { running?: Task; providers: ProviderStatus[]; target: Target; handle: Ref<ComposerHandle>; onSend(d: Draft): Promise<boolean>; onStop(): void; onUse(t: Target): void; onKeys(): void; children: ReactNode }
+export interface ComposerHandle { add(files: File[]): void; say(text: string, always?: boolean): boolean } // say: adds spoken words to what is being written. False if nothing is
+interface Props { running?: Task; providers: ProviderStatus[]; target: Target; handle: Ref<ComposerHandle>; talk: Talk; onMic(): void; onSend(d: Draft): Promise<boolean>; onStop(): void; onUse(t: Target): void; onKeys(): void; children: ReactNode }
 
-export function Composer({ running, providers, target, handle, onSend, onStop, onUse, onKeys, children }: Props) {
+export function Composer({ running, providers, target, handle, talk, onMic, onSend, onStop, onUse, onKeys, children }: Props) {
   const [text, setText] = useState('');
   const [items, setItems] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(0);
@@ -32,7 +34,10 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
     setProblem(problems.join(' '));
     setBusy((n) => n - 1);
   };
-  useImperativeHandle(handle, () => ({ add: (f) => { void add(f); } }), []);
+  useImperativeHandle(handle, () => ({
+    add: (f) => { void add(f); },
+    say: (words, always) => { if (!always && !text.trim() && !items.length) return false; setText((x) => (x.trim() ? `${x.trimEnd()} ${words}` : words)); return true; },
+  }), [text, items]);
   useEffect(() => { if (!running) ref.current?.focus(); }, [!running]);
 
   const paste = (e: React.ClipboardEvent) => {
@@ -64,6 +69,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
 
   return (
     <form className="composer" data-tour="composer" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      {talk.state !== 'off' && <TalkBar talk={talk} />}
       {(items.length > 0 || busy > 0) && (
         <ul className="attached" aria-label={t('Attached')}>
           {items.map((i) => (
@@ -86,6 +92,7 @@ export function Composer({ running, providers, target, handle, onSend, onStop, o
       <div className="composer-row">
         <button type="button" className="icon" data-tour="attach" onClick={() => picker.current?.click()} aria-label={t('Attach pictures, documents or text files')} title={t('Attach pictures, documents or text files')}><Paperclip size={17} /></button>
         <input ref={picker} type="file" multiple hidden onChange={(e) => { void add([...e.target.files ?? []]); e.target.value = ''; }} />
+        <button type="button" className={`icon${talk.state === 'off' ? '' : ' on'}`} aria-pressed={talk.state !== 'off'} onClick={onMic} aria-label={t('Talk to Cinderpanda')} title={t('Talk to Cinderpanda')}><Mic size={17} /></button>
         {children}
         {running
           ? <button type="button" className="send stop" onClick={onStop} aria-label={t('Stop')}><Square size={14} fill="currentColor" /></button>

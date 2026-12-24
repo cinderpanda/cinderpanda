@@ -242,3 +242,11 @@ details .market-compare tr > * { padding: 0; border: 0; } details .market-compar
 .critical-text { margin: .8rem 0; padding: .2rem .95rem; border-radius: var(--r); background: var(--bad-wash); } .critical .critical-text p, .critical .critical-text b { color: var(--on-bad-wash); }
 .market-link { display: grid; gap: .35rem; } .market-link input { width: 100%; min-width: 0; }
 .market-problems { margin-top: .8rem; color: var(--bad); } .market-problems p { margin: 0 0 .3rem; color: inherit; } .market-problems ul { display: grid; gap: .25rem; padding-left: 1.1rem; list-style: disc; } .market-problems li { overflow-wrap: anywhere; }
+/* Voice input: its icon and the choice of a speech model */
+.voice-icon { background: linear-gradient(150deg, #ff9a4d, #e8590c); color: #fff; }
+.voice-models { display: grid; gap: .5rem; margin: .4rem 0 .9rem; }
+.voice-model { position: relative; border: 1px solid var(--line); border-radius: var(--r); }
+.voice-model.on { border-color: var(--cinder); background: var(--cinder-wash); }
+.voice-model > button[role="radio"] { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; width: 100%; padding: .7rem .9rem; border: 0; background: none; text-align: left; justify-content: start; align-items: baseline; border-radius: inherit; }
+.voice-model > button > span { color: var(--soft); } .voice-model > button > small { grid-column: 1 / -1; color: var(--soft); } .voice-model.on small, .voice-model.on > button > span { color: var(--text); }
+.voice-got { position: absolute; top: .6rem; right: .8rem; display: inline-flex; align-items: center; gap: .3rem; color: var(--soft); font-size: .92rem; } .voice-model.on .voice-got { color: var(--text); }

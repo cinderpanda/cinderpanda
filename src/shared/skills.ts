@@ -7,7 +7,7 @@ export const CATEGORIES = ['System / Productivity', 'Files and documents', 'Lear
 export const OFFICIAL = 'Cinderpanda Team'; // the author of skills from Cinderpanda itself. No unverified skill may use the name
 
 export const MAX_SKILL_TEXT = 12_000; // characters; the rest is cut off
-export const SKILL_CONNECTIONS = ['browser', 'documents', 'files', 'pc', 'pictures', 'remote-control', 'roblox-studio'] as const;
+export const SKILL_CONNECTIONS = ['browser', 'documents', 'files', 'pawsteps', 'pc', 'pictures', 'remote-control', 'roblox-studio'] as const;
 export type SkillConnection = (typeof SKILL_CONNECTIONS)[number];
 
 // The permissions behind each tool group, so that a skill's needs can be shown before it is installed.
@@ -15,6 +15,7 @@ export const CONNECTION_OPS: Record<SkillConnection, Op[]> = {
   browser: ['browser.open', 'browser.read', 'browser.act', 'browser.script', 'pictures.send'],
   documents: ['files.read', 'files.write'],
   files: ['files.read', 'files.write'],
+  pawsteps: ['guide.see'],
   pc: ['system.read', 'files.read'],
   pictures: ['files.read'],
   'remote-control': ['remote.see', 'remote.control'],

@@ -47,7 +47,7 @@ const size = (w, h) => app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getA
 const shot = async (n) => { await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${n}.png`) }); };
 const call = async (method, params = {}) => { const r = await page.evaluate(([m, p]) => window.cinderpanda.call(m, p), [method, params]); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; };
 const go = async (p) => { await page.locator(`[data-tour=page-${p}]`).click(); };
-const row = () => page.locator('.market .shop-row').first();
+const row = () => page.locator('.market .shop-row:not(:has(.voice-icon))').first();
 const back = () => page.locator('.settings.full .settings-page > header .quiet').click();
 const details = page.locator('.market .model-details');
 const button = (name) => details.getByRole('button', { name, exact: true });
@@ -66,7 +66,7 @@ try {
   await go('market');
   await page.getByText('No skills here yet').waitFor();
   await kind(1);
-  await page.getByText('No extensions here yet').waitFor();
+  await page.getByText('No extensions by others yet').waitFor();
   assert.equal(await page.locator('.market .chips, .market-add').count(), 0, 'no unverified extensions');
   approve('examples/dice-roller', '--approve', 'Read and tried for this test.');
   await go('general');

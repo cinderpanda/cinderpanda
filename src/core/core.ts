@@ -31,6 +31,8 @@ import { Community, type GitHub } from './community.ts';
 import { TermsBook } from './terms.ts';
 import type { Way } from './cloud/net.ts';
 import { Extensions } from './extensions.ts';
+import { Voice, type VoiceParts } from './voice.ts';
+import { VOICE, VOICE_LANGUAGES } from '../shared/voice.ts';
 import { Market } from './market.ts';
 import { Verified } from './verified.ts';
 import { Skills } from './skills.ts';
@@ -50,6 +52,7 @@ import { pcTools } from './tools/pc.ts';
 import { Viewer } from './viewer.ts';
 import { WindowsHands, type Hands } from './remote/hands.ts';
 import { remoteTools } from './remote/remote.ts';
+import { guideTools, type Around as Guiding } from './remote/guide.ts';
 import { Workspace } from './workspace.ts';
 import { ToolError } from './tools/types.ts';
 
@@ -57,9 +60,9 @@ type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...
 
 const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork']);
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; verifiedSite?: Way; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; verifiedSite?: Way; voiceParts?: VoiceParts; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, verifiedSite, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, verifiedSite, voiceParts, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'cinderpanda.db'));
   store.markInterrupted();
@@ -86,7 +89,8 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const community = new Community(dataDir, { builtIn: () => new Set(new Skills(skillsDir, '').all().map((s) => s.name)), reviewed: () => market.names(), publishers: () => market.publishers() }, {
     get: () => store.getCommunity(), save: (list) => store.saveCommunity(list), distrust, isOn: (name) => skills.all().some((s) => s.custom && s.on && s.name === name),
   }, github);
-  const marketInfo = () => ({ ...market.list(), extensions: extensions.list(), unverified: community.list(), updated: verified.list().updated, checkedAt: verified.checked() });
+  const voice = new Voice(dataDir, voiceParts);
+  const marketInfo = () => ({ ...market.list(), extensions: extensions.list(), unverified: community.list(), voice: voice.info(), updated: verified.list().updated, checkedAt: verified.checked() });
   // The list of verified skills keeps itself up to date, once the terms are accepted.
   const renew = (every = 0) => {
     if (terms.state().due) return;
@@ -114,10 +118,16 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   };
   const lastWindows = new Map<string, string>();
   let controlling = ''; // the chat that controls the PC
+  const taskOf = (chat: string) => { const task = store.getMessages(chat).findLast((m) => m.task)?.task; return { id: task?.id ?? '', model: task ? library.nameOf(task) : 'AI' }; };
+  const takeOver = (chat: string) => { if (controlling && controlling !== chat && gloss.isRunning(controlling)) throw new ToolError('Another chat is controlling the PC right now. Wait until it is done.'); controlling = chat; };
+  const knownWindows: Guiding['known'] = new Map();
+  let guiding = ''; // the chat that shows the user steps on the screen
+  const guide = (chat: string) => (!host.remote ? [] : guideTools(hands, {
+    chat, dataDir, program: process.execPath, known: knownWindows, task: () => taskOf(chat), asked: () => typed(chat).at(-1) ?? '', claim: () => { takeOver(chat); guiding = chat; }, show: (op, params, signal) => host.remote!(op, params, signal),
+  }));
   const remote = (chat: string) => (!host.remote ? [] : remoteTools(hands, {
     chat, dataDir, program: process.execPath, last: lastWindows, maySee: (target) => guard.check([{ op: 'remote.see', target, risk: 'low' }]).decision === 'allow', show: (op, params, signal) => host.remote!(op, params, signal),
-    task: () => { const task = store.getMessages(chat).findLast((m) => m.task)?.task; return { id: task?.id ?? '', model: task ? library.nameOf(task) : 'AI' }; },
-    claim: () => { if (controlling && controlling !== chat && gloss.isRunning(controlling)) throw new ToolError('Another chat is controlling the PC right now. Wait until it is done.'); controlling = chat; },
+    task: () => taskOf(chat), claim: () => takeOver(chat),
   }));
   const workspace = new Workspace(store, (e) => send(e), saver(backups));
   const moves = new Moves(join(dataDir, 'moves'));
@@ -126,7 +136,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const papers = new Attached(join(dataDir, 'attached'), peekAt(scans));
   papers.sweep(new Set(store.docsOf().map((d) => d.id)));
   const working = () => ({ tasks: gloss.chats(), jobs: jobs.chats() });
-  const changed = () => { send({ type: 'working', working: working() }); };
+  const changed = () => { if (guiding && !gloss.isRunning(guiding)) { guiding = ''; void host.remote?.('guide-end', {}).catch(() => {}); } send({ type: 'working', working: working() }); };
   const jobs = new Jobs(store, (e) => send(e), changed);
   const others = [...clipboardTools(host, () => guard.rule('clipboard.read') !== 'off')];
   const toolbox = new Toolbox(
@@ -148,6 +158,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       files: () => organizerTools(moves, dataDir),
       pc: () => [...pcTools, folderOverview(dataDir)],
       'remote-control': remote,
+      pawsteps: guide,
     }, (name) => extensions.tools(name),
   );
   const testPage = join(appDir, 'assets', 'browser-test.html');
@@ -330,6 +341,17 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
       return { connections: [await roblox.status(retry)], skills: skills.all().map(({ name, description, custom, on, text, connection, mark }) => ({ name, description, custom, on, connection, ...(custom ? { text, ...market.standing(name, mark), ...community.standing(name) } : {}) })) };
     },
     market() { renew(60_000); return marketInfo(); }, // opening it also looks for a newer list
+    async installVoice({ model }) {
+      await install(VOICE, 'extension', (got) => voice.install(model, got));
+      return marketInfo();
+    },
+    cancelVoice() { voice.cancel(); },
+    removeVoice({ model }) {
+      voice.remove(model);
+      return marketInfo();
+    },
+    async detectSpeech({ audio }) { if (!store.getSettings().voice.on) throw new Error('Voice input is switched off.'); return voice.detect(audio); },
+    async writeSpeech({ audio, language }) { const { on, model } = store.getSettings().voice; if (!on) throw new Error('Voice input is switched off.'); return voice.write(model, audio, String(language)); },
     async installSkill({ name }) { await install(String(name), undefined, (got) => market.install(String(name), got)); return marketInfo(); },
     removeSkill({ name }) { market.remove(String(name)); return marketInfo(); },
     async installExtension({ name }) { await install(String(name), 'extension', (got) => extensions.install(String(name), got)); return marketInfo(); },
@@ -350,13 +372,18 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
     saveSettings(patch) {
-      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory', 'closing', 'awake'] as const;
+      const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'voice', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory', 'closing', 'awake'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
       if ('systemPrompt' in next && !PROMPT_MODES.includes(next.systemPrompt!)) delete next.systemPrompt;
       if ('closing' in next && !CLOSING.includes(next.closing!)) delete next.closing;
       if ('awake' in next) next.awake = !!next.awake;
       if ('depth' in next && !isDepth(next.depth)) delete next.depth;
       if ('newChatDepth' in next && next.newChatDepth !== 'last' && !DEPTHS.includes(next.newChatDepth!)) delete next.newChatDepth;
+      if (next.voice) {
+        const got = voice.info().installed; // only what is here can be used
+        const { on, model, language, sound } = { ...store.getSettings().voice, ...next.voice };
+        next.voice = { on: !!on && got.length > 0, model: got.includes(model) ? model : got.at(-1) ?? 'small', language: (VOICE_LANGUAGES as readonly string[]).includes(language) ? language : 'auto', sound: !!sound };
+      }
       if (next.limits) {
         const now = store.getSettings().limits;
         const rounds = Object.fromEntries(Object.entries({ ...now.rounds, ...next.limits.rounds }).filter(([d, n]) => isDepth(d) && d !== 'max' && Number.isFinite(Number(n))).map(([d, n]) => [d, Math.min(ROUNDS_RANGE[1], Math.max(ROUNDS_RANGE[0], Math.round(Number(n))))]));
@@ -442,5 +469,5 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const run = api[name] as (p: never) => unknown;
     Object.assign(api, { [name]: (p: never) => { if (terms.state().due) throw new Error('Read and accept the terms first.'); return run(p); } });
   }
-  return { api, gloss, store, jobs, async close() { closed = true; clearInterval(renewing); library.stopAll(); hands.end(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); await extensions.close(); store.close(); } };
+  return { api, gloss, store, jobs, async close() { closed = true; clearInterval(renewing); library.stopAll(); hands.end(); voice.close(); await Promise.all([gloss.shutdown(), jobs.shutdown()]); monitor.close(); await roblox.close(); await extensions.close(); store.close(); } };
 }

@@ -1,5 +1,6 @@
 // Types shared by the core process, the Electron main process and the interface.
 
+import type { VoiceInfo, VoiceModel, VoiceSettings } from './voice.ts';
 import type { TermsState } from './terms.ts';
 import type { CloudConnection } from './cloud.ts';
 import type { AuditEntry, Mode, Op, Permissions, Risk } from './permissions.ts';
@@ -265,7 +266,7 @@ export interface SkillListing {
   state: 'new' | 'installed' | 'update' | 'changed'; // changed: the installed file is no longer what was reviewed
   on: boolean; installedVersion?: string;
 }
-export interface MarketInfo { listings: SkillListing[]; left: number; waiting: number; extensions: { listings: SkillListing[]; left: number; waiting: number }; unverified: SkillListing[]; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. waiting: not loaded from GitHub yet. updated: the date in the official list, checkedAt: when GitHub last answered
+export interface MarketInfo { listings: SkillListing[]; left: number; waiting: number; extensions: { listings: SkillListing[]; left: number; waiting: number }; unverified: SkillListing[]; voice: VoiceInfo; updated: string; checkedAt?: number } // left: not shown, because their files are not the reviewed ones. waiting: not loaded from GitHub yet. updated: the date in the official list, checkedAt: when GitHub last answered
 
 // ---- look and feel ----
 export interface ThemeColors { bg: string; side: string; chat: string; bubble: string; reply: string; line: string; text: string; accent: string; accent2: string }
@@ -351,6 +352,7 @@ export interface Settings {
   monitor: boolean; // show what a local model uses while it works
   memory: MemorySettings;
   browserWidth: number; // share of the window, in percent
+  voice: VoiceSettings;
 }
 
 // The result of really trying a connection out, not of looking at settings.
@@ -429,6 +431,11 @@ export interface Api {
   cancelDownload(p: { model: string }): void;
   deleteModel(p: { model: string }): void;
   market(): MarketInfo;
+  installVoice(p: { model: VoiceModel }): MarketInfo; // downloads the speech program and this model, and leaves the microphone off
+  cancelVoice(): void;
+  removeVoice(p: { model?: VoiceModel }): MarketInfo; // without a model: all of it
+  detectSpeech(p: { audio: Uint8Array }): { language: string; sure: number } | undefined; // 16 bits, 16,000 a second
+  writeSpeech(p: { audio: Uint8Array; language: string }): string;
   loadPreview(p: { name: string; kind?: 'extension' }): MarketInfo; // the picture on its page
   installSkill(p: { name: string }): MarketInfo; // downloads and copies the files, and leaves the skill switched off
   removeSkill(p: { name: string }): MarketInfo;

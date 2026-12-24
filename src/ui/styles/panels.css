@@ -272,3 +272,9 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
 .jobs .failed small, .jobs .interrupted small { color: var(--bad); }
 .jobs h4 { display: flex; align-items: center; gap: .4rem; margin: .5rem 0 .2rem; font-size: .86rem; } .jobs pre { margin: 0; max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .86rem/1.5 var(--mono); }
 .jobs button { flex: none; }
+/* The line above the message box while Cinderpanda listens */
+.talk { display: flex; align-items: center; gap: .6rem; margin: 0 .1rem .5rem; padding: .35rem .35rem .35rem .7rem; border-radius: var(--r); background: var(--sunken); color: var(--soft); font-size: .93rem; }
+.talk.live { background: var(--cinder-wash); color: var(--text); } .talk.live > svg { color: var(--cinder); }
+.talk-level { flex: 1; min-width: 2rem; max-width: 9rem; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .talk-level i { display: block; height: 100%; background: var(--cinder); transform-origin: left; transform: scaleX(.02); }
+.talk:not(.live) .talk-level { visibility: hidden; } .talk .quiet { margin-left: auto; }
+.composer-row > .icon.on { color: var(--cinder); background: var(--cinder-wash); }

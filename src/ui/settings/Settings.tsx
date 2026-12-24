@@ -49,7 +49,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
         {page === 'connections' && <Connections permissions={permissions} onMarket={() => onPage('market')} {...props} />}
-        {page === 'market' && <Market permissions={permissions} onGuide={() => onPage('guides', 'skill')} onBack={setBack} onError={fail} />}
+        {page === 'market' && <Market settings={props.settings} onSave={props.onSave} first={site} permissions={permissions} onGuide={() => onPage('guides', 'skill')} onBack={setBack} onError={fail} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
       </div>

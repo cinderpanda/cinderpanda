@@ -55,5 +55,5 @@ test('fields, limits and tool groups are the ones in the guide', () => {
   assert.ok(change('\ntriggers: meeting notes, minutes', ''), 'triggers are optional');
   assert.equal(parseSkill(EXAMPLE_SKILL + 'x'.repeat(MAX_SKILL_TEXT), true)!.text.length, MAX_SKILL_TEXT);
   const used = new Set(readdirSync('skills').map((d) => join('skills', d, 'SKILL.md')).map((f) => /^connection: (.+)$/m.exec(readFileSync(f, 'utf8'))?.[1]?.trim()));
-  assert.deepEqual([...used, 'remote-control'].filter(Boolean).sort(), [...SKILL_CONNECTIONS], 'Remote Control has a repository of its own');
+  assert.deepEqual([...used, 'remote-control', 'pawsteps'].filter(Boolean).sort(), [...SKILL_CONNECTIONS], 'these two have repositories of their own');
 });

@@ -53,6 +53,8 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Cinderpanda\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, the official list `src/core/verified.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
 | Remote Control | `src/core/remote/` (`judge.ts` holds the rules, `script.ts` the Windows part), cursor and bar in `src/main/remote.ts`, the skill in its own repository, [cinderpanda/remote-control](https://github.com/cinderpanda/remote-control). See below |
+| Pawsteps | `src/core/remote/guide.ts` (reads the window through the same Windows part as Remote Control), frame and card in `src/main/guide.ts`, the skill in a folder of its own that becomes the repository `cinderpanda/pawsteps` |
+| Voice input | `src/core/voice.ts` (download, fingerprints, speech program), `src/ui/ear.ts` (where a sentence begins and ends), `src/ui/talk.ts` (microphone and beeps), its page in `src/ui/settings/VoicePage.tsx` |
 | Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
 | System prompt | `src/core/prompts.ts`, setting on `src/ui/settings/Models.tsx`. See below |
 | Which tools and skills a chat gets | `src/core/toolbox.ts` |
@@ -248,6 +250,27 @@ A verified skill with [a repository of its own](https://github.com/cinderpanda/r
 - **Never:** Cinderpanda's own window, password fields, typing in terminals, clicking in Windows Security, windows that run as administrator.
 - **Seen and stopped.** A cursor with the model's name shows where it works. The bar's Stop button and Ctrl+Alt+Esc end it at once. If the cursor can't be shown, nothing is done.
 
+## Pawsteps
+
+The AI reads the window the user was just in and says in the chat what to do next. It never clicks. `guide.ts` has two tools:
+
+- `look_at_window` turns the window into a short text: names by kind, what lies on top first, no passwords. No picture is taken.
+- `show_next_step` puts a frame around one button and waits on the PC, without the model, until the user clicked it, filled in the field, pressed Next, or a menu or dialog opened. Then the model gets only what changed.
+
+The chat comes first. The core allows one step on the screen for each question, unless the model says that the user asked to be shown every step. From the user's own words (`SHOW`) it also tells the model after each look whether to answer or to point, and refuses the first try to point if they didn't ask for it. Steps the user does don't count for the limits of a task.
+
+Before the user said yes, the model gets to know the names of open programs at most: no titles and nothing from a window. Password managers and windows that run as administrator are refused. The permission is `guide.see`, and it asks once in each chat. Only verified skills and the user's own can use the connection `pawsteps`.
+
+## Voice input
+
+It is listed under Extensions, but it is a part of the app: an extension runs apart from Cinderpanda and must never reach the microphone. Nothing of it comes with the app. The user picks one of three Whisper models on its page, and then whisper.cpp and that model are downloaded and compared with the fingerprints in `PARTS`. Each file of the program and the model is compared again the first time it is used after a start.
+
+The main process allows the microphone only for Cinderpanda's own page, only while voice input is switched on, and never together with the camera. No tool, skill or extension leads there.
+
+`Ear` finds sentences by loudness. The sound goes to `whisper-cli` through its standard input, so it never touches the disk. Telling the language takes about 3 seconds, whatever the length, so it starts while the user still speaks. Writing gets only as much time (`-ac`) as was spoken, or each sentence would cost as much as 30 seconds of speech.
+
+While a task runs, the microphone is paused and two beeps say that the AI is thinking. There are none while a step waits for the user. Spoken words never approve anything.
+
 ## Checks
 
 `node scripts/screens.mjs [model]` takes the pictures for the README in an empty profile.
@@ -264,6 +287,8 @@ node test/e2e/move.mjs [folder]    the first start under the new name, with data
 node test/e2e/terms.mjs <folder>    the terms: first start, all languages, newer ones from a stand-in website
 node test/e2e/background.mjs <folder>  background jobs, the tray, quitting while something runs
 node test/e2e/remote.mjs <folder>    Remote Control on the real screen, in a harmless window of its own. Leave mouse and keyboard alone meanwhile
+node test/e2e/pawsteps.mjs <folder>  Pawsteps on the real screen, in the same harmless window. Leave mouse and keyboard alone meanwhile
+node test/e2e/voice.mjs <folder> <downloads>    Voice input with the real speech program and a recording as the microphone. The file says what has to be in the second folder
 node test/e2e/remote-tasks.mjs <model> [numbers]    19 tasks from easy to hard for a real model from Ollama, in a practice program and the calculator. 20 to 22 are Notepad, Paint and Discord. 23 with "--to=Name of a bot" really sends a message, and only there. It rejects every plan for another window. Leave mouse and keyboard alone meanwhile
 node test/e2e/remote-places.mjs    whether the cursor of Remote Control points at the real place, also in old programs on a scaled screen
 node test/e2e/versions.mjs <folder>    editing a message, regenerating, going through versions
@@ -306,6 +331,8 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
 - Remote Control was tried on one PC with one screen at 125%, in two test windows, the Windows calculator, Notepad, Paint and Discord (one task each, and one message to a bot in Discord), with qwen3.5:9b (23 tasks) and qwen3.5:4b (8 of them). The models still make mistakes: about one task in four went wrong in the long run before the last fixes, mostly because the model planned something else than was asked. Not tried: several screens, other everyday programs, cloud models. It can't see pictures, so it can't use games and programs that don't describe their buttons to Windows.
+- Pawsteps was tried on one PC with one screen at 125%, in a test window, Paint and the Windows calculator, with qwen3.5:9b and a robot as the user. Small models still name things now and then that they have not seen.
+- Voice input was tried with the medium model, on one PC, with computer voices in English and Polish. The smaller and the larger model, a real microphone and a noisy room are untested.
 - The words that make a button risky are a list in several languages. A dangerous button with an unusual name asks only as part of the normal plan. The rule about editors and chat programs goes by the names of known programs.
 - Remote Control is listed as verified, but its text was written and tried by an AI. A person still has to read it before the app is published.
 - The list of verified skills is protected by the GitHub account of its owner and by nothing else. It is not signed. Whoever gets into that account can change it, so use two-factor sign-in.

@@ -75,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
   companion: { show: true, calm: false }, fadeText: true, roblox: true, keepScreenshots: false, browserWidth: 45,
   reasoning: false, monitor: true, memory: { on: true, auto: true, cloud: false, focus: '', never: '' },
+  voice: { on: false, model: 'small', language: 'auto', sound: true },
 };
 
 type Row = Record<string, any>;
@@ -381,7 +382,7 @@ export class Store {
     const d = DEFAULT_SETTINGS;
     // Groups are filled in one by one, so a setting added later gets its default.
     return {
-      ...d, ...saved, appearance: { ...d.appearance, ...saved.appearance }, typography: { ...d.typography, ...saved.typography }, companion: { ...d.companion, ...saved.companion },
+      ...d, ...saved, appearance: { ...d.appearance, ...saved.appearance }, typography: { ...d.typography, ...saved.typography }, companion: { ...d.companion, ...saved.companion }, voice: { ...d.voice, ...saved.voice },
       limits: { ...d.limits, ...saved.limits }, memory: { ...d.memory, ...saved.memory }, tour: { ...d.tour, ...saved.tour },
     };
   }

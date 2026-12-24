@@ -728,3 +728,27 @@ The extension {0} wants to do this, with exactly these details.
 This extension is off now, was changed, or is no longer on the official list. It was not started.
 The extension {0} did not work. {1}
 Don't ask again in this conversation
+Showing: {0}
+Cinderpanda wants to read this window and show you what to do in it.
+You click yourself.
+The model gets to read this window.
+With a cloud model or a website, the names and texts in the window and the names of other open programs leave your PC.
+What is in password fields is never read.
+Only verified skills and your own can read your open windows.
+Remove the connection pawsteps from SKILL.md.
+Cinderpanda does not have this speech model.
+Another part of voice input is being downloaded.
+Wait until it is done.
+There is not enough space on this PC for it.
+The download is not the file that was checked for Cinderpanda.
+The download was cancelled.
+The download stopped.
+This recording can't be used.
+This speech model is not on this PC.
+Install it in the marketplace.
+The speech program stopped.
+Try again, or install voice input again.
+A part of voice input is missing.
+Remove it in the marketplace and install it again.
+A part of voice input was changed on this PC, so it does not run.
+Voice input is switched off.

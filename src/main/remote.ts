@@ -12,8 +12,9 @@ export const STOP_KEY = 'Control+Alt+Escape';
 const STOP_LINK = 'cinderpanda-remote://stop';
 const BAR = { width: 460, height: 64 };
 const LOCKED = { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, backgroundThrottling: false } as const;
-const CSP = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">";
+export const CSP = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">";
 
+export const ARROW = '<svg viewBox="0 0 24 24"><path d="M2 1.5 L2 19 L6.8 14.9 L9.9 22 L13.4 20.5 L10.3 13.6 L16.6 13.2 Z" fill="#e8601c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const CURSOR = `<!doctype html><meta charset="utf-8">${CSP}<style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 600 13px/1.3 "Segoe UI", sans-serif; cursor: none; }
 #edge { position: fixed; inset: 0; border: 3px solid #e8601c; opacity: .75; }
@@ -22,7 +23,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 #name { position: absolute; left: 24px; top: 28px; max-width: 260px; padding: 4px 10px; border-radius: 4px 12px 12px 12px; background: #b8430c; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ai.left #name { left: auto; right: 14px; border-radius: 12px 4px 12px 12px; } #ai.up #name { top: auto; bottom: 34px; }
 .ring { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 4px solid #e8601c; border-radius: 50%; }
-</style><div id="edge"></div><div id="ai"><svg viewBox="0 0 24 24"><path d="M2 1.5 L2 19 L6.8 14.9 L9.9 22 L13.4 20.5 L10.3 13.6 L16.6 13.2 Z" fill="#e8601c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><div id="name"></div></div>`;
+</style><div id="edge"></div><div id="ai">${ARROW}<div id="name"></div></div>`;
 
 const BARPAGE = `<!doctype html><meta charset="utf-8">${CSP}<style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 14px/1.35 "Segoe UI", sans-serif; user-select: none; }
@@ -63,9 +64,9 @@ export class RemoteView {
     this.display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     this.at = screen.getCursorScreenPoint();
     try {
-      this.cursor = this.make(this.display.bounds);
+      this.cursor = overlay(this.display.bounds, 'Cinderpanda Remote Control');
       this.cursor.setIgnoreMouseEvents(true);
-      this.bar = this.make(this.barAt());
+      this.bar = overlay(this.barAt(), 'Cinderpanda Remote Control');
       for (const w of [this.bar, this.cursor]) w.on('closed', () => { if (this.taskId === taskId && (this.bar === w || this.cursor === w)) stop(); });
       this.bar.webContents.on('will-navigate', (e) => { e.preventDefault(); if (e.url.startsWith(STOP_LINK)) stop(); });
       const { cursor, bar } = this;
@@ -79,19 +80,6 @@ export class RemoteView {
       bar.moveTop();
       await this.glide(this.at, this.at, 0);
     } catch (e) { this.end(); throw e; }
-  }
-
-  private make(bounds: Electron.Rectangle): BrowserWindow {
-    const s = session.fromPartition('cinderpanda-remote'); // in memory only
-    s.setPermissionRequestHandler((_w, _p, done) => done(false));
-    const w = new BrowserWindow({
-      ...bounds, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, hasShadow: false,
-      title: 'Cinderpanda Remote Control', webPreferences: { ...LOCKED, session: s },
-    });
-    w.setBounds(bounds);
-    w.setAlwaysOnTop(true, 'screen-saver');
-    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    return w;
   }
 
   private barAt(): Electron.Rectangle {
@@ -141,5 +129,19 @@ export class RemoteView {
   }
 }
 
-const page = (html: string) => `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+// A see-through window over everything else, which never takes the keyboard and can't reach anything.
+export function overlay(bounds: Electron.Rectangle, title: string): BrowserWindow {
+  const s = session.fromPartition('cinderpanda-remote'); // in memory only
+  s.setPermissionRequestHandler((_w, _p, done) => done(false));
+  const w = new BrowserWindow({
+    ...bounds, show: false, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, focusable: false, skipTaskbar: true, hasShadow: false,
+    title, webPreferences: { ...LOCKED, session: s },
+  });
+  w.setBounds(bounds);
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  return w;
+}
+
+export const page = (html: string) => `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 const fill = (t: string, ...v: unknown[]) => v.reduce<string>((s, x, i) => s.replace(`{${i}}`, () => String(x)), t);

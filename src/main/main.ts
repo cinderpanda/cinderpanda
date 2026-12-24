@@ -16,6 +16,7 @@ import { Vault } from './vault.ts';
 import { Background } from './background.ts';
 import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
 import { print } from './print.ts';
+import { GuideView } from './guide.ts';
 import { RemoteView } from './remote.ts';
 import { bringOver } from './move.ts';
 import { FIRST_NAME } from '../shared/first-name.ts';
@@ -58,7 +59,7 @@ function startCore() {
   const child = utilityProcess.fork(join(root, 'dist', 'core.cjs'), [], {
     serviceName: 'Cinderpanda core',
     // More threads for files, or measuring a whole drive takes minutes.
-    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), CINDERPANDA_DATA: app.getPath('userData'), CINDERPANDA_TERMS: testing ? process.env.CINDERPANDA_TERMS ?? '' : TERMS_SITE, CINDERPANDA_VERIFIED: testing ? process.env.CINDERPANDA_VERIFIED ?? '' : RAW, CINDERPANDA_APP: root, CINDERPANDA_PROMPTS: join(root, 'prompts'), CINDERPANDA_SKILLS: join(root, 'skills'), CINDERPANDA_MARKET: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_MARKET) || join(root, 'market'), CINDERPANDA_GITHUB: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_GITHUB) || '' },
+    env: { UV_THREADPOOL_SIZE: '16', ...withoutSecrets(process.env), CINDERPANDA_VOICE: testing ? process.env.CINDERPANDA_VOICE ?? '' : '', CINDERPANDA_DATA: app.getPath('userData'), CINDERPANDA_TERMS: testing ? process.env.CINDERPANDA_TERMS ?? '' : TERMS_SITE, CINDERPANDA_VERIFIED: testing ? process.env.CINDERPANDA_VERIFIED ?? '' : RAW, CINDERPANDA_APP: root, CINDERPANDA_PROMPTS: join(root, 'prompts'), CINDERPANDA_SKILLS: join(root, 'skills'), CINDERPANDA_MARKET: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_MARKET) || join(root, 'market'), CINDERPANDA_GITHUB: (process.env.CINDERPANDA_PROFILE && process.env.CINDERPANDA_GITHUB) || '' },
   });
   core = child;
   ready = new Promise((resolve) => {
@@ -79,6 +80,7 @@ function startCore() {
     if (quitting) return;
     background.now({ tasks: [], jobs: [] });
     remote.end();
+    guide.end();
     startCore();
     void ready.then(() => toWindow({ type: 'core-restarted' }));
   });
@@ -120,7 +122,8 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
     let result: unknown;
     if (kind === 'browser') result = await browser.run(op, params, abort.signal);
     else if (kind === 'key') result = await vault.open(String(params.id));
-    else if (kind === 'remote') result = await remote.run(op, params);
+    else if (kind === 'remote' && op.startsWith('guide')) result = await guide.run(op, params);
+    else if (kind === 'remote') { if (op === 'start') guide.end(); result = await remote.run(op, params); }
     else if (kind === 'print') result = await print(String(params.html), { landscape: !!params.options?.landscape }, abort.signal);
     else if (kind === 'picture') result = combine(params.pictures, params.sheet);
     else if (kind === 'clipboard' && op === 'read') result = await clipboard.readText();
@@ -191,7 +194,8 @@ async function copyRelay(taskId: string, fresh: boolean): Promise<string> {
 const words = { ready: 'Ready for {0}', readyBody: 'The next message is on your clipboard. Paste it into the same chat.', folder: 'Choose a folder', font: 'Choose a font', fonts: 'Fonts', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all',
   trayOpen: 'Open Cinderpanda', trayBusy: 'Working', trayIdle: 'Nothing is running', trayStop: 'Stop all work', trayQuit: 'Quit', trayQuitBusy: 'Stop all work and quit',
   trayHidden: 'Cinderpanda goes on here', trayHiddenBody: 'You find it next to the clock. Click the panda to open the window again.',
-  remoteBar: '{0} is controlling this PC', remoteStep: 'Step {0} of {1}', remoteStop: 'Stop' };
+  remoteBar: '{0} is controlling this PC', remoteStep: 'Step {0} of {1}', remoteStop: 'Stop',
+  guideBy: '{0} shows you the next step', guideNext: 'Next', guideStop: 'Stop', guideWait: 'Looking for the next step' };
 export type Words = typeof words;
 
 const background = new Background({
@@ -199,7 +203,8 @@ const background = new Background({
   stop: () => { callCore('stopWork').catch(console.error); }, quit: () => app.quit(),
 });
 const remote = new RemoteView({ words, stop: (taskId) => { callCore('cancel', { taskId }).catch(console.error); } });
-if (testing) Object.assign(globalThis, { cinderpandaBackground: background, cinderpandaRemote: remote });
+const guide = new GuideView({ words, stop: (taskId) => { callCore('cancel', { taskId }).catch(console.error); } });
+if (testing) Object.assign(globalThis, { cinderpandaBackground: background, cinderpandaRemote: remote, cinderpandaGuide: guide });
 
 function notify(title: string, body: string) {
   if (!win || win.isFocused() || !Notification.isSupported() || testing) return;
@@ -210,6 +215,7 @@ function notify(title: string, body: string) {
 }
 
 // ---- requests from the window ----
+let mayHear = false; // voice input is switched on, so Cinderpanda's own window may use the microphone
 function handle(channel: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (event.senderFrame?.url.split(/[?#]/)[0] !== pageUrl) throw new Error('Not allowed');
@@ -222,6 +228,8 @@ handle('cinderpanda:call', async (method: string, params) => {
   const result = await callCore(method, params);
   if (method === 'bootstrap') { permissions = result.permissions; background.now(result.working); }
   if (method === 'saveSettings' || method === 'bootstrap') background.settings(method === 'bootstrap' ? result.settings : result);
+  if (method === 'removeVoice' && !result.voice.installed.length) mayHear = false;
+  if (method === 'saveSettings' || method === 'bootstrap') mayHear = (method === 'bootstrap' ? result.settings : result).voice.on;
   if (method === 'saveSettings' || method === 'bootstrap') nativeTheme.themeSource = (method === 'bootstrap' ? result.settings : result).theme;
   return result;
 });
@@ -311,7 +319,7 @@ function createWindow() {
   win.removeMenu();
   dress(win, root);
   background.attach(win);
-  win.on('closed', () => remote.end());
+  win.on('closed', () => { remote.end(); guide.end(); });
   win.once('ready-to-show', () => win?.show());
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {
@@ -331,8 +339,13 @@ else {
   if (!process.env.CINDERPANDA_PROFILE) comeOver(); // now, because Electron opens its own files in the folder right after this script
   app.on('second-instance', () => background.open());
   void app.whenReady().then(() => {
-    session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    // Nothing may be asked for, except the microphone (never the camera or the screen) by Cinderpanda's own page.
+    const own = (w: Electron.WebContents | null) => !!w && w === win?.webContents && w.getURL().split(/[?#]/)[0] === pageUrl;
+    session.defaultSession.setPermissionRequestHandler((w, p, done, details) => {
+      const types = (details as Electron.MediaAccessPermissionRequest).mediaTypes ?? [];
+      done(p === 'media' && mayHear && own(w) && types.length === 1 && types[0] === 'audio');
+    });
+    session.defaultSession.setPermissionCheckHandler((w, p, _from, details) => p === 'media' && mayHear && own(w) && details.mediaType === 'audio');
     if (!testing) mendShortcut(root);
     startCore();
     createWindow();

@@ -258,6 +258,7 @@ export class Gloss {
     let nudged = 0; // how often it ended without a word
     let lastCall = '';
     let repeats = 0;
+    let together = 0; // steps the user did themselves, which don't use up the limit
     let ending = 0; // replies since a limit was reached
     let limit: string | undefined;
     let promised = false;
@@ -336,7 +337,9 @@ export class Gloss {
           store.addTranscript(task.conversationId, task.id, { role: 'tool', callId: call.id, name: call.name, content, images });
         }
         if (run.failing.n === LIMITS.failing) await this.raise(run);
-        this.lookBack(run, round, budget);
+        const helped = task.steps.at(-1)?.status === 'ok' && turn.toolCalls.every((c) => run.tools.find((t) => t.name === c.name)?.withUser);
+        if (helped && ++together <= 40) round--;
+        else this.lookBack(run, round, budget);
         continue;
       }
 
@@ -749,16 +752,18 @@ export class Gloss {
     } else if (verdict && !record('allowed', 'running')) return { text: 'Error: this request was already handled once.' };
 
     this.setState(run, 'EXECUTING_TOOL');
-    const changes = !!plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read') && o.op !== 'remote.see'));
+    const changes = !!plan.changes || (!tool.internal && plan.ops.some((o) => !o.op.endsWith('.read') && !o.op.endsWith('.see')));
     if (changes) { noteChange(run.task.notes!, step.title); store.saveTask(run.task); }
     step.status = 'running';
     store.saveStep(step); // saved before running, so a crash can never hide that it started
     this.emitTask(run);
     try {
+      const began = Date.now();
       const raw = await plan.run(signal, (text) => {
         step.output = clip(redact(text), LIMITS.storedChars);
         this.emitTask(run);
       }, this.helper(run, step));
+      if (tool.withUser) run.task.waited = (run.task.waited ?? 0) + Date.now() - began;
       signal.throwIfAborted();
       const { text, images, show }: ToolOutput = typeof raw === 'string' ? { text: raw } : raw;
       const result = redact(text);
