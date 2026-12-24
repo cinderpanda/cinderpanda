@@ -91,7 +91,7 @@ The app reads the official list from this repository at the start and every few 
 
 Only the owner of this repository can change the list. A pull request can suggest a skill, but nothing counts until the owner accepts it. Skills hold only text and pictures, and stay off until you switch them on.
 
-Each skill has a repository of its own with its versions. The first one is [Remote Control](https://github.com/cinderpanda/remote-control). When a new version is verified, the app offers it as an update. No marketplace skill comes installed: a click on **Install** downloads its files from GitHub.
+Each skill has a repository of its own with its versions. There are two so far: [Remote Control](https://github.com/cinderpanda/remote-control) and [Pawsteps](https://github.com/cinderpanda/pawsteps), which helps with the program in front of you. When a new version is verified, the app offers it as an update. No marketplace skill comes installed: a click on **Install** downloads its files from GitHub.
 
 ### Extensions
 

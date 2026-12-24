@@ -2136,5 +2136,6 @@
  "A part of voice input is missing.": "语音输入缺少一部分。",
  "Remove it in the marketplace and install it again.": "请在市场中移除后重新安装。",
  "A part of voice input was changed on this PC, so it does not run.": "语音输入的一部分在这台电脑上被更改，因此无法运行。",
- "Voice input is switched off.": "语音输入已关闭。"
+ "Voice input is switched off.": "语音输入已关闭。",
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "帮助你使用眼前的程序。AI 会读取窗口，并在聊天中告诉你下一步该做什么。如果你卡住了，它会指出正确的按钮"
 }

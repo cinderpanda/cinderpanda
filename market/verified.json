@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "publishers": [
     {
       "id": "cinderpanda",
@@ -9,6 +9,29 @@
     }
   ],
   "skills": [
+    {
+      "name": "pawsteps",
+      "publisher": "cinderpanda",
+      "source": {
+        "repo": "cinderpanda/pawsteps",
+        "commit": "e82ad3934bb0ee482a1aae29d68c677cb312280b"
+      },
+      "version": "1.0.0",
+      "reviewedAt": "2026-12-24",
+      "notes": "Tried on Windows 11 with Qwen 3.5 9B in Paint, the calculator and a test window: asking first, answers in the chat, pointing, a password field and stopping.",
+      "files": {
+        "LICENSE": "d1d0bfd74c2dfe3fdc29d757d9b3477e6628ceb44b37d905bb6750c420178613",
+        "README.md": "c745afe61213aaa350999ff00368f5dd7f714cd60c030606f7ad770298154a2b",
+        "SKILL.md": "812f82302c465c4d0f86c8846791f44793ba19832dc190df41255938ded91e2b",
+        "icon.png": "77a5489b4596d98e8d7751711a2f87fd73a40dce913e3a7af8f1a64c7f305ef9"
+      },
+      "sizes": {
+        "LICENSE": 1073,
+        "README.md": 2564,
+        "SKILL.md": 4315,
+        "icon.png": 85819
+      }
+    },
     {
       "name": "remote-control",
       "publisher": "cinderpanda",
@@ -33,5 +56,6 @@
         "preview.png": 571054
       }
     }
-  ]
+  ],
+  "extensions": []
 }

@@ -53,7 +53,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 | Skills | `skills/<name>/SKILL.md`, your own in `%APPDATA%\Cinderpanda\skills`. Yours stay off until you switch them on in Settings, Connections, and go off again when the file changes. The guide for making them is `src/ui/settings/SkillGuides.tsx`, its example and limits are in `src/shared/skills.ts` |
 | Skill marketplace | `src/core/market.ts`, the official list `src/core/verified.ts`, page `src/ui/settings/Market.tsx`, approved skills in `market/`. See below |
 | Remote Control | `src/core/remote/` (`judge.ts` holds the rules, `script.ts` the Windows part), cursor and bar in `src/main/remote.ts`, the skill in its own repository, [cinderpanda/remote-control](https://github.com/cinderpanda/remote-control). See below |
-| Pawsteps | `src/core/remote/guide.ts` (reads the window through the same Windows part as Remote Control), frame and card in `src/main/guide.ts`, the skill in a folder of its own that becomes the repository `cinderpanda/pawsteps` |
+| Pawsteps | `src/core/remote/guide.ts` (reads the window through the same Windows part as Remote Control), frame and card in `src/main/guide.ts`, the skill in its own repository, [cinderpanda/pawsteps](https://github.com/cinderpanda/pawsteps) |
 | Voice input | `src/core/voice.ts` (download, fingerprints, speech program), `src/ui/ear.ts` (where a sentence begins and ends), `src/ui/talk.ts` (microphone and beeps), its page in `src/ui/settings/VoicePage.tsx` |
 | Unverified skills from GitHub | `src/core/community.ts`, page `src/ui/settings/Community.tsx`. See below |
 | System prompt | `src/core/prompts.ts`, setting on `src/ui/settings/Models.tsx`. See below |

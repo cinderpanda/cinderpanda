@@ -2136,5 +2136,6 @@
  "A part of voice input is missing.": "Manca una parte dell'input vocale.",
  "Remove it in the marketplace and install it again.": "Rimuovilo nel catalogo e installalo di nuovo.",
  "A part of voice input was changed on this PC, so it does not run.": "Una parte dell'input vocale è stata modificata su questo PC, quindi non viene eseguita.",
- "Voice input is switched off.": "L'input vocale è disattivato."
+ "Voice input is switched off.": "L'input vocale è disattivato.",
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "Aiuto con il programma che hai davanti. L'IA legge la finestra e ti dice nella chat cosa fare dopo. Se ti blocchi, indica il pulsante giusto"
 }
