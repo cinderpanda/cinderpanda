@@ -8,6 +8,7 @@ import type { Grant, Operation } from '../guard/guard.ts';
 import { ToolError, type Plan, type Tool } from '../tools/types.ts';
 import type { Hands } from './hands.ts';
 import { own, SECRETS, type Places, type Win } from './judge.ts';
+import { asItem, asLook, findWords, readScreen, type Reader } from './screen.ts';
 import { findWindow, nameOf, sleep, UNTRUSTED, type Item, type Look } from './remote.ts';
 
 export interface Around extends Places {
@@ -15,22 +16,24 @@ export interface Around extends Places {
   task(): { id: string; model: string };
   claim(): void;
   asked(): string; // the user's last message
+  reader: Reader; // reads the text in a picture, on this PC
   show(what: 'guide' | 'guide-point' | 'guide-wait', params: object, signal?: AbortSignal): Promise<unknown>;
-  known: Map<string, { task: string; windows: Set<string>; shown: number; braked?: boolean }>; // chat -> the windows its task has read completely, and how many steps it showed on the screen
+  known: Map<string, { task: string; windows: Set<string>; shown: number; braked?: boolean; owed?: boolean; last?: string }>; // chat -> the windows its task has read completely, and how many steps it showed on the screen
 }
 interface Box { x: number; y: number; w: number; h: number }
 interface Watched { clicked: boolean; front: boolean; blocked: boolean; gone?: boolean; box?: Box; item?: Partial<Item> }
 
 const GRANT: Grant = { key: 'guide', label: 'Don\'t ask again in this conversation', covers: (g) => g.has('guide') };
-const FACTS = ['With a cloud model or a website, the names and texts in the window and the names of other open programs leave your PC. What is in password fields is never read.'];
+const FACTS = ['With a cloud model or a website, the names and texts in the window and the names of other open programs leave your PC. What is in password fields is never read.',
+  'If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window. This happens on your PC, and the picture is deleted right away. A password that is visible on the screen could be read that way.'];
 const FILLED = /^(text field|text area|number field|slider)$/;
 const WATCH = 700; // ms per look at the button
 const STILL = 2500; // how long a field has to stay as it is before it counts as filled in
 export const PATIENCE = 5 * 60_000;
 const MAX_ITEMS = 220;
 const CORNER = /^(system|sistema|système|systeem|システム|시스템|系统)$/i; // the menu behind the icon of every window, which nobody needs
-const ANSWER = 'Answer in the chat now: the next step only, in one or two sentences. Name only what is listed above. What opens after a click is not listed, so don\'t describe it.';
-const POINT = 'The user wants to be shown where it is. Call show_next_step now with the button for the next step.';
+const ANSWER = 'Answer in the chat now: the next step only, in one or two sentences. Name only what is listed above. What opens after a click is not listed, so don\'t describe it. Don\'t say where on the screen it is.';
+const POINT = 'The user wants to be shown where it is, so an answer in the chat is not enough. Don\'t write anything yet. Your next action is the tool show_next_step with {"say": "the step in one short sentence", "on": "the exact name from above", "because": "asked"}.';
 // The user's own words, in the languages of the app: they want to see the place, or are stuck. It is no permission,
 // only a brake. Someone may say it in other words, so a model that insists gets through the second time.
 const SHOW = /\b(show me|guide me|walk me|every step|i'?m stuck|(did|does)(n'?t| not) work|nothing happen|funktioniert nicht|klappt nicht|nie działa|no funciona|ne marche pas|non funziona|werkt niet|não funciona|point (at|to)|where('?s| is| are| do| can)|can('|’)?t (find|see)|zeig|wo (ist|sind|finde|klick|muss|kann)|finde .{0,40}nicht|sehe .{0,40}nicht|mu[eé]stra|ens[eé][nñ]a|d[oó]nde|no (encuentro|veo)|montre|trouve pas|vois pas|mostra|dov(e|'è)|non (trovo|vedo)|waar|laat .{0,30}zien|onde|não (acho|encontro|vejo))|(^|\s)où(\s|$)|poka[zż]|gdzie|nie (mog[eę] znale|widz[eę]|znajduj)|どこ|見せ|教えて.{0,6}場所|見つから|어디|보여|못 찾|哪里|哪儿|在哪|找不到|指给我/iu;
@@ -50,8 +53,22 @@ function say(i: Item): string {
   return `${name}${more ? ` (${more})` : ''}${i.value ? ` = "${cut(flat(i.value), 80)}"` : ''}${i.choices?.length ? ` [${list(i.choices.map(flat), 160)}]` : ''}${i.inside ? ` [${cut(flat(i.inside), 160)}]` : ''}`;
 }
 
+// What was read from the screen, in rows as a person sees them, so that the model knows what is next to what.
+function rows(items: Item[], room: number): string {
+  const lines: { y: number; h: number; names: { x: number; name: string }[] }[] = [];
+  for (const { name, spot } of items) {
+    const { x = 0, y = 0, h = 1 } = spot ?? {};
+    const row = lines.find((l) => Math.abs(l.y + l.h / 2 - y - h / 2) < Math.min(l.h, h) * 0.5) ?? (lines.push({ y, h, names: [] }), lines.at(-1)!);
+    row.names.push({ x, name: cut(flat(name), 100) });
+  }
+  const all = lines.sort((a, b) => a.y - b.y).map((l) => l.names.sort((a, b) => a.x - b.x).map((n) => n.name).join(' | '));
+  const fits = all.filter((l) => (room -= l.length + 1) >= 0);
+  return [...fits, ...(fits.length < all.length ? ['(more is not shown)'] : [])].join('\n');
+}
+
 // A window in as few words as possible: one line per kind of thing. What lies on top comes first.
-export function brief({ items, more, away = [], blocked }: Look, room = 3600): string {
+export function brief({ items, more, away = [], blocked, read }: Look, room = 3600): string {
+  if (read && items.length) return `Read from the screen. Each line is one row in the window, from top to bottom. The user can click these words, and show_next_step can point at them. Symbols without words are missing here:\n${rows(items, room)}`;
   const usable = new Set(items.filter((i) => i.type !== 'text').map((i) => i.name));
   const groups = new Map<string, Map<string, number>>();
   const order = [...items.filter((i) => i.part !== undefined), ...items.filter((i) => i.part === undefined)];
@@ -69,7 +86,7 @@ export function brief({ items, more, away = [], blocked }: Look, room = 3600): s
     lines.push(line);
     room -= line.length;
   }
-  if (!lines.length) return 'This window does not tell Windows what is in it, as many games do. You can\'t see anything of it. Tell the user that, and don\'t guess.';
+  if (!lines.length) return 'This window does not tell Windows what is in it, as many games do. No words could be read from the screen either. You can\'t see anything of it. Tell the user that, and don\'t guess.';
   const far = [...new Set(away.filter((i) => !(i.type === 'menu item' && CORNER.test(i.name))).map((i) => cut(flat(i.name), 60)).filter(Boolean))];
   if (far.length) lines.push(`not visible yet, inside a menu or further down, can't be clicked now: ${list(far, 600)}`);
   if (more) lines.push(`(${more} more not shown)`);
@@ -102,15 +119,22 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
   const programs = (all: Win[]) => [...new Set(all.filter((x) => !SECRETS.test(x.program)).map((x) => x.program))].slice(0, 15);
   const pick = async (name: unknown, signal?: AbortSignal): Promise<Win> => {
     const all = await theirs(signal);
-    const w = String(name ?? '').trim() ? findWindow(all, String(name)) : all.find((x) => !x.small && !x.top) ?? all.find((x) => !x.small);
+    const w = String(name ?? '').trim() ? all.find((x) => x.id === name) ?? findWindow(all, String(name)) : all.find((x) => !x.small && !x.top) ?? all.find((x) => !x.small);
     if (!w) throw new ToolError(all.length ? `${name ? `There is no open window called "${name}".` : 'All windows are minimized.'} Open programs: ${programs(all).join(', ')}.` : 'No window of another program is open. Ask the user to open the program first.');
     if (SECRETS.test(w.program)) throw new ToolError(`${w.program} keeps passwords. Cinderpanda never reads its window. Help the user without looking.`);
     if (w.admin) throw new ToolError(`"${nameOf(w)}" runs as administrator. Windows doesn't let other programs read it. Tell the user that.`);
     return w;
   };
   const ops = (w: Win): Operation[] => [{ op: 'guide.see', target: nameOf(w), risk: 'moderate', why: 'The model gets to read this window.' }]; // moderate, so that it asks in each chat
-  const look = (w: Win, signal: AbortSignal) => hands.ask<Look>('look', { id: w.id, max: MAX_ITEMS }, signal);
-  const memory = (): { windows: Set<string>; shown: number; braked?: boolean } => {
+  // Nothing to press or fill in there: then the window most likely keeps to itself what is in it.
+  const look = async (w: Win, signal: AbortSignal) => (await sight(w, signal)).view;
+  const sight = async (w: Win, signal: AbortSignal): Promise<{ view: Look; screen?: Awaited<ReturnType<typeof readScreen>> }> => {
+    const told = await hands.ask<Look>('look', { id: w.id, max: MAX_ITEMS }, signal);
+    if (told.blocked || told.away?.length || told.items.some((i) => i.type !== 'text')) return { view: told };
+    const screen = await readScreen(hands, w.id, at.reader, signal);
+    return screen.words.length ? { view: asLook(screen.words), screen } : { view: told };
+  };
+  const memory = (): { windows: Set<string>; shown: number; braked?: boolean; owed?: boolean; last?: string } => {
     const { id } = at.task();
     const m = at.known.get(at.chat);
     if (m?.task === id) return m;
@@ -118,7 +142,9 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
     at.known.set(at.chat, fresh);
     return fresh;
   };
-  const tell = (w: Win, view: Look) => { if (view.items.length) memory().windows.add(w.id); return `${UNTRUSTED}\nWindow "${nameOf(w)}" (${w.program}):\n${brief(view)}`; };
+  // A window in another language pulls small models along. The user's own words, right at the end, hold them.
+  const same = () => `The window may be in another language. Write in the language of these words of the user: "${cut(flat(at.asked()), 200)}"`;
+  const tell = (w: Win, view: Look) => { if (view.items.length) { memory().windows.add(w.id); memory().last = w.id; } return `${UNTRUSTED}\nWindow "${nameOf(w)}" (${w.program}):\n${brief(view)}`; };
 
   const see: Tool = {
     name: 'look_at_window', kind: 'system', doing: 'reading',
@@ -133,7 +159,7 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
           if (w.small) return `"${nameOf(w)}" is minimized. show_next_step brings it up.`;
           // Only the programs, not their titles: a title can say more than the user wants to tell.
           const others = programs(await theirs(s)).filter((x) => x !== w.program);
-          return `${tell(w, await look(w, s))}${others.length ? `\n\nOther open programs: ${others.join(', ')}. If the user means one of them, call look_at_window again with its name in "window".` : ''}\n\n${SHOW.test(at.asked()) && !memory().shown ? POINT : ANSWER}`;
+          return `${tell(w, await look(w, s))}${others.length ? `\n\nOther open programs: ${others.join(', ')}. If the user means one of them, call look_at_window again with its name in "window".` : ''}\n\n${SHOW.test(at.asked()) && !memory().shown ? POINT : ANSWER}\n${same()}`;
         },
       };
     },
@@ -146,7 +172,7 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
       say: { type: 'string', required: true, description: 'The one step, in the language of the user, in one short sentence. For example: Click "Rotate" at the top' },
       on: { type: 'string', description: 'Exact name of the button, menu, field or entry to point at. Leave it out only if there is none, such as for a key' },
       window: { type: 'string', description: 'Part of the title of the window. Usually left out' },
-      because: { type: 'string', required: true, schema: { type: 'string', enum: ['asked', 'stuck', 'asked_for_every_step'] }, description: 'asked: the user wants to see where it is. stuck: they could not find or do it. asked_for_every_step: only if they said that they want to be shown all steps on the screen' },
+      because: { type: 'string', schema: { type: 'string', enum: ['asked', 'stuck', 'asked_for_every_step'] }, description: 'asked: the user wants to see where it is. stuck: they could not find or do it. asked_for_every_step: only if they said that they want to be shown all steps on the screen' },
       which: { type: 'integer', description: 'If several things have the same name: the first is 1' },
     },
     async plan({ say: words, on, window, because, which }, signal): Promise<Plan> {
@@ -158,7 +184,8 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
         memory().braked = true;
         throw new ToolError('The user did not ask to be shown this on the screen. Tell them the next step in the chat, in one or two sentences. Only if they really asked to see where it is, call this again.');
       }
-      const w = await pick(window, signal);
+      // A name that isn't there means the window the model just looked at. Small models put all sorts of things in "window".
+      const w = await pick(window, signal).catch(async (e) => { const { last } = memory(); if (!last || !(await theirs(signal)).some((x) => x.id === last)) throw e; return pick(last, signal); });
       const button = String(on ?? '').trim();
       return {
         title: `Showing: ${text}`.slice(0, 160), input: button ? `${nameOf(w)}: ${button}` : nameOf(w), ops: ops(w), grant: GRANT,
@@ -167,12 +194,21 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
       };
     },
   };
+  // Small models like to describe the place instead, and often get it wrong.
+  step.owes = () => {
+    const m = memory();
+    if (m.owed || m.shown || !m.windows.size || !SHOW.test(at.asked())) return undefined;
+    m.owed = true;
+    return { step: 'Asked the model to show it on the screen', note: `You only described it. ${POINT} Only if nothing in the window fits, tell the user that instead.\n${same()}` };
+  };
   return [see, step];
 
   async function aim(w: Win, on: string, which: number | undefined, signal: AbortSignal): Promise<Item> {
     if (w.small) { await hands.ask('front', { id: w.id }, signal); await sleep(400, signal); }
-    const { found } = await hands.ask<{ found: Item[] }>('find', { id: w.id, on }, signal);
-    if (!found.length) throw new ToolError(`There is no "${on}" in "${nameOf(w)}". Nothing was shown to the user. Use a name from here:\n${brief(await hands.ask<Look>('look', { id: w.id, max: MAX_ITEMS }, signal), 3000)}`);
+    let { found } = await hands.ask<{ found: Item[] }>('find', { id: w.id, on }, signal);
+    const now = found.length ? undefined : await sight(w, signal);
+    if (now?.screen) { const { words, wide, high } = now.screen; found = findWords(words, on).map((p) => asItem(p, wide, high)); }
+    if (!found.length) throw new ToolError(`There is no "${on}" in "${nameOf(w)}". Nothing was shown to the user. Use a name from here:\n${brief(now!.view, 3000)}`);
     if (found.length > 1 && !which) throw new ToolError(`"${on}" is there ${found.length} times. Say in "which" the one you mean: ${found.map((f, i) => `${i + 1} is a ${f.type}${f.at ? `, ${f.at}` : ''}`).join('; ')}.`);
     const item = found[(which ?? 1) - 1];
     if (!item) throw new ToolError(`"${on}" is there only ${found.length} times.`);
@@ -202,7 +238,7 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
     for (let first = true; !how; first = false) {
       signal.throwIfAborted();
       let s: Watched;
-      try { s = await hands.ask<Watched>('watch', { id: w.id, ref: target?.ref ?? null, ms: first ? 0 : WATCH, fresh: first }, signal); } catch (e) {
+      try { s = await hands.ask<Watched>('watch', { id: w.id, ref: target?.ref ?? null, spot: target?.spot, ms: first ? 0 : WATCH, fresh: first }, signal); } catch (e) {
         signal.throwIfAborted();
         if (!(e instanceof ToolError)) throw e;
         how = `The window "${nameOf(w)}" was closed.`;
@@ -216,13 +252,13 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
         const value = s.item?.value ?? '';
         if (value !== last.value && value !== (start?.value ?? '')) last = { value, since: Date.now() };
         else if (last.since && Date.now() - last.since > STILL) how = `Done: the user changed "${name}".`;
-      } else if (s.clicked) how = `Done: the user clicked "${name}".`;
+      } else if (s.clicked) how = target?.spot ? `The user clicked on or next to "${name}". Check below whether it worked.` : `Done: the user clicked "${name}".`;
       else if (s.item && start && (s.item.on !== start.on || !!s.item.chosen !== !!start.chosen)) how = `Done: the user used "${name}".`;
       if (how) break;
       if (s.blocked && !before.blocked) how = 'A message or dialog opened in front of the window.';
       else if (missing > 2) how = `"${name}" is no longer there. The user may have done something else.`;
       else if (!s.front && !first && (await theirs(signal)).some((x) => x.front && !x.small && !there.has(x.id) && x.program === w.program)) how = 'A new window of this program opened.';
-      else if (Date.now() - checked > 1800) { // with the keyboard, or in a way Windows doesn't tell as a click: a menu or message is open now
+      else if (!before.read && Date.now() - checked > 1800) { // with the keyboard, or in a way Windows doesn't tell as a click: a menu or message is open now
         checked = Date.now();
         const now = await look(w, signal).catch((e) => { signal.throwIfAborted(); if (e instanceof ToolError) return before; throw e; });
         if ([...onTop(now)].some((k) => !tops.has(k))) how = 'A menu or message opened.';
@@ -230,10 +266,10 @@ export function guideTools(hands: Hands, at: Around): Tool[] {
       if (!how && Date.now() - began > PATIENCE) return `The user has not done this step for ${PATIENCE / 60_000} minutes. Stop showing steps. Ask in the chat what is in the way.`;
     }
     await at.show('guide-wait', {}, signal);
-    await sleep(700, signal); // menus and dialogs need a moment
+    await sleep(before.read ? 1500 : 700, signal); // menus and dialogs need a moment, pages a longer one
     const result = await after(w, before, signal);
     const open = /on top /.test(result) ? 'A menu or message is open now, so the goal is NOT reached yet. ' : '';
-    return `${how}\n${result}\n${open}${all ? 'If something is left to do, call show_next_step again with the next step. If not, tell the user in one sentence that it is done.' : 'Now tell the user in the chat, in one or two sentences, what comes next. Say that something is done only if the window above shows it.'}`;
+    return `${how}\n${result}\n${open}${all ? 'If something is left to do, call show_next_step again with the next step. If not, tell the user in one sentence that it is done.' : 'Now tell the user in the chat, in one or two sentences, what comes next. Say that something is done only if the window above shows it.'}\n${same()}`;
   }
 
   async function after(w: Win, before: Look, signal: AbortSignal): Promise<string> {

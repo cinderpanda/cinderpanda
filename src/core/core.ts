@@ -13,7 +13,7 @@ import { Guard } from './guard/guard.ts';
 import type { Host } from './host.ts';
 import { Images } from './images.ts';
 import { Jobs } from './jobs.ts';
-import { ocrLanguages } from './ocr.ts';
+import { ocrLanguages, recognize } from './ocr.ts';
 import { Scans } from './scans.ts';
 import { RobloxStudio } from './mcp/roblox.ts';
 import { Memories } from './memory.ts';
@@ -123,7 +123,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const knownWindows: Guiding['known'] = new Map();
   let guiding = ''; // the chat that shows the user steps on the screen
   const guide = (chat: string) => (!host.remote ? [] : guideTools(hands, {
-    chat, dataDir, program: process.execPath, known: knownWindows, task: () => taskOf(chat), asked: () => typed(chat).at(-1) ?? '', claim: () => { takeOver(chat); guiding = chat; }, show: (op, params, signal) => host.remote!(op, params, signal),
+    chat, dataDir, program: process.execPath, known: knownWindows, task: () => taskOf(chat), asked: () => typed(chat).at(-1) ?? '', reader: async (file, signal) => (await recognize([file], { signal }))[0], claim: () => { takeOver(chat); guiding = chat; }, show: (op, params, signal) => host.remote!(op, params, signal),
   }));
   const remote = (chat: string) => (!host.remote ? [] : remoteTools(hands, {
     chat, dataDir, program: process.execPath, last: lastWindows, maySee: (target) => guard.check([{ op: 'remote.see', target, risk: 'low' }]).decision === 'allow', show: (op, params, signal) => host.remote!(op, params, signal),

@@ -99,7 +99,7 @@ try {
   await page.getByRole('button', { name: 'Yes, switch it on' }).click();
   await until(() => use.isChecked(), 'the skill is on');
   await page.keyboard.press('Escape'); // back to the list
-  await page.locator('.market .shop-row').waitFor();
+  await page.locator('.market .shop-row', { hasText: 'Remote Control' }).waitFor();
   await page.keyboard.press('Escape');
   await page.reload();
   console.log('ok  the listing, and no control before the warning was accepted');

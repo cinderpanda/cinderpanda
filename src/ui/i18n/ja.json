@@ -2072,7 +2072,6 @@
  "Looking for the next step": "次の手順を探しています",
  "Pawsteps": "Pawsteps",
  "Read the window you need help with": "助けが必要なウィンドウを読む",
- "Only names and texts, and only when you ask for help. Never what is in a password field": "名前とテキストだけを、助けを求めたときだけ読みます。パスワード欄の内容は決して読みません",
  "The AI could read the window you used last without asking you first. With a cloud model, its texts leave your PC.": "AI が確認なしに、最後に使ったウィンドウを読めるようになります。クラウドモデルでは、そのテキストが PC の外に送られます。",
  "Showing: {0}": "表示中: {0}",
  "Cinderpanda wants to read this window and show you what to do in it.": "Cinderpanda がこのウィンドウを読み、何をすればよいかを示そうとしています。",
@@ -2137,5 +2136,10 @@
  "Remove it in the marketplace and install it again.": "マーケットで削除して、もう一度インストールしてください。",
  "A part of voice input was changed on this PC, so it does not run.": "音声入力の一部がこの PC で変更されたため、実行されません。",
  "Voice input is switched off.": "音声入力はオフになっています。",
- "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "目の前のプログラムの使い方を助けます。AI がウィンドウを読み、次にすることをチャットで伝えます。行き詰まったら、正しいボタンを指し示します"
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "目の前のプログラムの使い方を助けます。AI がウィンドウを読み、次にすることをチャットで伝えます。行き詰まったら、正しいボタンを指し示します",
+ "If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window.": "プログラムがウィンドウの内容を Windows に伝えない場合、Cinderpanda はそのウィンドウの画像から文字を読み取ります。",
+ "This happens on your PC, and the picture is deleted right away.": "これはあなたの PC 上で行われ、画像はすぐに削除されます。",
+ "A password that is visible on the screen could be read that way.": "画面に表示されているパスワードは、この方法で読み取られる可能性があります。",
+ "Asked the model to show it on the screen": "画面上で示すようモデルに求めました",
+ "Only names and texts, and only when you ask for help. If a program keeps them from Windows, the words are read from a picture of its window, on your PC": "名前とテキストだけを、助けを求めたときだけ読みます。プログラムがそれらを Windows に伝えない場合は、PC 上でウィンドウの画像から文字を読み取ります"
 }

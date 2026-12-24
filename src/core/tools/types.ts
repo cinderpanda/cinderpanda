@@ -51,6 +51,7 @@ export interface Tool extends ToolSpec {
   fit?(text: string, max: number): string; // shortens its result better than cutting out the middle
   withUser?: boolean; // most of its time is the user doing something, so it doesn't count for the limits of a task
   internal?: boolean; // only changes what the model is told, so there is nothing for the guard to judge
+  owes?(): { step: string; note: string } | undefined; // the model wants to end, but the user asked for this tool: told once
   plan(args: Args, signal?: AbortSignal): Plan | Promise<Plan>;
 }
 

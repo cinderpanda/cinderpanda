@@ -464,6 +464,7 @@ Cinderpanda can put everything back afterwards.
 Just ask for it.
 Cinderpanda wants to undo this: {0}
 Asked the model to really do what it announced
+Asked the model to show it on the screen
 # ---- attached documents
 {0} can't be attached.
 {0} is empty.
@@ -734,6 +735,9 @@ You click yourself.
 The model gets to read this window.
 With a cloud model or a website, the names and texts in the window and the names of other open programs leave your PC.
 What is in password fields is never read.
+If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window.
+This happens on your PC, and the picture is deleted right away.
+A password that is visible on the screen could be read that way.
 Only verified skills and your own can read your open windows.
 Remove the connection pawsteps from SKILL.md.
 Cinderpanda does not have this speech model.

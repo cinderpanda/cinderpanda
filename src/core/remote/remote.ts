@@ -20,8 +20,8 @@ export interface Show { (what: 'start' | 'step' | 'move' | 'click' | 'end', para
 export interface Around extends Places { chat: string; task(): { id: string; model: string }; claim(): void; show: Show; last: Map<string, string>; maySee(target: string): boolean }
 // last: chat -> the window it worked in, and chat/window/field -> what was written there. maySee: whether the user's rules let the model look without asking
 
-export interface Item { name: string; type: string; off?: boolean; on?: boolean; chosen?: boolean; password?: boolean; value?: string; range?: string; choices?: string[]; inside?: string; part?: string; ref?: number; path?: Item[]; box?: Item; open?: boolean; menu?: boolean; at?: string; closes?: boolean }
-export interface Look { items: Item[]; more: number; away?: Item[]; blocked?: boolean }
+export interface Item { name: string; type: string; spot?: { x: number; y: number; w: number; h: number }; off?: boolean; on?: boolean; chosen?: boolean; password?: boolean; value?: string; range?: string; choices?: string[]; inside?: string; part?: string; ref?: number; path?: Item[]; box?: Item; open?: boolean; menu?: boolean; at?: string; closes?: boolean }
+export interface Look { items: Item[]; more: number; away?: Item[]; blocked?: boolean; read?: boolean } // read: from a picture, see screen.ts
 interface App { name: string; id: string }
 
 const START = 'A program that is not open yet: {"do":"open","text":"Name of the program"}.';

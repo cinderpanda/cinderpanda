@@ -6,7 +6,7 @@
 // It is C# 5, because that is what every Windows can compile by itself.
 const CODE = String.raw`
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Linq; using System.Runtime.InteropServices; using System.Text;
-using System.Threading; using System.Web.Script.Serialization; using System.Windows; using System.Windows.Automation;
+using System.Drawing; using System.Drawing.Imaging; using System.Threading; using System.Web.Script.Serialization; using System.Windows; using System.Windows.Automation;
 
 public static class CinderpandaHands {
   [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -41,6 +41,7 @@ public static class CinderpandaHands {
   [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint f);
   [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint how);
   [DllImport("user32")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern short GetAsyncKeyState(int k);
@@ -80,6 +81,7 @@ public static class CinderpandaHands {
     if (!IsWindow(h)) throw new Wrong("That window is closed.");
     switch (op) {
       case "watch": return Watch(h, o);
+      case "picture": return Picture(h, (string)o["file"]);
       case "look": return Look(h, Convert.ToInt32(o["max"]));
       case "find": return Find(h, (string)o["on"], o.ContainsKey("field") && true.Equals(o["field"]), o.ContainsKey("near"), o.ContainsKey("strict"));
       case "focus": { CheckFront(h); var f = AutomationElement.FocusedElement; return f == null ? new { } : Read(f); }
@@ -381,21 +383,64 @@ public static class CinderpandaHands {
     p = new POINT { X = (int)x, Y = (int)y };
     return true;
   }
+  // A picture of this one window, for windows that don't tell what is in them. The window draws it itself, so nothing
+  // that lies on top of it gets in. If it can't, the screen is taken, but only if nothing else covers the window.
+  static object Picture(IntPtr h, string file) {
+    if (IsIconic(h)) throw new Wrong("That window is minimized.");
+    RECT r; GetWindowRect(h, out r); int w = r.R - r.L, t = r.B - r.T;
+    if (w < 20 || t < 20 || w > 10000 || t > 10000) return new { ok = false, w = w, h = t };
+    using (var b = new Bitmap(w, t, PixelFormat.Format32bppRgb)) {
+      using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); try { PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); } }
+      var ok = !Plain(b);
+      if (!ok && Free(h, r)) { using (var g = Graphics.FromImage(b)) g.CopyFromScreen(r.L, r.T, 0, 0, new System.Drawing.Size(w, t)); ok = !Plain(b); }
+      if (ok) b.Save(file, ImageFormat.Png);
+      return new { ok = ok, w = w, h = t };
+    }
+  }
+  // Below the title bar everything has the same color: the program did not draw itself.
+  static bool Plain(Bitmap b) {
+    var first = b.GetPixel(b.Width / 2, b.Height / 2).ToArgb(); var other = 0;
+    for (var y = 1; y < 40; y++) for (var x = 1; x < 60; x++) if (b.GetPixel(b.Width * x / 60, b.Height / 10 + (b.Height - b.Height / 10) * y / 41).ToArgb() != first) other++;
+    return other < 12;
+  }
+  static bool Free(IntPtr h, RECT r) {
+    for (var y = 1; y < 16; y++) for (var x = 1; x < 16; x++) if (!Same(h, WindowFromPoint(new POINT { X = r.L + (r.R - r.L) * x / 16, Y = r.T + (r.B - r.T) * y / 16 }))) return false;
+    return true;
+  }
+  static int Num(Dictionary<string, object> o, string key) { return Convert.ToInt32(o[key]); }
+  // Notes where the user clicks, also between two orders, and stops soon after the last one.
+  static readonly Queue<POINT> Clicks = new Queue<POINT>();
+  static Thread listener; static int heard;
+  static void Listen(int button) {
+    heard = Environment.TickCount;
+    if (listener != null && listener.IsAlive) return;
+    lock (Clicks) Clicks.Clear();
+    GetAsyncKeyState(button);
+    listener = new Thread(() => {
+      SetThreadDpiAwarenessContext(new IntPtr(-4));
+      var held = (GetAsyncKeyState(button) & 0x8000) != 0;
+      while (Environment.TickCount - heard < 5000) {
+        var state = GetAsyncKeyState(button); var down = (state & 0x8000) != 0;
+        if (down && !held || !held && (state & 1) != 0) { POINT p; GetCursorPos(out p); lock (Clicks) { Clicks.Enqueue(p); if (Clicks.Count > 50) Clicks.Dequeue(); } }
+        held = down; Thread.Sleep(8);
+      }
+    }) { IsBackground = true };
+    listener.Start();
+  }
   // For Pawsteps: waits a moment for the user's own click on a part of the window, and tells where that part is
   // now. Only a click on it is told, nothing about other clicks or keys.
-  static bool held;
   static object Watch(IntPtr h, Dictionary<string, object> o) {
+    var spot = o.ContainsKey("spot") ? o["spot"] as Dictionary<string, object> : null; // a place in the window, for what was read from a picture
     var e = o.ContainsKey("ref") && o["ref"] != null ? Ref(o) : null;
     var button = GetSystemMetrics(23) != 0 ? 2 : 1; // for left-handed people the buttons are swapped
     var fresh = true.Equals(o["fresh"]);
-    if (fresh) { held = (GetAsyncKeyState(button) & 0x8000) != 0; object s; if (e != null && e.Current.IsOffscreen && e.TryGetCurrentPattern(ScrollItemPattern.Pattern, out s)) { try { ((ScrollItemPattern)s).ScrollIntoView(); Thread.Sleep(150); } catch (InvalidOperationException) { } } }
+    Listen(button); if (fresh) { lock (Clicks) Clicks.Clear(); object s; if (e != null && e.Current.IsOffscreen && e.TryGetCurrentPattern(ScrollItemPattern.Pattern, out s)) { try { ((ScrollItemPattern)s).ScrollIntoView(); Thread.Sleep(150); } catch (InvalidOperationException) { } } }
     RECT box = new RECT(); var gone = false; object item = null;
-    try { if (e != null) { box = Place(h, e); item = Read(e); } } catch (ElementNotAvailableException) { gone = true; } catch (COMException) { gone = true; }
+    try { if (e != null) { box = Place(h, e); item = Read(e); } else if (spot != null && !IsIconic(h)) { RECT w; GetWindowRect(h, out w); var x = w.L + Num(spot, "x"); var y = w.T + Num(spot, "y"); box = new RECT { L = x, T = y, R = x + Num(spot, "w"), B = y + Num(spot, "h") }; } } catch (ElementNotAvailableException) { gone = true; } catch (COMException) { gone = true; }
     var clicked = false; var until = Environment.TickCount + Convert.ToInt32(o["ms"]);
-    while (true) {
-      var state = GetAsyncKeyState(button); var down = (state & 0x8000) != 0; var pressed = down && !held || !held && (state & 1) != 0; held = down;
-      if (pressed && !fresh && e != null) { POINT p; GetCursorPos(out p); if (p.X >= box.L - 3 && p.X <= box.R + 3 && p.Y >= box.T - 3 && p.Y <= box.B + 3 && Same(h, WindowFromPoint(p))) { clicked = true; break; } }
-      if (Environment.TickCount - until >= 0) break;
+    while (!clicked) {
+      lock (Clicks) { while (Clicks.Count > 0 && !clicked) { var p = Clicks.Dequeue(); int side = e != null ? 3 : 25, up = e != null ? 3 : 90; /* the symbol above a word belongs to it */ clicked = !fresh && (e != null || spot != null) && p.X >= box.L - side && p.X <= box.R + side && p.Y >= box.T - up && p.Y <= box.B + side && box.R > box.L && Same(h, WindowFromPoint(p)); } }
+      if (clicked || Environment.TickCount - until >= 0) break;
       Thread.Sleep(12);
     }
     return new { clicked = clicked, front = Same(h, GetForegroundWindow()), blocked = !IsWindowEnabled(h), gone = gone, item = item, box = box.R > box.L ? (object)new { x = box.L, y = box.T, w = box.R - box.L, h = box.B - box.T } : null };
@@ -506,7 +551,7 @@ $ProgressPreference = 'SilentlyContinue'
 $plain = New-Object System.Text.UTF8Encoding($false)
 $in = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $plain)
 $out = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $plain); $out.AutoFlush = $true
-Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase, System.Core, System.Web.Extensions -TypeDefinition @'
+Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase, System.Core, System.Drawing, System.Web.Extensions -TypeDefinition @'
 ${CODE}
 '@
 $out.WriteLine('{"ready":true}')

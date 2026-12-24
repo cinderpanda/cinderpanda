@@ -366,6 +366,13 @@ export class Gloss {
         this.systemNote(run, `You only said what you are going to do, and ended there. Nothing was done yet. Use the right tool now, then give the user the result. If no tool is needed, give the complete answer now.`);
         continue;
       }
+      const owed = !limit && !partial ? run.tools.map((t) => t.owes?.()).find(Boolean) : undefined;
+      if (owed) {
+        this.step(run, 'note', owed.step, 'ok');
+        this.remember(run, turn, turn.text);
+        this.systemNote(run, owed.note);
+        continue;
+      }
       if (!limit && !whole && !partial && !run.used && this.onlyBeginning(run)) {
         whole = true;
         this.step(run, 'note', 'Asked the model to read the whole document', 'ok');

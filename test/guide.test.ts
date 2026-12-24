@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import type { Hands } from '../src/core/remote/hands.ts';
 import type { Win } from '../src/core/remote/judge.ts';
 import { brief, difference, guideTools } from '../src/core/remote/guide.ts';
+import { findWords, pieces } from '../src/core/remote/screen.ts';
 
 const win = (title: string, program: string, more: Partial<Win> = {}): Win => ({ id: `${title}/${program}`, title, program, path: `C:\\Apps\\${program}.exe`, cls: 'Window', small: false, front: false, admin: false, ...more });
 const ME = 'C:\\Panda\\Cinderpanda.exe';
@@ -12,7 +13,7 @@ const item = (name: string, type = 'button', more: object = {}) => ({ name, type
 const look = (...items: any[]) => ({ items, more: 0 }) as any;
 const signal = new AbortController().signal;
 
-function setup(windows: Win[], { views = [look(item('Rotate'))], watch = [{ clicked: true, front: true, box: {} }], found = [item('Rotate')], asked = 'Show me where', next = false }: { views?: any[]; watch?: any[]; found?: any[]; asked?: string; next?: boolean } = {}) {
+function setup(windows: Win[], { views = [look(item('Rotate'))], watch = [{ clicked: true, front: true, box: {} }], found = [item('Rotate')], asked = 'Show me where', next = false, screen = [] as any[] }: { views?: any[]; watch?: any[]; found?: any[]; asked?: string; next?: boolean; screen?: any[] } = {}) {
   const orders: string[] = [];
   const shown: string[] = [];
   const hands: Hands = {
@@ -22,11 +23,12 @@ function setup(windows: Win[], { views = [look(item('Rotate'))], watch = [{ clic
       if (op === 'look') return (views.length > 1 ? views.shift() : views[0]) as any;
       if (op === 'find') return { found } as any;
       if (op === 'watch') return (watch.length > 1 ? watch.shift() : watch[0]) as any;
+      if (op === 'picture') return { ok: screen.length > 0, w: 1000, h: 800 } as any;
       return true as any;
     },
     end() {},
   };
-  const at = { program: ME, dataDir: 'C:\\Data', chat: 'a', known: new Map(), task: () => ({ id: 't1', model: 'Qwen' }), asked: () => asked, claim() {}, show: async (op: string) => { shown.push(op); return { next: next && op === 'guide-point' }; } };
+  const at = { program: ME, dataDir: 'C:\\Data', chat: 'a', known: new Map(), task: () => ({ id: 't1', model: 'Qwen' }), asked: () => asked, reader: async () => ({ lines: screen, turned: 0, language: 'en' }), claim() {}, show: async (op: string) => { shown.push(op); return { next: next && op === 'guide-point' }; } };
   const [see, step] = guideTools(hands, at as any);
   return { see: see!, step: step!, orders, shown };
 }
@@ -75,7 +77,7 @@ test('the window in front counts, not one that always stays on top', async () =>
 
 test('the answer belongs in the chat, unless the user wants to be shown the place', async () => {
   for (const asked of ['How do I turn it?', 'What does this error mean?', 'Jak to obrócić?']) assert.match(await run(setup([win('P', 'p')], { asked }).see, {}), /Answer in the chat now/, asked);
-  for (const asked of ['I can\'t find it, show me where', 'Pokaż mi gdzie', 'Wo ist das?', '¿Dónde está?', 'Où est le bouton ?', 'Dov\'è?', 'Waar zit dat?', 'Onde fica?', 'どこですか', '어디 있어요?', '在哪里?']) assert.match(await run(setup([win('P', 'p')], { asked }).see, {}), /Call show_next_step now/, asked);
+  for (const asked of ['I can\'t find it, show me where', 'Pokaż mi gdzie', 'Wo ist das?', '¿Dónde está?', 'Où est le bouton ?', 'Dov\'è?', 'Waar zit dat?', 'Onde fica?', 'どこですか', '어디 있어요?', '在哪里?']) assert.match(await run(setup([win('P', 'p')], { asked }).see, {}), /next action is the tool show_next_step/, asked);
 });
 
 test('without being asked, it does not point on the screen at first', async () => {
@@ -104,4 +106,39 @@ test('a step ends with the click, Next or a dialog, and an open menu is not the 
   assert.match(await run(setup([win('P', 'p')], { watch: [quiet], next: true }).step, args), /pressed Next. Check/);
   assert.match(await run(setup([win('P', 'p')], { watch: [quiet, { ...quiet, blocked: true }] }).step, args), /dialog opened/);
   await assert.rejects(run(setup([win('P', 'p')], { found: [item('Rotate', 'button', { off: true })] }).step, args), /can't be used right now/);
+});
+
+const word = (text: string, x: number, y: number) => ({ text, x, y, w: text.length * 10, h: 16 });
+const SCREEN = [[word('allegro', 100, 600), word('YouTube', 400, 601), word('Media', 600, 600), word('Expert', 655, 600)], [word('Enter', 100, 40), word('address', 155, 40)]];
+
+test('words on the screen: far apart are two things, and names are found whole first', () => {
+  const read = pieces(SCREEN);
+  assert.deepEqual(read.map((p) => p.map((w) => w.text).join(' ')), ['Enter address', 'allegro', 'Media Expert', 'YouTube']);
+  assert.equal(findWords(read, 'youtube')[0]![0]!.x, 400);
+  assert.equal(findWords(read, 'Media Expert')[0]!.length, 2);
+  assert.equal(findWords(read, 'address').length, 1);
+  assert.deepEqual([findWords(read, 'Reddit'), findWords(read, '...')], [[], []]);
+});
+
+test('a window that tells Windows nothing is read from the screen, and one that tells something is not', async () => {
+  const silent = setup([win('Web', 'firefox')], { views: [look()], found: [], screen: SCREEN });
+  const text = await run(silent.see, {});
+  assert.match(text, /Read from the screen[\s\S]*\nEnter address\nallegro \| YouTube \| Media Expert\n/);
+  assert.match(await run(silent.step, { say: 'Click YouTube.', on: 'YouTube', because: 'asked', window: 'no such window' }), /clicked on or next to "YouTube"/);
+  await assert.rejects(run(setup([win('Web', 'firefox')], { views: [look()], found: [], screen: SCREEN }).step, { say: 'Click Reddit.', on: 'Reddit' }), /There is no "Reddit"[\s\S]*YouTube/);
+  const open = setup([win('P', 'p')], { screen: SCREEN });
+  await run(open.see, {});
+  assert.ok(!open.orders.includes('picture'));
+  assert.match(await run(setup([win('Game', 'game')], { views: [look()] }).see, {}), /can't see anything of it/);
+});
+
+test('someone who asked to be shown a place is shown it: the model is told once', async () => {
+  const s = setup([win('P', 'p')]);
+  assert.equal(s.step.owes!(), undefined, 'nothing was looked at yet');
+  await run(s.see, {});
+  assert.match(s.step.owes!()!.note, /show_next_step/);
+  assert.equal(s.step.owes!(), undefined, 'only once');
+  const chat = setup([win('P', 'p')], { asked: 'How do I turn this around?' });
+  await run(chat.see, {});
+  assert.equal(chat.step.owes!(), undefined);
 });

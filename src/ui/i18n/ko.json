@@ -2072,7 +2072,6 @@
  "Looking for the next step": "다음 단계를 찾는 중",
  "Pawsteps": "Pawsteps",
  "Read the window you need help with": "도움이 필요한 창 읽기",
- "Only names and texts, and only when you ask for help. Never what is in a password field": "이름과 텍스트만, 도움을 요청할 때만 읽습니다. 비밀번호 칸의 내용은 절대 읽지 않습니다",
  "The AI could read the window you used last without asking you first. With a cloud model, its texts leave your PC.": "AI가 먼저 묻지 않고 마지막으로 사용한 창을 읽을 수 있습니다. 클라우드 모델을 쓰면 창의 텍스트가 PC 밖으로 나갑니다.",
  "Showing: {0}": "표시 중: {0}",
  "Cinderpanda wants to read this window and show you what to do in it.": "Cinderpanda가 이 창을 읽고 무엇을 해야 하는지 보여 주려고 합니다.",
@@ -2137,5 +2136,10 @@
  "Remove it in the marketplace and install it again.": "마켓에서 제거하고 다시 설치하세요.",
  "A part of voice input was changed on this PC, so it does not run.": "음성 입력의 일부가 이 PC에서 변경되어 실행되지 않습니다.",
  "Voice input is switched off.": "음성 입력이 꺼져 있습니다.",
- "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "지금 쓰고 있는 프로그램을 도와줍니다. AI가 창을 읽고 다음에 할 일을 채팅으로 알려 줍니다. 막히면 알맞은 버튼을 가리킵니다"
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "지금 쓰고 있는 프로그램을 도와줍니다. AI가 창을 읽고 다음에 할 일을 채팅으로 알려 줍니다. 막히면 알맞은 버튼을 가리킵니다",
+ "If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window.": "프로그램이 창의 내용을 Windows에 알려 주지 않으면 Cinderpanda가 그 창의 그림에서 글자를 읽습니다.",
+ "This happens on your PC, and the picture is deleted right away.": "이 작업은 내 PC에서 이루어지며 그림은 바로 삭제됩니다.",
+ "A password that is visible on the screen could be read that way.": "화면에 보이는 비밀번호는 이 방법으로 읽힐 수 있습니다.",
+ "Asked the model to show it on the screen": "모델에게 화면에서 보여 달라고 요청함",
+ "Only names and texts, and only when you ask for help. If a program keeps them from Windows, the words are read from a picture of its window, on your PC": "이름과 텍스트만, 도움을 요청할 때만 읽습니다. 프로그램이 이를 Windows에 알려 주지 않으면 내 PC에서 그 창의 그림에 있는 글자를 읽습니다"
 }

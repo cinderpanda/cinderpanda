@@ -254,7 +254,7 @@ A verified skill with [a repository of its own](https://github.com/cinderpanda/r
 
 The AI reads the window the user was just in and says in the chat what to do next. It never clicks. `guide.ts` has two tools:
 
-- `look_at_window` turns the window into a short text: names by kind, what lies on top first, no passwords. No picture is taken.
+- `look_at_window` turns the window into a short text: names by kind, what lies on top first, no passwords. If a window tells Windows nothing, as Firefox with `accessibility.force_disabled` or many games do, `screen.ts` takes a picture of that window only, Windows' text recognition reads it on the PC (about 1 s), and the picture is deleted. The model gets the words, never the picture. Symbols without words stay unseen.
 - `show_next_step` puts a frame around one button and waits on the PC, without the model, until the user clicked it, filled in the field, pressed Next, or a menu or dialog opened. Then the model gets only what changed.
 
 The chat comes first. The core allows one step on the screen for each question, unless the model says that the user asked to be shown every step. From the user's own words (`SHOW`) it also tells the model after each look whether to answer or to point, and refuses the first try to point if they didn't ask for it. Steps the user does don't count for the limits of a task.
@@ -331,7 +331,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The check of store scripts finds common tricks, not all of them. Look at what you insert before you publish.
 - A small model can still write a script that runs but does the wrong thing. Only a playtest shows that.
 - Remote Control was tried on one PC with one screen at 125%, in two test windows, the Windows calculator, Notepad, Paint and Discord (one task each, and one message to a bot in Discord), with qwen3.5:9b (23 tasks) and qwen3.5:4b (8 of them). The models still make mistakes: about one task in four went wrong in the long run before the last fixes, mostly because the model planned something else than was asked. Not tried: several screens, other everyday programs, cloud models. It can't see pictures, so it can't use games and programs that don't describe their buttons to Windows.
-- Pawsteps was tried on one PC with one screen at 125%, in a test window, Paint and the Windows calculator, with qwen3.5:9b and a robot as the user. Small models still name things now and then that they have not seen.
+- Pawsteps was tried on one PC with one screen at 125%, in a test window, Paint, the Windows calculator and a Firefox that tells Windows nothing, not in a game, with qwen3.5:9b and a robot as the user. Small models still name things now and then that they have not seen.
 - Voice input was tried with the medium model, on one PC, with computer voices in English and Polish. The smaller and the larger model, a real microphone and a noisy room are untested.
 - The words that make a button risky are a list in several languages. A dangerous button with an unusual name asks only as part of the normal plan. The rule about editors and chat programs goes by the names of known programs.
 - Remote Control is listed as verified, but its text was written and tried by an AI. A person still has to read it before the app is published.

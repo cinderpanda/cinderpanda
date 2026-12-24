@@ -5,7 +5,7 @@
 // Usage: node test/e2e/pawsteps.mjs <folder for screenshots>     (build first)
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,11 +52,13 @@ page.setDefaultTimeout(15_000);
 const call = (method, params) => page.evaluate(async ([m, p]) => { const r = await window.cinderpanda.call(m, p); if (r.error) throw new Error(JSON.stringify(r.error)); return r.ok; }, [method, params]);
 const until = async (ok, what) => { for (let i = 0; i < 160; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 50)); } throw new Error(`waited too long: ${what}`); };
 const W = 'Panda Test Window';
+const P = 'Panda Painted Window';
+let painted;
 const log = join(profile, 'target.log');
 const POWERSHELL = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const said = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
 const target = spawn(POWERSHELL, ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', 'test/e2e/target.ps1', log], { windowsHide: false, stdio: 'ignore' });
-const corner = (n) => execFileSync(POWERSHELL, ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Drawing; $b = New-Object Drawing.Bitmap 620, 460; [Drawing.Graphics]::FromImage($b).CopyFromScreen(70, 310, 0, 0, $b.Size); $b.Save('${join(shots, `pawsteps-${n}.png`)}')`]);
+const corner = (n) => execFileSync(POWERSHELL, ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Drawing; $b = New-Object Drawing.Bitmap 620, 460; [Drawing.Graphics]::FromImage($b).CopyFromScreen(${n === '4-painted' ? 610 : 70}, 310, 0, 0, $b.Size); $b.Save('${join(shots, `pawsteps-${n}.png`)}')`]);
 const ask = async (text) => { await page.getByLabel('Message Cinderpanda').fill(text); await page.keyboard.press('Enter'); };
 const next = (say, on, more = {}) => ({ calls: [['show_next_step', { say, on, because: 'asked_for_every_step', ...more }]] });
 const told = () => asked.at(-1).messages.findLast((m) => m.role === 'tool').content;
@@ -71,7 +73,10 @@ const showing = async (text) => { let v; await until(async () => { v = await vie
 const press = (id) => app.evaluate((_, id) => globalThis.cinderpandaGuide.card.webContents.executeJavaScript(`document.getElementById('${id}').click()`).catch(() => {}), id);
 const hands = new WindowsHands();
 const ref = async (on) => { const w = (await hands.ask('windows')).find((x) => x.title === W); return { id: w.id, ref: (await hands.ask('find', { id: w.id, on })).found[0].ref }; };
-const click = async (on) => hands.ask('click', { ...await ref(on), kind: 'left' });
+// Clicks as a person does: the button stays down for a moment, and the mouse stays where it is.
+const HUMAN = `param($x, $y) Add-Type 'using System;using System.Runtime.InteropServices;public class G{[DllImport("user32")]public static extern bool SetProcessDPIAware();[DllImport("user32")]public static extern bool SetCursorPos(int x,int y);[DllImport("user32")]public static extern void mouse_event(uint f,int x,int y,uint d,IntPtr e);}'; [void][G]::SetProcessDPIAware(); [void][G]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 80; [G]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 70; [G]::mouse_event(4,0,0,0,[IntPtr]::Zero)`;
+const clickAt = async (where) => { const p = await hands.ask('aim', where); execFileSync(POWERSHELL, ['-NoProfile', '-Command', `& { ${HUMAN} } ${p.x} ${p.y}`]); };
+const click = async (on) => clickAt(await ref(on));
 
 try {
   await settle(page);
@@ -111,7 +116,7 @@ try {
   assert.match(told(), /Done: the user clicked "Say hello"[\s\S]*Hello/);
   assert.ok(told().length < 700, `only what changed: ${told()}`);
   const field = await ref('Your name');
-  await hands.ask('click', { ...field, kind: 'left' });
+  await clickAt(field);
   await hands.ask('type', { id: field.id, text: 'Panda', field: 'Your name' });
   await until(async () => (await view())?.step === 'Press F5.', 'the step without a button');
   assert.match(told(), /changed "Your name"[\s\S]*Panda/);
@@ -133,4 +138,21 @@ try {
   await page.locator('.send.stop').waitFor({ state: 'detached' });
   assert.equal(await page.getByText('Not reached.').count(), 0);
   console.log('ok  a wrong name is not shown, and Stop stops');
-} catch (e) { console.error('FAILED', e, asked.at(-1)?.messages.slice(-3)); await page.screenshot({ path: join(shots, 'pawsteps-failed.png') }).catch(() => {}); process.exitCode = 1; } finally { hands.end(); target.kill(); await app.close().catch(() => {}); server.close(); }
+
+  // A window that tells Windows nothing: its words are read from the screen. The model only describes the place at first.
+  painted = spawn(POWERSHELL, ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', 'test/e2e/painted.ps1', log], { windowsHide: false, stdio: 'ignore' });
+  await until(() => said().includes('painted'), 'the painted window');
+  replies.length = 0; // the one that Stop kept from being said
+  replies.push({ calls: [['look_at_window', { window: P }]] }, { text: ['It is in the middle.'] }, next('Click "Rotate picture".', 'Rotate picture', { window: 'not there', because: 'asked' }), { text: ['It turned.'] });
+  await ask('Show me where to click');
+  await showing('Click "Rotate picture".');
+  corner('4-painted');
+  const seen = asked.at(-1).messages.findLast((m) => m.role === 'tool' && /Read from the screen/.test(m.content))?.content;
+  assert.ok(seen?.includes('Rotate picture') && seen.includes('Open settings') && !seen.includes('Say hello'), seen);
+  await clickAt({ id: (await hands.ask('windows')).find((x) => x.title === P).id });
+  await page.getByText('It turned.', { exact: true }).waitFor();
+  assert.ok(said().includes('clicked'));
+  assert.match(told(), /clicked on or next to "Rotate picture"[\s\S]*Turned around/);
+  assert.deepEqual(readdirSync(tmpdir()).filter((f) => /^cinderpanda-.*\.png$/.test(f)), [], 'no picture is left behind');
+  console.log('ok  reads and points in a window that only paints its words, and leaves no picture behind');
+} catch (e) { console.error('FAILED', e, asked.at(-1)?.messages.slice(-3)); await page.screenshot({ path: join(shots, 'pawsteps-failed.png') }).catch(() => {}); process.exitCode = 1; } finally { hands.end(); target.kill(); painted?.kill(); await app.close().catch(() => {}); server.close(); }

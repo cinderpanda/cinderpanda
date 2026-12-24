@@ -2072,7 +2072,6 @@
  "Looking for the next step": "正在寻找下一步",
  "Pawsteps": "Pawsteps",
  "Read the window you need help with": "读取你需要帮助的窗口",
- "Only names and texts, and only when you ask for help. Never what is in a password field": "只读取名称和文字，且仅在你求助时读取。绝不读取密码框中的内容",
  "The AI could read the window you used last without asking you first. With a cloud model, its texts leave your PC.": "AI 可以不先询问就读取你上次使用的窗口。使用云端模型时，其中的文字会离开你的电脑。",
  "Showing: {0}": "正在显示：{0}",
  "Cinderpanda wants to read this window and show you what to do in it.": "Cinderpanda 想读取此窗口，并告诉你该在里面做什么。",
@@ -2137,5 +2136,10 @@
  "Remove it in the marketplace and install it again.": "请在市场中移除后重新安装。",
  "A part of voice input was changed on this PC, so it does not run.": "语音输入的一部分在这台电脑上被更改，因此无法运行。",
  "Voice input is switched off.": "语音输入已关闭。",
- "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "帮助你使用眼前的程序。AI 会读取窗口，并在聊天中告诉你下一步该做什么。如果你卡住了，它会指出正确的按钮"
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "帮助你使用眼前的程序。AI 会读取窗口，并在聊天中告诉你下一步该做什么。如果你卡住了，它会指出正确的按钮",
+ "If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window.": "如果某个程序不告诉 Windows 其窗口中的内容，Cinderpanda 会从该窗口的图片中读取文字。",
+ "This happens on your PC, and the picture is deleted right away.": "这在你的电脑上进行，图片会立即删除。",
+ "A password that is visible on the screen could be read that way.": "屏幕上可见的密码可能会以这种方式被读取。",
+ "Asked the model to show it on the screen": "已要求模型在屏幕上指出",
+ "Only names and texts, and only when you ask for help. If a program keeps them from Windows, the words are read from a picture of its window, on your PC": "只读取名称和文字，且仅在你求助时读取。如果程序不将它们告诉 Windows，则在你的电脑上从其窗口的图片中读取文字"
 }

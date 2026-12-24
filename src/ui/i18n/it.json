@@ -2072,7 +2072,6 @@
  "Looking for the next step": "Cerco il prossimo passo",
  "Pawsteps": "Pawsteps",
  "Read the window you need help with": "Leggere la finestra per cui ti serve aiuto",
- "Only names and texts, and only when you ask for help. Never what is in a password field": "Solo nomi e testi, e solo quando chiedi aiuto. Mai ciò che è in un campo password",
  "The AI could read the window you used last without asking you first. With a cloud model, its texts leave your PC.": "L'IA potrebbe leggere l'ultima finestra usata senza chiedertelo prima. Con un modello cloud, i suoi testi lasciano il tuo PC.",
  "Showing: {0}": "Mostro: {0}",
  "Cinderpanda wants to read this window and show you what to do in it.": "Cinderpanda vuole leggere questa finestra e mostrarti cosa fare.",
@@ -2137,5 +2136,10 @@
  "Remove it in the marketplace and install it again.": "Rimuovilo nel catalogo e installalo di nuovo.",
  "A part of voice input was changed on this PC, so it does not run.": "Una parte dell'input vocale è stata modificata su questo PC, quindi non viene eseguita.",
  "Voice input is switched off.": "L'input vocale è disattivato.",
- "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "Aiuto con il programma che hai davanti. L'IA legge la finestra e ti dice nella chat cosa fare dopo. Se ti blocchi, indica il pulsante giusto"
+ "Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button": "Aiuto con il programma che hai davanti. L'IA legge la finestra e ti dice nella chat cosa fare dopo. Se ti blocchi, indica il pulsante giusto",
+ "If a program does not tell Windows what is in its window, Cinderpanda reads the words from a picture of that window.": "Se un programma non dice a Windows cosa c'è nella sua finestra, Cinderpanda legge le parole da un'immagine di quella finestra.",
+ "This happens on your PC, and the picture is deleted right away.": "Questo avviene sul tuo PC, e l'immagine viene eliminata subito.",
+ "A password that is visible on the screen could be read that way.": "Una password visibile sullo schermo potrebbe essere letta in questo modo.",
+ "Asked the model to show it on the screen": "Chiesto al modello di mostrarlo sullo schermo",
+ "Only names and texts, and only when you ask for help. If a program keeps them from Windows, the words are read from a picture of its window, on your PC": "Solo nomi e testi, e solo quando chiedi aiuto. Se un programma non li comunica a Windows, le parole vengono lette da un'immagine della sua finestra, sul tuo PC"
 }
