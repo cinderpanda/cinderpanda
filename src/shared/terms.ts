@@ -14,7 +14,7 @@ export const TERMS: Terms = {
       'Cinderpanda is a personal project, made by one person. These terms are the rules for using it. You need to accept them before you can start.',
       'By accepting these terms, you agree to follow them. If you do not agree, do not accept them and do not use Cinderpanda.',
       'If you are too young to accept terms on your own where you live, ask a parent or guardian to read and accept them with you.',
-      'The maker of Cinderpanda is the person behind the GitHub account cinderpanda. [To be completed: full name and postal address of the maker]',
+      'The maker of Cinderpanda is the person behind the GitHub account cinderpanda.',
     ] },
     { title: 'License and permitted use', text: [
       'You may download, install and use Cinderpanda for free on your own devices, as long as you follow these terms.',
@@ -74,8 +74,8 @@ export const TERMS: Terms = {
       'If a translation says something different, the English text counts.',
     ] },
     { title: 'Law and courts', text: [
-      '[To be completed: the country whose law applies and the courts in charge]',
-      'Until this is filled in, the law decides which rules and courts apply to you. If you are a consumer, you always keep the rights that the law of your country gives you.',
+      'The law of Poland applies to these terms, and the courts in Poland decide disputes about them.',
+      'If you are a consumer, you always keep the rights that the law of your country gives you, including the right to go to court there.',
     ] },
     { title: 'Contact', text: [
       'Questions about these terms? You can reach the person who makes Cinderpanda on GitHub, under the name cinderpanda.',

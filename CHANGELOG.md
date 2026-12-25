@@ -2,6 +2,10 @@
 
 What changed in Cinderpanda, newest version first.
 
+## 0.5.2 (December 25, 2026)
+
+- The terms now say which law applies: the law of Poland. No marked gaps are left in the text.
+
 ## 0.5.1 (December 25, 2026)
 
 ### First start

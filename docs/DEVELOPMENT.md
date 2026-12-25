@@ -185,7 +185,7 @@ At the first start the panda says hello and asks for the language, then come the
 
 The text is in `src/shared/terms.ts`. After changing it, set `updated` to that day, or nobody is asked again, and translate it like every other text. It is a draft and was not checked by a lawyer.
 
-Two things only the maker can fill in stand in square brackets: name and address, and the law and courts. The app and the website highlight everything in square brackets.
+If something still has to be filled in, write it in square brackets. The app and the website highlight it.
 
 The page <https://cinderpanda.github.io/terms> says the same and adds the licenses of the parts. Make it anew after every change of the text or the dependencies, and publish it in the repository `cinderpanda.github.io`:
 
