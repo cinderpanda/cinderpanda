@@ -6,34 +6,28 @@
 .has-perch .welcome { padding-top: 14rem; }
 .companion { display: block; width: 100%; overflow: visible; }
 .companion g, .companion path { transform-box: view-box; }
-.c-swing { transform-origin: 80px -60px; animation: c-swing 5.2s ease-in-out infinite alternate; }
+.c-swing { transform-origin: 80px -60px; rotate: var(--tilt); animation: c-swing 5.2s ease-in-out infinite alternate; }
 .c-torso { transform-origin: 80px 10px; transition: transform .55s cubic-bezier(.35, 1.25, .5, 1); }
-.hang .c-torso { transform: translateY(101px); }
-.c-head { transform-origin: 80px 72px; transition: rotate .5s ease; }
+.c-head { transform-origin: 80px 72px; transition: transform .5s ease; } /* each pose turns it, the movements below come on top */
 .c-tail { transform-origin: 84px 98px; animation: c-tail 3.6s ease-in-out infinite alternate; }
 .c-leg-l { transform-origin: 72px 98px; animation: c-leg 2.6s ease-in-out infinite alternate; }
 .c-leg-r { transform-origin: 88px 98px; animation: c-leg 2.6s ease-in-out -1.5s infinite alternate; }
 .c-prop { animation: c-appear .32s ease-out .12s backwards; }
-.sit .c-swing { animation: c-swing-small 6.5s ease-in-out infinite alternate; }
+.sit .c-swing { animation-duration: 7s; }
 
-/* arms */
-.c-arms path { transition: d .5s cubic-bezier(.35, 1.1, .5, 1); }
-.hang .c-arm-l { d: path("M64 176C46 164 41 132 43 106"); }
-.hang .c-arm-r { d: path("M96 176C114 164 119 132 117 106"); }
-.sit .c-arm-l { d: path("M63 78C50 84 48 94 54 102"); }
-.sit .c-arm-r { d: path("M97 78C110 84 112 94 106 102"); }
-.pose-reading .c-arm-l { d: path("M63 76C50 80 47 88 54 92"); }
-.pose-reading .c-arm-r { d: path("M97 76C110 80 113 88 106 92"); }
-.pose-writing .c-arm-l { d: path("M63 77C51 82 50 92 60 95"); }
-.pose-writing .c-arm-r { d: path("M97 77C108 79 111 82 103 81"); }
-.pose-searching .c-arm-l { d: path("M63 78C46 84 40 94 42 103"); }
-.pose-searching .c-arm-r { d: path("M96 80C106 84 114 80 111 70"); }
+/* The shapes are in Companion.tsx. They have the same number of points in every pose, so they can move. */
+.companion :is(.c-tail, .c-torso, .c-legs, .c-arms, .c-ropes, .c-bar) path { transition: d .5s cubic-bezier(.35, 1.1, .5, 1); }
+.c-paws { animation: c-appear .28s ease-out .2s backwards; }
+.sit .c-leg-l { transform-origin: 67px 102px; } .sit .c-leg-r { transform-origin: 93px 102px; }
 
 /* what it is doing */
 .pose-idle .c-torso { animation: c-shift 17s ease-in-out infinite; }
-.pose-thinking .c-head { rotate: -7deg; }
-.pose-waiting .c-head { rotate: 6deg; }
 .pose-thinking :is(.c-leg-l, .c-leg-r) { animation-duration: 3.6s; }
+.panda-ear-l, .panda-ear-r { transform-box: view-box; transform-origin: 40px 42px; } .panda-ear-r { transform-origin: 88px 42px; }
+.pose-thinking .panda-ear-r { animation: c-ear-r 4.8s ease-in-out infinite; }
+.pose-thinking .panda-ear-l { animation: c-ear-l 4.8s ease-in-out infinite; }
+.c-dots circle { transform-box: fill-box; transform-origin: center; animation: c-dot-1 2.4s ease-out infinite; }
+.c-dots .c-dot-2 { animation-name: c-dot-2; } .c-dots .c-dot-3 { animation-name: c-dot-3; }
 .pose-coding :is(.c-leg-l, .c-leg-r) { animation-duration: .85s; }
 .pose-coding .c-leg-r { animation-delay: -.5s; }
 .pose-executing :is(.c-leg-l, .c-leg-r) { animation-duration: 1.3s; }
@@ -45,19 +39,17 @@
 .pose-writing :is(.c-pencil, .c-arm-r) { animation: c-pencil .5s ease-in-out infinite alternate; }
 .pose-completed .c-swing { animation: c-cheer 1.3s ease-in-out 2; }
 .pose-completed :is(.c-leg-l, .c-leg-r) { animation-duration: .5s; }
-.c-sparks > * { transform-box: fill-box; transform-origin: center; animation: c-spark 1.3s ease-out 2 both; }
-.c-sparks > :nth-child(even) { animation-delay: .22s; }
 .pose-error .c-swing { animation-duration: 8s; }
-.pose-error .c-head { rotate: 4deg; }
 .pose-error :is(.c-tail, .c-leg-l, .c-leg-r) { animation-play-state: paused; }
 .c-drop { animation: c-drop 2.4s ease-in infinite; }
 .panda-blink { transform-box: view-box; transform-origin: 64px 70px; animation: blink 5.4s infinite; }
-.panda-flame { transform-box: view-box; transform-origin: 64px 45px; animation: flame 2.8s ease-in-out infinite alternate; }
+.panda-flame { transform-box: view-box; transform-origin: 65px 31px; animation: flame 2.8s ease-in-out infinite alternate; }
+.flame-done { animation: flame-high .7s ease-in-out infinite alternate; }
+.flame-error { animation: flame-low .45s ease-in-out infinite alternate; }
 .brand .panda * { animation: none; }
 .calm .companion * { animation: none !important; }
 
-@keyframes c-swing { from { rotate: 2.4deg; } to { rotate: -2.4deg; } }
-@keyframes c-swing-small { from { rotate: .8deg; } to { rotate: -.8deg; } }
+@keyframes c-swing { from { rotate: var(--tilt); } to { rotate: calc(-1 * var(--tilt)); } }
 @keyframes c-leg { from { rotate: 8deg; } to { rotate: -8deg; } }
 @keyframes c-tail { from { rotate: -5deg; } to { rotate: 7deg; } }
 @keyframes c-shift { 0%, 70%, 80%, 100% { translate: 0; } 73% { translate: 0 -7px; } 76% { translate: 0 1.5px; } }
@@ -66,12 +58,18 @@
 @keyframes c-look { from { rotate: -4deg; } to { rotate: 7deg; } }
 @keyframes c-glass { from { translate: -5px 2px; } to { translate: 4px -2px; } }
 @keyframes c-pencil { to { translate: -5px 1.5px; } }
+@keyframes c-ear-r { 0%, 22%, 40%, 70%, 82%, 100% { rotate: 0deg; } 25%, 33% { rotate: -11deg; } 29% { rotate: 3deg; } 75% { rotate: -8deg; } }
+@keyframes c-ear-l { 0%, 50%, 68%, 100% { rotate: 0deg; } 54%, 62% { rotate: -13deg; } 58% { rotate: -3deg; } }
+@keyframes c-dot-1 { 0%, 4% { opacity: 0; scale: .3; } 12%, 86% { opacity: 1; scale: 1; } 96%, 100% { opacity: 0; scale: 1; } }
+@keyframes c-dot-2 { 0%, 24% { opacity: 0; scale: .3; } 32%, 86% { opacity: 1; scale: 1; } 96%, 100% { opacity: 0; scale: 1; } }
+@keyframes c-dot-3 { 0%, 44% { opacity: 0; scale: .3; } 52%, 86% { opacity: 1; scale: 1; } 96%, 100% { opacity: 0; scale: 1; } }
 @keyframes c-appear { from { opacity: 0; translate: 0 7px; } }
 @keyframes c-cheer { 0%, 100% { rotate: 0deg; } 25% { rotate: 6deg; } 75% { rotate: -6deg; } }
-@keyframes c-spark { 0% { opacity: 0; scale: .2; } 35% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .5; translate: 0 -9px; } }
 @keyframes c-drop { 0% { opacity: 0; translate: 0 -2px; } 25% { opacity: 1; } 80%, 100% { opacity: 0; translate: 0 13px; } }
 @keyframes blink { 0%, 95%, 100% { scale: 1; } 97.5% { scale: 1 .08; } }
 @keyframes flame { from { scale: 1; } to { scale: .94 1.08; } }
+@keyframes flame-high { from { scale: 1; } to { scale: 1.05 1.12; } }
+@keyframes flame-low { from { transform: none; } to { transform: skewX(-9deg) scaleY(.88); } }
 
 /* In a chat it hangs on a longer rope, so it is always below the buttons and the display at the top.
    Messages stay clear of it. In a narrow window it gets smaller instead of going away. */
@@ -79,9 +77,11 @@
 .perch:not(.home) .c-swing { transform-origin: 80px -140px; }
 .perch:not(.home) .c-swing { animation-name: c-swing-long; } .perch:not(.home) .pose-completed .c-swing { animation-name: c-cheer-long; }
 @keyframes c-swing-long { from { rotate: 1.2deg; } to { rotate: -1.2deg; } }
-@keyframes c-cheer-long { 0%, 100% { rotate: 0deg; } 25% { rotate: 3deg; } 75% { rotate: -3deg; } }
+@keyframes c-cheer-long { 0%, 100% { rotate: 0deg; } 25% { rotate: 1.8deg; } 75% { rotate: -1.8deg; } } /* more would take the tail out of the window */
 @container main (max-width: 64rem) { .has-perch .column { margin-right: 8.4rem; } }
 @container main (min-width: 55.4rem) and (max-width: 64rem) { .has-perch .column { margin-left: calc((100% - 47rem - 8.4rem) / 2); margin-right: auto; } }
+/* Without free space beside the messages, the strip kept for the scrollbar (10px) comes off their edge. */
+@container main (max-width: 49rem) { .column { padding-left: calc(1.2rem - 10px); padding-right: calc(1.2rem - 10px); } }
 @container main (max-width: 46rem) { .perch:not(.home) { width: 4.4rem; left: calc(100% - 5.2rem); } .has-perch .column { margin-right: 5rem; } }
 @container main (max-width: 30rem) { .perch:not(.home) { width: 3.3rem; left: calc(100% - 4rem); } .has-perch .column { margin-right: 3.7rem; } }
 @media (max-height: 700px) { .perch.home { width: 7.4rem; left: calc(50% - 3.7rem); } .has-perch .welcome { padding-top: 9.6rem; } }

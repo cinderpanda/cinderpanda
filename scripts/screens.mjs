@@ -53,9 +53,9 @@ try {
   }
   await page.locator('[data-tour=settings]').click();
   await page.locator('[data-tour=page-market]').click();
-  await page.locator('.market .shop-row').waitFor();
+  await page.locator('.market .shop-row', { hasText: 'Remote Control' }).waitFor();
   await shot('marketplace');
-  await page.locator('.market .shop-row').click();
+  await page.locator('.market .shop-row', { hasText: 'Remote Control' }).click();
   await page.locator('.market .model-details').getByRole('heading', { name: 'Remote Control' }).waitFor();
   await wait(9000); // the preview moves, this is its last part
   await shot('skill');

@@ -7,7 +7,7 @@ const source = function (this: any) {
   const g = globalThis as any;
   if (g.__cinderpanda) return;
   const svg = 'http://www.w3.org/2000/svg';
-  const ORANGE = '#e8601c';
+  const ORANGE = '#e8601c', INK = '#3e2723';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const style = (el: any, rules: Record<string, string>) => { for (const [k, v] of Object.entries(rules)) el.style.setProperty(k, v, 'important'); };
   let layer: any;
@@ -23,12 +23,14 @@ const source = function (this: any) {
       const root = layer.attachShadow({ mode: 'closed' });
       layer.inside = root;
       arrow = document.createElementNS(svg, 'svg');
-      arrow.setAttribute('viewBox', '0 0 24 24');
-      style(arrow, { position: 'absolute', left: '0', top: '0', width: '26px', height: '26px', 'transform-origin': '0 0', filter: 'drop-shadow(0 2px 3px rgb(0 0 0 / .45))', opacity: '0' });
-      const path = document.createElementNS(svg, 'path');
-      path.setAttribute('d', 'M2 1.5 L2 19 L6.8 14.9 L9.9 22 L13.4 20.5 L10.3 13.6 L16.6 13.2 Z');
-      path.setAttribute('fill', ORANGE); path.setAttribute('stroke', '#fff'); path.setAttribute('stroke-width', '1.6'); path.setAttribute('stroke-linejoin', 'round');
-      arrow.append(path);
+      arrow.setAttribute('viewBox', '1.9 1.4 24 24'); // begins at the tip, so the tip is exactly where the click goes
+      style(arrow, { position: 'absolute', left: '0', top: '0', width: '26px', height: '26px', 'transform-origin': '0 0', overflow: 'visible', filter: 'drop-shadow(0 2px 3px rgb(0 0 0 / .45))', opacity: '0' });
+      for (const [fill, stroke, width] of [['none', '#fff8e7', '3.4'], [ORANGE, INK, '1.7']] as const) {
+        const path = document.createElementNS(svg, 'path');
+        path.setAttribute('d', 'M2.7 2.2C2.6 7.6 2.6 13 2.8 18.4L6.9 14.9C7.9 17.1 8.9 19.3 9.9 21.4L13.2 19.9C12.3 17.8 11.3 15.7 10.4 13.5L16 13.1C11.7 9.4 7.3 5.7 2.7 2.2Z');
+        path.setAttribute('fill', fill); path.setAttribute('stroke', stroke); path.setAttribute('stroke-width', width); path.setAttribute('stroke-linejoin', 'round');
+        arrow.append(path);
+      }
       root.append(arrow);
     }
     if (!layer.isConnected) document.documentElement.append(layer);
@@ -38,7 +40,7 @@ const source = function (this: any) {
   const ring = (x: number, y: number) => {
     const r = document.createElement('div');
     const size = 34 * scale;
-    style(r, { position: 'absolute', left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, 'border-radius': '50%', border: `${3 * scale}px solid ${ORANGE}`, 'box-sizing': 'border-box' });
+    style(r, { position: 'absolute', left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, 'border-radius': '50%', border: `${2.4 * scale}px solid ${ORANGE}`, 'box-sizing': 'border-box', 'box-shadow': `0 0 0 ${1.2 * scale}px ${INK}, inset 0 0 0 ${1.2 * scale}px ${INK}` });
     layer.inside.append(r);
     r.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: calm ? 1 : 520, easing: 'ease-out' }).finished.finally(() => r.remove());
   };

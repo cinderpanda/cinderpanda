@@ -181,7 +181,7 @@ try {
     const r = await page.evaluate(() => {
       const box = (el) => el?.getBoundingClientRect();
       const meet = (a, b) => a && b && a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-      const panda = [...document.querySelectorAll('.perch :is(.c-head, .c-legs, ellipse)')].map(box);
+      const panda = [...document.querySelectorAll('.perch :is(.c-head, .c-legs, .c-bar, .c-tail, ellipse)')].map(box);
       const others = [...document.querySelectorAll('.top button, .top .meter, .composer, .user, .prose, .file-card, .activity-bar, .welcome h2, .ideas button')].filter((e) => meet(box(e), { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: 1 }));
       const perch = document.querySelector('.perch');
       return { seen: panda.length > 2 && panda.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) && getComputedStyle(perch).opacity === '1', hits: others.filter((e) => panda.some((b) => meet(box(e), b))).map((e) => `${e.className} ${e.textContent.slice(0, 30)}`) };

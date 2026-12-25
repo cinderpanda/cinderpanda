@@ -14,7 +14,9 @@ const BAR = { width: 460, height: 64 };
 const LOCKED = { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, backgroundThrottling: false } as const;
 export const CSP = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">";
 
-export const ARROW = '<svg viewBox="0 0 24 24"><path d="M2 1.5 L2 19 L6.8 14.9 L9.9 22 L13.4 20.5 L10.3 13.6 L16.6 13.2 Z" fill="#e8601c" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const TIP = 'M2.7 2.2C2.6 7.6 2.6 13 2.8 18.4L6.9 14.9C7.9 17.1 8.9 19.3 9.9 21.4L13.2 19.9C12.3 17.8 11.3 15.7 10.4 13.5L16 13.1C11.7 9.4 7.3 5.7 2.7 2.2Z';
+// The frame begins at the tip, so the tip is exactly where the click goes. The light edge reaches over it.
+export const ARROW = `<svg viewBox="1.9 1.4 24 24" overflow="visible" stroke-linecap="round" stroke-linejoin="round"><path d="${TIP}" fill="none" stroke="#fff8e7" stroke-width="3.4"/><path d="${TIP}" fill="#e8601c" stroke="#3e2723" stroke-width="1.7"/></svg>`;
 const CURSOR = `<!doctype html><meta charset="utf-8">${CSP}<style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 600 13px/1.3 "Segoe UI", sans-serif; cursor: none; }
 #edge { position: fixed; inset: 0; border: 3px solid #e8601c; opacity: .75; }
@@ -22,7 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 #ai svg { display: block; width: 34px; height: 34px; }
 #name { position: absolute; left: 24px; top: 28px; max-width: 260px; padding: 4px 10px; border-radius: 4px 12px 12px 12px; background: #b8430c; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ai.left #name { left: auto; right: 14px; border-radius: 12px 4px 12px 12px; } #ai.up #name { top: auto; bottom: 34px; }
-.ring { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 4px solid #e8601c; border-radius: 50%; }
+.ring { box-sizing: border-box; position: fixed; width: 41px; height: 41px; margin: -20.5px 0 0 -20.5px; border: 3px solid #e8601c; border-radius: 50%; box-shadow: 0 0 0 1.5px #3e2723, inset 0 0 0 1.5px #3e2723; }
 </style><div id="edge"></div><div id="ai">${ARROW}<div id="name"></div></div>`;
 
 const BARPAGE = `<!doctype html><meta charset="utf-8">${CSP}<style>
