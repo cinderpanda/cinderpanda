@@ -1,14 +1,16 @@
 {
   "name": "cinderpanda",
   "productName": "Cinderpanda",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
-  "description": "A personal AI environment powered by Gloss 1",
+  "author": "cinderpanda",
+  "description": "A personal AI assistant for Windows",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs && node_modules\\electron\\dist\\Cinderpanda.exe .",
+    "installer": "node scripts/installer.mjs",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\""
   },
@@ -70,6 +72,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",

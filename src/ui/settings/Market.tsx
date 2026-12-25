@@ -88,7 +88,7 @@ export function Market({ settings, onSave, first, permissions, onGuide, onBack, 
             </button>
           ))}
           {programs && !all.length && !waiting && <div className="market-empty"><p><b>{t('No extensions by others yet')}</b></p><p>{t('An extension appears here after a person has read all of its code and tested it.')}</p><p><a href={EXTENSION_PAGE} target="_blank" rel="noreferrer">{t('How to make an extension')} <ExternalLink size={13} /></a></p></div>}
-          {!programs && !open && !all.length && !waiting && <div className="market-empty"><p><b>{t('No skills here yet')}</b></p><p>{t('A skill appears here after a person has read and tested it. Until then you can make your own.')}</p><button onClick={onGuide}>{t('Create a skill')}</button></div>}
+          {!programs && !open && !all.length && !waiting && <div className="market-empty"><p><b>{t('No skills here yet')}</b></p><p>{t('A skill appears here once it is on Cinderpanda\'s official list. Until then you can make your own.')}</p><button onClick={onGuide}>{t('Create a skill')}</button></div>}
           {open && !all.length && <div className="market-empty"><p><b>{t('No unverified skills loaded')}</b></p><p>{t('With a link to a GitHub repository you can load a skill that nobody has checked for Cinderpanda. Do that only if you trust its author.')}</p></div>}
           {all.length > 0 && !shown.length && <p className="none">{programs ? t('No extension matches that.') : t('No skill matches that.')}</p>}
           {!open && left > 0 && <p className="none" role="note">{t('Not shown: {0}. The files are not the ones that were reviewed.', left)}</p>}
@@ -176,7 +176,7 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
       ) : !s.withdrawn && <section className="safety here">
         <h4><ShieldCheck size={17} aria-hidden />{t('Security')}</h4>
         <ul>
-          <li className="good"><Check size={14} aria-hidden />{t('These are exactly the files that were reviewed. Cinderpanda compares them each time.')}</li>
+          <li className="good"><Check size={14} aria-hidden />{t('These are exactly the files on Cinderpanda\'s official list. They are compared each time.')}</li>
           {program ? <>
             <li className="good"><Check size={14} aria-hidden />{t('It runs apart from Cinderpanda. It can\'t open your files or start other programs.')}</li>
             {s.sites?.length ? <li className="note"><Globe size={14} aria-hidden />{t('It can reach these sites: {0}', s.sites.join(', '))}</li> : <li className="good"><Check size={14} aria-hidden />{t('It can\'t use the internet.')}</li>}
@@ -184,7 +184,7 @@ function Details({ skill: s, permissions, onChange, onLoad, onError }: DetailsPr
             <li className="warn"><TriangleAlert size={14} aria-hidden />{t('It is a program. These limits stop mistakes, but they are no guarantee against a harmful one.')}</li>
           </> : <li className="good"><Check size={14} aria-hidden />{t('There is no program in it, only text for the AI and pictures.')}</li>}
           {s.notes && <li className="note"><FileText size={14} aria-hidden /><span>{t('From the review:')} {s.notes}</span></li>}
-          <li className="warn"><TriangleAlert size={14} aria-hidden />{program ? t('Verified means that a person read and tested this version. It is no guarantee that the extension is safe or free of mistakes.') : t('Verified means that a person read and tested this version. It is no guarantee that the skill is safe or free of mistakes.')}</li>
+          <li className="warn"><TriangleAlert size={14} aria-hidden />{program ? t('Verified means that a person read and tested this version. It is no guarantee that the extension is safe or free of mistakes.') : t('Verified means that this version is on Cinderpanda\'s official list. It is no guarantee that the skill is safe or free of mistakes.')}</li>
         </ul>
       </section>}
 

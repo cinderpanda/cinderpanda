@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const DIST = join(import.meta.dirname, '..', 'node_modules', 'electron', 'dist');
-export const APP_EXE = join(DIST, 'Cinderpanda.exe');
+const MADE = join(DIST, 'Cinderpanda.exe');
+export const APP_EXE = process.env.CINDERPANDA_EXE ?? MADE; // the app tests can also run in an installed Cinderpanda
 const STAMP = join(DIST, 'Cinderpanda.exe.made'); // from which electron.exe it was made, and which texts were changed
 // SquirrelAwareVersion is for an installer that isn't used here. Without it there is room for the longer name.
 export const TEXTS = { FileDescription: 'Cinderpanda', ProductName: 'Cinderpanda', InternalName: 'Cinderpanda.exe', OriginalFilename: 'Cinderpanda.exe', SquirrelAwareVersion: undefined };
@@ -72,19 +73,19 @@ export async function brand() {
   const source = join(DIST, 'electron.exe');
   if (!await stat(source).catch(() => undefined)) createRequire(import.meta.url)('electron'); // npm install doesn't load the program itself. Asking for its path does, and checks it
   const now = await stat(source);
-  const made = await stat(APP_EXE).catch(() => undefined);
+  const made = await stat(MADE).catch(() => undefined);
   const stamp = `${now.size} ${Math.round(now.mtimeMs)} ${JSON.stringify(TEXTS)}`;
   // Files this script made before: copies that were still in use, and those with the app's first name.
   for (const f of await readdir(DIST)) if (/^Cinderpanda\.exe\.\d+\.old$|^Ember\.exe(\.made|\.\d+\.old)?$/.test(f)) await rm(join(DIST, f), { force: true }).catch(() => {}); // still in use: next time
   if (made?.size === now.size && await readFile(STAMP, 'utf8').catch(() => '') === stamp) return false;
-  const temp = `${APP_EXE}.new`;
+  const temp = `${MADE}.new`;
   try {
     await writeFile(temp, describe(await readFile(source), TEXTS));
     await utimes(temp, now.atime, now.mtime);
     // Windows lets a running program be renamed, but not replaced. So an open Cinderpanda simply keeps its old file.
-    const old = `${APP_EXE}.${Date.now()}.old`;
-    if (made) await rename(APP_EXE, old);
-    try { await rename(temp, APP_EXE); } catch (e) { if (made) await rename(old, APP_EXE); throw e; }
+    const old = `${MADE}.${Date.now()}.old`;
+    if (made) await rename(MADE, old);
+    try { await rename(temp, MADE); } catch (e) { if (made) await rename(old, MADE); throw e; }
     await rm(old, { force: true }).catch(() => {});
     await writeFile(STAMP, stamp);
   } catch (e) {

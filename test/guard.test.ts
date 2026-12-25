@@ -56,6 +56,9 @@ test('Cinderpanda\'s own data and program, Windows and saved passwords are out o
     }
   }
   assert.notEqual(guardWith().check([{ op: 'files.read', path: join(places.dataDir, 'backups', 'old.txt') }]).decision, 'block');
+  // Installed, the app is a folder inside the one with the program. All of that is out of reach too.
+  const installed = new Guard(() => ({ ...DEFAULT_PERMISSIONS, workspaces: [{ path: base, write: true }] }), { dataDir: places.dataDir, programDir: join(base, 'prog'), appDir: join(base, 'prog', 'resources', 'app') });
+  for (const op of ['files.write', 'files.delete'] as const) assert.equal(installed.check([{ op, path: join(base, 'prog', 'Cinderpanda.exe') }]).decision, 'block', op);
 });
 
 test('a link that leads out of an allowed folder does not help', async () => {

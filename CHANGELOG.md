@@ -2,6 +2,12 @@
 
 What changed in Cinderpanda, newest version first.
 
+## 0.6.0 (December 25, 2026)
+
+- Cinderpanda has an installer for Windows. It needs no administrator, and your chats, keys and settings stay when you update or remove the app. It is not signed, so Windows warns before it starts.
+- The marketplace said that a person had read and tested every verified skill. That was not true yet. It now says what is certain: the version is on Cinderpanda's official list, and the files are exactly those.
+- The AI can't change the folder of the installed program, as before with the app's own files.
+
 ## 0.5.3 (December 25, 2026)
 
 - Tables in answers no longer break short words in two. A table that is too wide scrolls sideways.

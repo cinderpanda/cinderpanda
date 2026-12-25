@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import electronPath from 'electron';
+import { APP_EXE as electronPath } from '../../scripts/brand.mjs';
 import { _electron } from 'playwright-core';
 import { settle } from './settle.mjs';
 

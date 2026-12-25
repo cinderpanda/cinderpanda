@@ -35,7 +35,7 @@ export interface Verdict {
 }
 
 interface Judged { decision: Verdict['decision']; risk: Risk; reason: string; eligible?: boolean; scope?: boolean; soft?: boolean }
-export interface GuardPlaces { dataDir: string; appDir: string }
+export interface GuardPlaces { dataDir: string; appDir: string; programDir?: string } // programDir: where Cinderpanda.exe lies. Once installed, the app is a folder inside it
 export interface Memory { grant?: Grant; granted?: Set<string>; script?: string }
 
 const level = (r: Risk) => RISKS.indexOf(r);
@@ -97,7 +97,7 @@ export class Guard {
 
   // What it means to read, change or delete this exact place.
   private place(op: Op, path: string, p: Permissions): { op?: Op; risk: Risk; why: string; outside?: boolean } {
-    const { dataDir, appDir } = this.places;
+    const { dataDir, appDir, programDir } = this.places;
     const change = op === 'files.write' || op === 'files.delete';
     const windows = process.env.SystemRoot ?? 'C:\\Windows';
 
@@ -105,7 +105,7 @@ export class Guard {
     if (isInside(path, before) && !isInside(dataDir, before) || isInside(path, dataDir) && !(op === 'files.read' && isInside(path, join(dataDir, 'backups')))) {
       return { risk: 'blocked', why: 'This is where Cinderpanda keeps its settings, chats and safety log. No tool may touch it.' };
     }
-    if (change && isInside(path, appDir)) return { risk: 'blocked', why: 'This is Cinderpanda\'s own program, including its safety checks.' };
+    if (change && (isInside(path, appDir) || (programDir && isInside(path, programDir)))) return { risk: 'blocked', why: 'This is Cinderpanda\'s own program, including its safety checks.' };
     if (change && isInside(path, windows)) return { risk: 'blocked', why: 'This belongs to Windows itself.' };
     if (/[\\/]system32[\\/]config([\\/]|$)/i.test(path) || VAULT.test(path)) return { risk: 'blocked', why: 'Windows or a browser keeps saved passwords here.' };
     if (op === 'files.delete') {

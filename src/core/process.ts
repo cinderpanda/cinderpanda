@@ -1,4 +1,5 @@
 // Entry point of the core process. Talks to the Electron main process only; it opens no network port.
+import { dirname } from 'node:path';
 import { RAW } from '../shared/official.ts';
 import { TERMS_SITE } from '../shared/terms.ts';
 import type { CoreEvent } from '../shared/types.ts';
@@ -20,7 +21,7 @@ const core = createCore({
   termsSite: process.env.CINDERPANDA_TERMS ? { base: process.env.CINDERPANDA_TERMS, local: process.env.CINDERPANDA_TERMS !== TERMS_SITE } : undefined,
   voiceParts: voicePlace ? { ...PARTS, program: { ...PARTS.program, url: near(PARTS.program.url) }, models: Object.fromEntries(Object.entries(PARTS.models).map(([k, m]) => [k, { ...m, url: near(m.url) }])) as typeof PARTS.models } : undefined,
   ollamaUrl: process.env.CINDERPANDA_OLLAMA,
-  appDir: process.env.CINDERPANDA_APP!, host: connectHost(parent), emit: (event: CoreEvent) => parent.postMessage({ event }),
+  appDir: process.env.CINDERPANDA_APP!, programDir: dirname(process.execPath), host: connectHost(parent), emit: (event: CoreEvent) => parent.postMessage({ event }),
 });
 
 parent.on('message', async ({ data }) => {

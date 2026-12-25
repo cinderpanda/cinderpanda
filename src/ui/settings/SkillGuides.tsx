@@ -174,7 +174,7 @@ export function SubmitSkill() {
         [t('Not accepted'), t('You get the reason. If you think it is a mistake, reply and explain why, and the skill is looked at again.')],
         [t('Removed later'), t('If a problem turns up after the approval, the skill can be taken off the list.')],
       ]} />
-      <p className="hint">{t('Verified means that this version was read and tested. It is no guarantee that the skill is safe or free of mistakes.')}</p>
+      <p className="hint">{t('Verified means that this version is on Cinderpanda\'s official list. It is no guarantee that the skill is safe or free of mistakes.')}</p>
     </>
   );
 }

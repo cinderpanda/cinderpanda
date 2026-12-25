@@ -179,6 +179,22 @@ Your data is in `%APPDATA%\Cinderpanda`.
 
 The app was called Ember until December 2026. At the first start under the new name, `src/main/move.ts` copies everything from `%APPDATA%\Ember`: chats, keys, settings, skills, backups and the logins in the app's browser. Only caches are left out. The copied chats are checked before they count, and the old folder is never changed, so it stays as a backup. No tool may read it. You can delete it yourself once everything is there. The few old names that saved data still contains are in `src/shared/first-name.ts`.
 
+## Installer
+
+```powershell
+npm run installer   # makes release/Cinderpanda-Setup.exe and its SHA-256
+```
+
+`scripts/installer.mjs` builds the app anew and packs it with electron-builder. It takes only what the app needs to run, and adds the licenses of all parts (`scripts/licenses.mjs`). The installer works for one user without an administrator, closes only a Cinderpanda that runs from its own folder, and leaves `%APPDATA%\Cinderpanda` alone when the app is removed. An installed Cinderpanda and one from the source use the same data, and only one of them can be open. The guard protects the whole folder of the installed program.
+
+The file name has no version in it, so the link `releases/latest/download/Cinderpanda-Setup.exe` always leads to the newest one. It is not signed.
+
+The app tests can run in an installed copy. PowerShell:
+
+```powershell
+$env:CINDERPANDA_EXE = "$env:LOCALAPPDATA\Programs\cinderpanda\Cinderpanda.exe"; node test/e2e/app.mjs shots
+```
+
 ## Terms
 
 At the first start the panda says hello and asks for the language, then come the terms, before everything else (`src/ui/Terms.tsx`): read, tick the box, **Accept Terms**, or **Decline**, which says what that means and leads back or closes the app. After that the introduction (`src/ui/Welcome.tsx`) goes on in the same window, without a second hello. The core (`src/core/terms.ts`) refuses to work before that, not only the window. They can be read again in Settings, General.
@@ -342,7 +358,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - Pawsteps was tried on one PC with one screen at 125%, in a test window, Paint, the Windows calculator and a Firefox that tells Windows nothing, not in a game, with qwen3.5:9b and a robot as the user. Small models still name things now and then that they have not seen.
 - Voice input was tried with the medium model, on one PC, with computer voices in English and Polish. The smaller and the larger model, a real microphone and a noisy room are untested.
 - The words that make a button risky are a list in several languages. A dangerous button with an unusual name asks only as part of the normal plan. The rule about editors and chat programs goes by the names of known programs.
-- Remote Control is listed as verified, but its text was written and tried by an AI. A person still has to read it before the app is published.
+- Remote Control and Pawsteps are listed as verified, but their texts were written and tried by an AI. No person has read them all yet, so the app only says that they are on the official list.
 - The list of verified skills is protected by the GitHub account of its owner and by nothing else. It is not signed. Whoever gets into that account can change it, so use two-factor sign-in.
 - The guide says that illegal skills and their authors are banned. That is a rule so far, not a function: a skill or publisher taken off the official list is no longer verified, and installed copies are switched off. There is no list of banned skills or authors, so an unverified skill from GitHub can't be stopped.
 - Skills can't be submitted yet. The guide page about submission and review describes a plan. Whether it will run through GitHub or a website is not decided.

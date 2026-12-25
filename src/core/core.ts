@@ -60,9 +60,9 @@ type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...
 
 const WITHOUT_TERMS = new Set<ApiMethod>(['terms', 'acceptTerms', 'bootstrap', 'saveSettings', 'conversations', 'messages', 'files', 'documents', 'providers', 'fonts', 'fontData', 'imageData', 'cancel', 'jobs', 'stopJob', 'dismissJob', 'stopWork']);
 
-export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; verifiedSite?: Way; voiceParts?: VoiceParts; appDir: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
+export interface CoreOptions { dataDir: string; promptsDir: string; skillsDir: string; marketDir?: string; github?: GitHub; termsSite?: Way; verifiedSite?: Way; voiceParts?: VoiceParts; appDir: string; programDir?: string; host: Host; emit(e: CoreEvent): void; ollamaUrl?: string; roblox?: RobloxStudio; eyes?: Eyes; hands?: Hands }
 
-export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir = join(appDir, 'market'), github, termsSite, verifiedSite, voiceParts, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
+export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir, marketDir = join(appDir, 'market'), github, termsSite, verifiedSite, voiceParts, host, emit: send, ollamaUrl, roblox: given, eyes, hands = new WindowsHands() }: CoreOptions) {
   mkdirSync(dataDir, { recursive: true });
   const store = new Store(join(dataDir, 'cinderpanda.db'));
   store.markInterrupted();
@@ -76,7 +76,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
   const memories = new Memories(store, () => { recalled.clear(); send({ type: 'memories' }); });
   const images = new Images(join(dataDir, 'images'), undefined, host.combine);
   // The guard can only read the settings. Nothing that belongs to a tool gets a way to write them.
-  const guard = new Guard(() => store.getPermissions(), { dataDir, appDir });
+  const guard = new Guard(() => store.getPermissions(), { dataDir, appDir, programDir });
   const keep = (name: string, data: Uint8Array) => images.save(name, data);
   const backups = join(dataDir, 'backups');
   const roblox = given ?? new RobloxStudio({ enabled: () => store.getSettings().roblox, keep, backup: (name, text) => keepText(backups, name, text) });

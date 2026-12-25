@@ -50,7 +50,7 @@ try {
   await page.getByRole('button', { name: 'Hide', exact: true }).click(); // the plan gets the whole width
 
   }
-  while (!(await call('market')).listings.length) await new Promise((r) => setTimeout(r, 500)); // it comes from GitHub
+  while (!(await call('market')).listings.some((l) => l.name === 'remote-control')) await new Promise((r) => setTimeout(r, 500)); // it comes from GitHub
   await call('installSkill', { name: 'remote-control' });
   await call('useOwnSkill', { name: 'remote-control', on: true, accepted: true });
   if (!market) {

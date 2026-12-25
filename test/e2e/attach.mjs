@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import electronPath from 'electron';
+import { APP_EXE as electronPath } from '../../scripts/brand.mjs';
 import { _electron } from 'playwright-core';
 import { makeSheets } from '../../src/core/docs/sheets.ts';
 import { makeSlides } from '../../src/core/docs/slides.ts';

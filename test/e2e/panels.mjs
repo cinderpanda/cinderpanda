@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import electronPath from 'electron';
+import { APP_EXE as electronPath } from '../../scripts/brand.mjs';
 import { _electron } from 'playwright-core';
 import { settle } from './settle.mjs';
 

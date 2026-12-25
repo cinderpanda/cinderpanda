@@ -34,7 +34,7 @@ export class McpConnection {
     this.log = '';
     const transport = new StdioClientTransport({ command: this.command, args: this.args, stderr: 'pipe', ...this.place });
     transport.stderr?.on('data', (d: unknown) => { this.log = (this.log + String(d)).slice(-2000); });
-    const client = new Client({ name: 'cinderpanda', version: '0.5.3' });
+    const client = new Client({ name: 'cinderpanda', version: '0.6.0' });
     client.onclose = () => { if (this.client === client) { this.client = undefined; this.tools = []; } };
     this.starting = client;
     try {

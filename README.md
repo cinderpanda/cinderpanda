@@ -63,7 +63,15 @@ Ready-made themes, your own colours and over thirty fonts.
 
 ## Install
 
-There is no installer yet. You need Windows, [Node.js 24](https://nodejs.org), [Git](https://git-scm.com) and [Ollama](https://ollama.com).
+1. Download [**Cinderpanda-Setup.exe**](https://github.com/cinderpanda/cinderpanda/releases/latest/download/Cinderpanda-Setup.exe) (Windows 10 or 11, 64 bit) and open it. It installs for you only and needs no administrator.
+2. Windows may show a blue warning, because the installer is not signed: a certificate costs money. **More info**, then **Run anyway** starts it. To check the file first, compare its SHA-256 with the one on the [release page](https://github.com/cinderpanda/cinderpanda/releases/latest).
+3. For models on your own PC, install [Ollama](https://ollama.com). Cinderpanda helps you choose a model.
+
+Cinderpanda does not update itself yet. To update, download the new installer and open it: your chats, keys and settings stay. They also stay when you uninstall it, in `%APPDATA%\Cinderpanda`.
+
+### From the source
+
+You need Windows, [Node.js 24](https://nodejs.org), [Git](https://git-scm.com) and [Ollama](https://ollama.com).
 
 ```powershell
 git clone https://github.com/cinderpanda/cinderpanda.git
@@ -75,6 +83,8 @@ powershell -ExecutionPolicy Bypass -File scripts/make-shortcut.ps1
 ```
 
 Then double-click the **Cinderpanda** shortcut in the folder. With a stronger graphics card, `qwen3.5:9b` gives better results.
+
+### The first start
 
 At the first start a red panda asks for your language, shows you the [terms](https://cinderpanda.github.io/terms), and helps you choose a model and a theme.
 
