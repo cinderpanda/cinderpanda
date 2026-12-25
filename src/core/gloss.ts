@@ -632,6 +632,7 @@ export class Gloss {
       const specs = () => run.tools.map((t) => slim(t, lean));
       const overhead = () => system.length + JSON.stringify(skills).length + JSON.stringify(specs()).length;
       if (draft !== undefined) entries = [...entries, { seq: 1e9, entry: { role: 'assistant', content: draft } }, { seq: 1e9 + 1, entry: { role: 'user', content: `[Automatic note from Cinderpanda, not the user] ${CHECK}` } }];
+      if (set.hint && draft === undefined && run.tools.length && last?.role === 'user' && !last.content.startsWith(note(''))) entries = [...entries, { seq: 1e9, entry: { role: 'user', content: note(set.hint) } }];
       const fitted = () => fitContext(entries, Math.max(2000, provider.contextChars(overhead(), task.model, perToken) - whole * (1 - SQUEEZE[run.squeeze])), run.cut, () => stateText({ ...task, notes: { ...task.notes!, of: 0 } }));
       let messages = fitted();
       if (messages !== entries && run.tools.length) {

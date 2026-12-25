@@ -101,7 +101,7 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
         </div>
       </div>
       <TermsPart />
-      <p className="about">{t('Cinderpanda 0.4, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Cinderpanda type in the browser.')}</p>
+      <p className="about">{t('Cinderpanda 0.5, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Cinderpanda type in the browser.')}</p>
     </>
   );
 }

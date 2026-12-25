@@ -180,7 +180,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     const key = `${task.id} ${p.kind}`;
     if (!recalled.has(key)) {
       if (recalled.size > 50) recalled.clear();
-      recalled.set(key, memories.prompt(typed(task.conversationId).slice(-3).map((x) => x.slice(0, 4000)).join('\n'), p.kind));
+      recalled.set(key, memories.prompt(typed(task.conversationId).slice(-3).map((x) => x.slice(0, 4000)).join('\n'), p.kind, typed(task.conversationId).at(-1) ?? ''));
     }
     return recalled.get(key);
   };
@@ -202,8 +202,9 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, marketDir =
     async toolset(id, messages, depth, sight, taskId, lean) {
       const load = store.getSettings().systemPrompt;
       const set = await toolbox.for(id, messages, depth, sight, lean, load === 'none');
-      set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'))];
+      set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'), () => typed(id).at(-1) ?? '')];
       if (load !== 'full') return set;
+      set.hint = memories.hint(taskId, typed(id).at(-1) ?? '');
       const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
       const files = workspace.note(id);
       if (files) set.notes.push(files);

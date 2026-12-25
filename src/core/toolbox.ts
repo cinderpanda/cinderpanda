@@ -26,7 +26,7 @@ const FILES = /\b(files?|folders?|desktop|downloads?|documents?|powershell|pc|co
 const SIDE = new Set(['get_system_info', 'list_installed_apps', 'list_processes', 'copy_to_clipboard', 'read_clipboard']);
 const INTERNAL = { ops: [], show: { note: '', preview: '', previewKind: 'text' as const } };
 
-export interface Toolset { tools: Tool[]; skills: Skill[]; notes: string[] }
+export interface Toolset { tools: Tool[]; skills: Skill[]; notes: string[]; hint?: string } // hint: stands right after the user's message, where small models notice it
 
 export class Toolbox {
   private found = new Map<string, Set<string>>(); // conversation id -> tools added with find_tools

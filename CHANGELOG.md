@@ -1,0 +1,58 @@
+# Changelog
+
+What changed in Cinderpanda, newest version first.
+
+## 0.5.0 (December 25, 2026)
+
+This version covers everything since 0.4.0. The app was called Ember before and is now called Cinderpanda.
+
+### Memory
+
+- You can ask in a chat: "Remember that I use Blender", "What do you remember about me?" or "Forget that I use Blender". This works in all 11 languages of the app.
+- The AI notices more by itself, for example the name of a game you are making. You can switch this off. It then remembers only what you ask it to.
+- A memory is deleted only when your own last message asks for it. A website or a file can't do that.
+- Some models said "I saved it" or "I forgot it" without doing it. The app now checks and sends them back to do it. If something can't be saved, the AI is told why, so it can tell you.
+
+### Look
+
+- The panda is drawn anew, with its own drawing for each of its ten poses.
+- New logo, app icon and AI cursor.
+- Text sizes and corners are the same everywhere, and the chosen item in a list is easier to read.
+
+### Marketplace
+
+- Skills and extensions are downloaded from GitHub when you install them. Nothing from the marketplace comes installed from the start.
+- Verified skills are checked by the Cinderpanda Team. You can also add unverified ones from GitHub, with a clear warning.
+- Remote Control lets the AI use programs on your PC. You approve its whole plan once, and Ctrl+Alt+Esc stops it.
+- Pawsteps helps you with the program in front of you. It tells you the next step in the chat and can point at the right button. It can also read windows that don't tell Windows what is in them, such as some browsers.
+- Voice input turns your speech into text on your PC. You choose a smaller or a larger speech model.
+
+### Chats
+
+- Edit a message you sent, or ask for a new answer. Every version is kept.
+- Long downloads and builds go on in the background while you chat, also from the tray.
+- Longer code opens beside the chat, with files, line numbers and the changed lines.
+- Read, create and change PDF, Word, Excel, PowerPoint and CSV files.
+- Sort, rename and move files, with undo.
+
+### Settings and safety
+
+- The app shows its terms at the first start and asks you to accept them.
+- Choose a theme at the first start.
+- Choose how many instructions a model gets: all, only skills, or none.
+- Finer permissions for Roblox Studio, with a warning for the risky ones.
+- See how much of your processor, graphics card and memory a model on your PC uses.
+
+## 0.4.0 (December 18, 2026)
+
+- API keys for cloud providers, encrypted by Windows.
+- Thinking modes, from quick answers to long work.
+- A setup at the first start and a tour of the app.
+- 11 languages.
+
+## 0.3.0 (December 18, 2026)
+
+- Guides for setting up models.
+- A browser for the AI inside the app.
+- Pictures and the clipboard in chats.
+- Permissions for what the AI may do.

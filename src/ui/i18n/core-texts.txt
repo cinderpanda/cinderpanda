@@ -340,6 +340,7 @@ What was done so far is saved.
 # Memory
 Remembered: {0}
 Updated a memory: {0}
+Forgot: {0}
 Before: {0}
 There is nothing to remember.
 That is too long to remember.

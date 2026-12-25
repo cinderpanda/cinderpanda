@@ -6,7 +6,7 @@
 
 **A personal AI assistant for Windows. It runs on your own PC, and asks before it acts.**
 
-[What it can do](#what-it-can-do) · [Install](#install) · [Verified skills](#verified-skills) · [Safety](#safety) · [For developers](docs/DEVELOPMENT.md)
+[What it can do](#what-it-can-do) · [Install](#install) · [Verified skills](#verified-skills) · [Safety](#safety) · [What's new](CHANGELOG.md) · [For developers](docs/DEVELOPMENT.md)
 
 <img src="docs/screens/chat.png" width="860" alt="A chat in Cinderpanda">
 
@@ -58,7 +58,7 @@ Ready-made themes, your own colours and over thirty fonts.
 | **Browser** | A browser of its own inside the app, apart from yours |
 | **Roblox Studio** | Builds and scripts through the connection that comes with Studio |
 | **Background jobs** | Long downloads and builds go on while you chat, also from the tray |
-| **Memory** | Remembers facts you typed, stored on your PC |
+| **Memory** | Remembers what you tell it, by itself or when you ask, and forgets it when you ask. Stored on your PC |
 | **Languages** | English, Polish, German, French, Spanish, Portuguese, Italian, Dutch, Japanese, Chinese and Korean |
 
 ## Install

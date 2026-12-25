@@ -24,10 +24,11 @@ export function MemoryPage({ settings, onSave, onError }: Props) {
   return (
     <>
       <p className="hint">{t('Short facts that Cinderpanda keeps from one chat to the next, such as how you like answers or what you are building. They are stored on this PC, apart from your chats, so deleting a chat does not delete them.')}</p>
+      {s.on && <p className="hint">{t('You can also ask in a chat: "Remember that I use Blender", "What do you remember about me?" or "Forget that I use Blender".')}</p>}
       <Switch label={t('Use memory')} note={t('Off: nothing is remembered or used. What is stored stays until you delete it')} checked={s.on} onChange={(on) => set({ on })} />
       {s.on && (
         <>
-          <Switch label={t('Let Cinderpanda remember things by itself')} note={t('Only what you write in a chat yourself, never what a website or file says, and never keys or passwords. The chat shows it each time')} checked={s.auto} onChange={(auto) => set({ auto })} />
+          <Switch label={t('Let Cinderpanda remember things by itself')} note={t('Only what you write in a chat yourself, never what a website or file says, and never keys or passwords. The chat shows it each time. Off: only when you ask for it')} checked={s.auto} onChange={(auto) => set({ auto })} />
           <Switch label={t('Also use memories with cloud models and websites')} note={t('On: the memories that fit your message are sent to that provider. Off: only models on this PC get them')} checked={s.cloud} onChange={(cloud) => set({ cloud })} />
         </>
       )}
