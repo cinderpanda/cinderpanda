@@ -12,7 +12,7 @@ export function SafetyBox({ safety, folded }: { safety: Safety; folded?: boolean
   return (
     <section className={`safety ${safety.stays}`}>
       <h4><Shield size={17} aria-hidden />{t(TITLE[safety.stays])}</h4>
-      <p>{t('Your safety matters the most to us. Here is what we checked, and what to know.')}</p>
+      <p>{t('What we checked, and what to know.')}</p>
       {folded ? <details><summary>{t('What was checked')}</summary>{points}</details> : points}
     </section>
   );

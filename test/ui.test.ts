@@ -7,6 +7,7 @@ import { DEFAULT_LOOK, THEMES, contrast, themeVars } from '../src/ui/theme.ts';
 const PAIRS: [string, string, number][] = [
   ...['--bg', '--chat', '--raised', '--sunken'].flatMap((s) => [['--text', s, 7], ['--soft', s, 4.5], ['--faint', s, 4.5], ['--cinder-text', s, 4.5], ['--bad', s, 4.5]] as [string, string, number][]),
   ['--on-side', '--side', 7], ['--side-soft', '--side', 4.5], ['--side-soft', '--side-hover', 4.5], ['--on-bubble', '--bubble', 7], ['--on-cinder', '--cinder', 4.5], ['--on-wash', '--cinder-wash', 4.5], ['--on-bad-wash', '--bad-wash', 4.5],
+  ['--text', '--hover', 7], ['--soft', '--hover', 4.5], ['--cinder-text', '--hover', 4.5], ['--good', '--hover', 4.5], ['--bad', '--hover', 4.5], // the chosen one in a list
   ['--code-a', '--sunken', 4.5], ['--code-b', '--sunken', 4.5], ['--code-c', '--sunken', 4.5], ['--code-d', '--sunken', 4.5],
 ];
 

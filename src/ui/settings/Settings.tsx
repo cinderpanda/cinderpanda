@@ -39,7 +39,7 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         <h2 id="settings-title">{t('Settings')}</h2>
         {PAGES.map(([id, name, Icon]) => <button key={id} data-tour={`page-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)}><Icon size={16} /><span>{t(name)}</span></button>)}
       </nav>
-      <div className={`settings-page page-${page}`}>
+      <div key={page} className={`settings-page page-${page}`}>
         <header>{back ? <button className="quiet" onClick={back}><ArrowLeft size={17} />{t('Back to the marketplace')}</button> : <h2>{t(PAGES.find(([id]) => id === page)![1])}</h2>}<button className="icon" onClick={close} aria-label={t('Close settings')}><X size={18} /></button></header>
         {error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>}
         {page === 'general' && <General {...props} onIntro={onIntro} />}

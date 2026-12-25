@@ -46,7 +46,7 @@ export function ThemePage({ settings, dark, onSave }: Props) {
   if (draft) {
     const exists = a.custom.some((t) => t.id === draft.id);
     return (
-      <div className="editor">
+      <div className="theme-editor">
         <div className="page-head"><input className="theme-name" value={draft.name} maxLength={40} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-label={t('Theme name')} />
           <Segments label={t('Brightness')} value={draft.dark ? 'dark' : 'light'} options={[['light', t('Light')], ['dark', t('Dark')]]} onChange={(v) => setDraft({ ...draft, dark: v === 'dark' })} /></div>
         <div className="editor-split">

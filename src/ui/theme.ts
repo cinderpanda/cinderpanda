@@ -89,11 +89,12 @@ export function themeVars({ colors: c, dark }: Theme, look: Pick<Appearance, 'co
   const text = readable(c.text, [...pages, ...pages.map(hoverOn)], push > 0.5 ? 10 : 7);
   const min = push > 0.5 ? 7 : 4.5;
   const soft = (on: string[], base: string, t: number) => readable(mix(base, on[0], t - push * 0.12), on, min);
-  const accentText = readable(c.accent, [...pages, c.side], min);
+  const picked = hoverOn(raised); // behind the chosen one in a list
+  const accentText = readable(c.accent, [...pages, c.side, picked], min);
   const wash = mix(c.chat, c.accent, dark ? 0.17 : 0.12);
   const onSide = readable(c.text, [c.side, hoverOn(c.side)], 7);
-  const good = readable(dark ? '#7cc797' : '#2f7d4f', pages, 4.5);
-  const bad = readable(dark ? '#ff9187' : '#b3261e', pages, 4.5);
+  const good = readable(dark ? '#7cc797' : '#2f7d4f', [...pages, picked], 4.5);
+  const bad = readable(dark ? '#ff9187' : '#b3261e', [...pages, picked], 4.5);
   const badWash = mix(c.bg, bad, 0.12);
   return {
     '--bg': c.bg, '--chat': c.chat, '--side': c.side, '--raised': raised, '--sunken': sunken, '--hover': hoverOn(raised), '--line': line,
