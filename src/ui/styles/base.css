@@ -123,7 +123,7 @@ main { container: main / inline-size; position: relative; display: flex; flex-di
 .prose :not(pre) > code { padding: .12em .36em; background: var(--sunken); border-radius: calc(var(--r) * .45); font-size: .88em; }
 .prose .table { overflow-x: auto; }
 .prose table { border-collapse: collapse; font-size: .94em; }
-.prose th, .prose td { padding: .45em .8em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.prose th, .prose td { padding: .45em .8em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; } /* whole words: a table that is too wide scrolls */
 .prose th { font-weight: 600; }
 .code { position: relative; }
 .code pre, .preview, .step-body pre, .pv-reply pre { margin: 0; padding: .85rem 1rem; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r); font: var(--code-size)/1.6 var(--mono); overflow: auto; tab-size: 2; }

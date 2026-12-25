@@ -2,6 +2,11 @@
 
 What changed in Cinderpanda, newest version first.
 
+## 0.5.3 (December 25, 2026)
+
+- Tables in answers no longer break short words in two. A table that is too wide scrolls sideways.
+- New pictures in the README.
+
 ## 0.5.2 (December 25, 2026)
 
 - The terms now say which law applies: the law of Poland. No marked gaps are left in the text.

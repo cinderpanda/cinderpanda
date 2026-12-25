@@ -1,4 +1,4 @@
-// Takes the pictures for the README, in an empty profile with a real model from Ollama. Usage: node scripts/screens.mjs [model] [--market: only the marketplace, needs no model]     (build first, writes docs/screens)
+// Takes the pictures for the README, in an empty profile with a real model from Ollama. Usage: node scripts/screens.mjs [model] [--market: only the marketplace, needs no model] [--chat: only the first start and the chat]     (build first, writes docs/screens)
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,18 +22,32 @@ const ask = async (text) => { await page.getByLabel('Message Cinderpanda').fill(
 const idle = () => page.locator('.send.stop').waitFor({ state: 'detached', timeout: 90_000 });
 let program;
 try {
-  await settle(page);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1200, 760));
+  await page.locator('.launch-go').waitFor(); // the very first start
+  await wait(900);
+  await shot('welcome');
+  await settle(page);
   await call('saveSettings', { provider: 'ollama', model, autoDepth: false, depth: 'simple', theme: 'dark', appearance: { ...(await call('bootstrap')).settings.appearance, dark: 'graphite' } });
   await page.reload();
   if (!market) {
-  await ask('Plan a cozy rainy Sunday for me as a small table with four rows: time, plan, mood. Then add one short tip.');
-  await wait(1500); await idle(); await shot('chat');
+  // A model answers differently each time. The picture needs a table with three rows, all of it in view.
+  for (let i = 1; ; i++) {
+    await ask('Plan a cozy rainy Sunday for me as a small table with three rows: time, plan, mood. Then add a tip of at most eight words.');
+    await wait(1500); await idle();
+    if (await page.locator('.prose tbody tr').count() === 3 && !(await page.locator('.editor').count()) && await page.locator('.thread').evaluate((e) => e.scrollHeight <= e.clientHeight && !e.innerText.includes('\u2014'))) break;
+    if (i === 5) throw new Error('no table after five tries');
+    for (const c of (await call('bootstrap')).conversations) await call('remove', { conversationId: c.id });
+    await page.reload();
+    await page.locator('.composer').waitFor();
+  }
+  await shot('chat');
+  if (process.argv.includes('--chat')) { await app.close(); process.exit(); }
 
   await page.getByRole('button', { name: 'New chat' }).first().click();
   await ask('Write a small Python script with about 30 lines that keeps a to-do list in a JSON file: add, list and finish. Only show me the code here, save nothing on my PC.');
   await page.locator('.editor').first().waitFor({ timeout: 90_000 });
   await idle(); await shot('code');
+  await page.getByRole('button', { name: 'Hide', exact: true }).click(); // the plan gets the whole width
 
   }
   while (!(await call('market')).listings.length) await new Promise((r) => setTimeout(r, 500)); // it comes from GitHub
@@ -46,6 +60,7 @@ try {
   await page.getByRole('button', { name: 'New chat' }).first().click();
   await ask('Use Remote Control. In Panda Workshop, add 3 large lamps with home delivery and gift wrap to the shopping list.');
   await page.locator('.approval .plan-steps').waitFor({ timeout: 90_000 });
+  await page.locator('.approval').evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await shot('remote-plan');
   await page.locator('.send.stop').click(); // nothing is approved here
   await idle();

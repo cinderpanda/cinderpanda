@@ -74,7 +74,11 @@ npm run build
 powershell -ExecutionPolicy Bypass -File scripts/make-shortcut.ps1
 ```
 
-Then double-click the **Cinderpanda** shortcut in the folder. At the first start a red panda helps you choose a model, a language and a theme. With a stronger graphics card, `qwen3.5:9b` gives better results.
+Then double-click the **Cinderpanda** shortcut in the folder. With a stronger graphics card, `qwen3.5:9b` gives better results.
+
+At the first start a red panda asks for your language, shows you the [terms](https://cinderpanda.github.io/terms), and helps you choose a model and a theme.
+
+<img src="docs/screens/welcome.png" width="760" alt="The first start: a red panda on a swing says hello and asks for the language">
 
 ## Verified skills
 
