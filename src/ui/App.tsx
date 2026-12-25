@@ -29,7 +29,7 @@ const SUGGESTIONS = [m('What is using the most memory right now?'), m('How much 
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 const isSmall = () => innerWidth <= 760;
 
-export function App() {
+export function App({ greeted }: { greeted?: boolean }) {
   const [settings, setSettings] = useState<Settings>();
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -335,7 +335,7 @@ export function App() {
       {panel && view === 'doc' && <DocPanel documents={docs} selected={docAt?.id} go={docAt} onSelect={(id) => setDocAt({ id })} onClose={(id) => { api('closeDocument', { id }).catch(fail); setDocs((l) => l.filter((d) => d.id !== id)); if (docs.length === 1) hidePanel(); }} {...beside} />}
       {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} site={site} onPage={(p, to) => { setSite(to); setPage(p); }} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
       {intro === 'welcome' && settings && (
-        <Welcome settings={settings} current={choice} onSave={save} onUse={use}
+        <Welcome greeted={greeted} settings={settings} current={choice} onSave={save} onUse={use}
           onClose={(tour) => { void save({ tour: { welcomed: true, again: false } }); setIntro(tour ? {} : undefined); }} />
       )}
       {intro && intro !== 'welcome' && (

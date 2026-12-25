@@ -2,6 +2,21 @@
 
 What changed in Cinderpanda, newest version first.
 
+## 0.5.1 (December 25, 2026)
+
+### First start
+
+- The panda fills the first screen, thinks and looks around while it says hello. It then moves to the side and reads the terms with you, and stays there until the app opens.
+- You choose the language first, so you read the terms in your own language.
+- The introduction no longer says hello a second time.
+
+### Terms
+
+- New page for the terms: a short summary, a list of the sections, the full text, and clear buttons to accept or decline. Declining explains what it means and lets you go back or close the app.
+- The text now has 15 sections. New are, among others, ownership, skills and extensions, links to other websites, ending your use, law and courts, and contact. Because the terms changed, the app asks you to accept them once more.
+- The terms are also at [cinderpanda.github.io/terms](https://cinderpanda.github.io/terms), together with the licenses of the fonts and program parts.
+- Two details are still missing and are marked in the text: the name and address of the maker, and which law applies.
+
 ## 0.5.0 (December 25, 2026)
 
 This version covers everything since 0.4.0. The app was called Ember before and is now called Cinderpanda.

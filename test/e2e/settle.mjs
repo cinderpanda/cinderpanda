@@ -16,7 +16,8 @@ export async function acceptTerms(page) {
   const box = page.locator('.terms-dialog');
   await box.or(page.locator('.composer')).first().waitFor();
   if (!(await box.count())) return;
+  if (await box.locator('.launch-go').count()) await box.locator('.launch-go').click();
   await box.locator('input[type=checkbox]').check();
-  await box.locator('.primary').click();
+  await box.locator('footer .primary').click();
   await box.waitFor({ state: 'detached' });
 }

@@ -21,20 +21,21 @@ const POSES: Record<Stage, Pose> = { hello: 'idle', how: 'thinking', local: 'sea
 const FIRST_CHOICE = [{ id: 'cinder-day', note: m('Light'), best: false }, { id: 'cinder-night', note: m('Dark'), best: false }, { id: 'graphite', note: m('Dark and neutral'), best: true }];
 const STAGES: Stage[] = ['hello', 'how', 'look', 'end'];
 
-interface Props { settings: Settings; current: Target; onSave(p: Partial<Settings>): void; onUse(x: Target): void; onClose(tour: boolean): void }
+interface Props { greeted?: boolean; settings: Settings; current: Target; onSave(p: Partial<Settings>): void; onUse(x: Target): void; onClose(tour: boolean): void }
 
-export function Welcome({ settings, current, onSave, onUse, onClose }: Props) {
+export function Welcome({ greeted, settings, current, onSave, onUse, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [stage, setStage] = useState<Stage>('hello');
+  const [stage, setStage] = useState<Stage>(greeted ? 'how' : 'hello');
+  const stages = greeted ? STAGES.slice(1) : STAGES; // the first launch already said hello and asked for the language
   const [error, setError] = useState('');
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => { setError(''); ref.current?.querySelector<HTMLElement>('h2')?.focus(); }, [stage]);
   const fail = useCallback((e: unknown) => setError(e instanceof Error ? e.message : String(e)), []);
-  const at = STAGES.indexOf(stage === 'local' || stage === 'key' ? 'how' : stage);
-  const back: Partial<Record<Stage, Stage>> = { how: 'hello', local: 'how', key: 'how', look: 'how', end: 'look' };
+  const at = stages.indexOf(stage === 'local' || stage === 'key' ? 'how' : stage);
+  const back: Partial<Record<Stage, Stage>> = { how: greeted ? undefined : 'hello', local: 'how', key: 'how', look: 'how', end: 'look' };
   return (
-    <dialog ref={ref} className="welcome-dialog" onCancel={(e) => { e.preventDefault(); onClose(false); }} aria-labelledby="welcome-title">
-      <div className="welcome-panda"><PandaOnSwing pose={POSES[stage]} /></div>
+    <dialog ref={ref} className={`welcome-dialog${greeted ? ' launch at-terms' : ''}`} onCancel={(e) => { e.preventDefault(); onClose(false); }} aria-labelledby="welcome-title">
+      <div className={greeted ? 'launch-side' : 'welcome-panda'}>{greeted ? <div className="launch-panda"><PandaOnSwing pose={POSES[stage]} /></div> : <PandaOnSwing pose={POSES[stage]} />}</div>
       <div className="welcome-main">
         <button className="icon welcome-x" onClick={() => onClose(false)} aria-label={t('Skip the introduction')} title={t('Skip the introduction')}><X size={18} /></button>
         <div className="welcome-body">
@@ -98,7 +99,7 @@ export function Welcome({ settings, current, onSave, onUse, onClose }: Props) {
         </div>
         <footer>
           {back[stage] && <button className="quiet" onClick={() => setStage(back[stage]!)}><ArrowLeft size={16} />{t('Back')}</button>}
-          <span className="dots" aria-label={t('Step {0} of {1}', at + 1, STAGES.length)} role="img">{STAGES.map((s, i) => <i key={s} className={i <= at ? 'on' : ''} />)}</span>
+          <span className="dots" aria-label={t('Step {0} of {1}', at + 1, stages.length)} role="img">{stages.map((s, i) => <i key={s} className={i <= at ? 'on' : ''} />)}</span>
           {stage === 'hello' && <button className="primary" onClick={() => setStage('how')}>{t('Continue')}<ArrowRight size={16} /></button>}
           {stage === 'how' && <button className="quiet" onClick={() => setStage('look')}>{t('Decide later')}</button>}
           {(stage === 'local' || stage === 'key') && <button className="primary" onClick={() => setStage('look')}>{t('Continue')}<ArrowRight size={16} /></button>}

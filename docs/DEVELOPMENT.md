@@ -181,11 +181,19 @@ The app was called Ember until December 2026. At the first start under the new n
 
 ## Terms
 
-At the first start the terms come before everything else: read, tick the box, **Accept Terms**, or close the app. The core (`src/core/terms.ts`) refuses to work before that, not only the window. They can be read again in Settings, General.
+At the first start the panda says hello and asks for the language, then come the terms, before everything else (`src/ui/Terms.tsx`): read, tick the box, **Accept Terms**, or **Decline**, which says what that means and leads back or closes the app. After that the introduction (`src/ui/Welcome.tsx`) goes on in the same window, without a second hello. The core (`src/core/terms.ts`) refuses to work before that, not only the window. They can be read again in Settings, General.
 
 The text is in `src/shared/terms.ts`. After changing it, set `updated` to that day, or nobody is asked again, and translate it like every other text. It is a draft and was not checked by a lawyer.
 
-At every start the app also looks for `https://cinderpanda.github.io/terms/terms.json`. If that has a later date, its terms are saved, shown and asked for. The page does not exist yet, and without it the terms in the app count. The file looks like this:
+Two things only the maker can fill in stand in square brackets: name and address, and the law and courts. The app and the website highlight everything in square brackets.
+
+The page <https://cinderpanda.github.io/terms> says the same and adds the licenses of the parts. Make it anew after every change of the text or the dependencies, and publish it in the repository `cinderpanda.github.io`:
+
+```
+node scripts/site.mjs <folder of that repository>
+```
+
+At every start the app also looks for `https://cinderpanda.github.io/terms/terms.json`. If that has a later date, its terms are saved, shown and asked for. Without an internet connection the terms in the app count. `site.mjs` writes the file, which looks like this:
 
 ```
 { "updated": "2027-01-15", "sections": [ { "title": "Skills", "text": ["First paragraph.", "Second paragraph."] } ] }

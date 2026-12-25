@@ -14,12 +14,12 @@ mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const ids = ['pl', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'ja', 'zh', 'ko', 'en'];
 const words = Object.fromEntries(ids.map((id) => [id, JSON.parse(readFileSync(`src/ui/i18n/${id}.json`, 'utf8'))]));
-const start = async (lang) => {
+const start = async (lang, first = acceptTerms) => {
   const app = await _electron.launch({ executablePath: electronPath, args: ['.', `--lang=${lang}`], env: { ...process.env, CINDERPANDA_PROFILE: profile } });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
   page.setDefaultTimeout(15_000);
-  await acceptTerms(page);
+  await first(page);
   await page.locator('.composer').waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860));
   return { app, page };
@@ -52,24 +52,30 @@ const cut = (page) => page.evaluate(() => {
   }
   return [...new Set(out)];
 });
-let { app, page } = await start('pl-PL');
+// The first screen follows Windows, and a choice there counts for everything after it.
+const greeted = async (page) => {
+  const box = page.locator('.terms-dialog');
+  await box.getByText(words.pl['Hi, I\'m Cinderpanda']).waitFor();
+  console.log('ok a Polish Windows gets a Polish first start');
+  await box.locator('.languages').getByText('Français').click();
+  await box.getByText(words.fr['Hi, I\'m Cinderpanda']).waitFor();
+  await shot(page, 'welcome-fr');
+  await acceptTerms(page);
+};
+let { app, page } = await start('pl-PL', greeted);
 const bad = [];
 // Every text on the screen with three or more English words in a row of its own, to compare with the English run.
 const sentences = (page) => page.evaluate(() => {
   const top = document.querySelector('dialog[open]') ?? document.body;
   const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
   const out = new Set();
-  while (walker.nextNode()) { const n = walker.currentNode; const x = n.data.trim(); if ((x.match(/[A-Za-z]{2,}/g) ?? []).length >= 3 && n.parentElement.getClientRects().length && !n.parentElement.closest('code, pre, select, option, [lang]:not(html), .user, .chats')) out.add(x); }
+  while (walker.nextNode()) { const n = walker.currentNode; const x = n.data.trim(); if (/^[\w.-]+\.\w+\/\S*$/.test(x)) continue; /* a web address */ if ((x.match(/[A-Za-z]{2,}/g) ?? []).length >= 3 && n.parentElement.getClientRects().length && !n.parentElement.closest('code, pre, select, option, [lang]:not(html), .user, .chats')) out.add(x); }
   return [...out];
 });
 const said = {};
 const look = async (id, place) => { for (const x of await cut(page)) bad.push(`${id} ${place}: ${x}`); (said[id] ??= new Set()); for (const x of await sentences(page)) said[id].add(`${place}: ${x}`); };
 try {
-  await page.locator('.welcome-dialog').getByText(words.pl['Hi, I\'m Cinderpanda']).waitFor();
-  console.log('ok a Polish Windows gets a Polish first start');
-  await page.locator('.welcome-dialog .languages').getByText('Français').click();
-  await page.locator('.welcome-dialog').getByText(words.fr['Hi, I\'m Cinderpanda']).waitFor();
-  await shot(page, 'welcome-fr');
+  await page.locator('.welcome-dialog').getByText(words.fr['How should I think?']).waitFor(); // the choice of the first screen goes on
   await page.getByRole('button', { name: words.fr['Skip the introduction'] }).click();
   await page.locator('.welcome-dialog').waitFor({ state: 'detached' });
 

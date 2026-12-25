@@ -44,8 +44,9 @@ const walk = async (name, n, shoot = []) => {
 try {
   await welcome().waitFor();
   await page.waitForTimeout(400);
-  await shot(page, '1-hello');
-  await next();
+  // The launch said hello and asked for the language, so this goes on with the model.
+  await welcome().getByRole('heading', { name: 'How should I think?' }).waitFor();
+  assert.equal(await welcome().getByRole('button', { name: 'Back' }).count(), 0, 'nothing to go back to');
   await shot(page, '2-how');
   await welcome().getByText('A model on this PC').click();
   await welcome().locator('.picks li').first().waitFor();
@@ -108,6 +109,20 @@ try {
   await page.waitForTimeout(700);
   assert.equal(await welcome().count(), 0, 'it comes only once');
   { const { settings } = await call(page, 'bootstrap'); assert.deepEqual([settings.theme, settings.appearance.dark], ['dark', 'graphite'], 'the theme stays'); }
+  // Played again, it starts with the greeting as before.
+  await call(page, 'saveSettings', { tour: { welcomed: true, again: true } });
+  await page.reload();
+  await welcome().getByRole('heading', { name: 'Hi, I\'m Cinderpanda' }).waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, '1-hello');
+  await next();
+  await welcome().getByRole('heading', { name: 'How should I think?' }).waitFor();
+  await welcome().getByRole('button', { name: 'Back' }).click();
+  await welcome().getByRole('heading', { name: 'Hi, I\'m Cinderpanda' }).waitFor();
+  await call(page, 'saveSettings', { tour: { welcomed: true, again: false } });
+  await page.reload();
+  await page.locator('.composer').waitFor();
+  console.log('ok played again with the greeting');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('dialog.settings').getByRole('button', { name: 'General' }).click();
   await page.waitForTimeout(300);
