@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Attached, withoutDocuments } from './attached.ts';
 import { MODES, newlyRisky, OPS, ruleOf, type Op, type Permissions, type Rule } from '../shared/permissions.ts';
 import { CLOSING, PROMPT_MODES } from '../shared/types.ts';
-import type { Api, ApiMethod, ChatUse, CoreEvent, DocRef, RelayRequest, Settings, SetupTest, Target, Task } from '../shared/types.ts';
+import type { Api, ApiMethod, ChatUse, CoreEvent, DocRef, RelayRequest, Settings, SetupTest, SiteWait, Target, Task } from '../shared/types.ts';
 import { DEPTHS, fitDepth, isDepth, LIMIT_RANGE, ROUNDS_RANGE, type Depth } from '../shared/thinking.ts';
 import { Connections } from './cloud/connections.ts';
 import { Fonts } from './fonts.ts';
@@ -24,6 +24,10 @@ import { Prompts } from './prompts.ts';
 import { OllamaProvider } from './providers/ollama.ts';
 import { LOCAL_RUNTIMES, OpenAiLocalProvider } from './providers/openai-local.ts';
 import { RelayProvider } from './providers/relay.ts';
+import { WebsiteProvider } from './providers/website.ts';
+import { NO_ADDRESS, WEBSITE } from '../shared/website.ts';
+import { Sites } from './sites.ts';
+import { readFile } from 'node:fs/promises';
 import type { Provider } from './providers/types.ts';
 import { testBrowser, testLocal, testPictures, testRoblox } from './setup.ts';
 import { describePage } from './sight.ts';
@@ -36,7 +40,7 @@ import { VOICE, VOICE_LANGUAGES } from '../shared/voice.ts';
 import { Market } from './market.ts';
 import { Verified } from './verified.ts';
 import { Skills } from './skills.ts';
-import { Store } from './store.ts';
+import { Store, DEFAULT_SETTINGS } from './store.ts';
 import { Toolbox } from './toolbox.ts';
 import { clipboardTools } from './tools/clipboard.ts';
 import { documentTools, peekAt } from './tools/documents.ts';
@@ -69,7 +73,15 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
   const prompts = new Prompts(promptsDir);
   const relay = new RelayProvider(prompts.relayProtocol());
   const ollama = new OllamaProvider(ollamaUrl);
-  const providers = new Map<string, Provider>([ollama, ...LOCAL_RUNTIMES.map((r) => new OpenAiLocalProvider(r)), relay].map((p) => [p.id, p]));
+  const { experimental } = store.getSettings(); // fixed until the next start
+  const lab = () => { if (!experimental) throw new Error('This is an experimental feature. Switch it on under Settings, Experimental.'); };
+  const sites = new Sites(store, (models) => { send({ type: 'sites', sites: sites.list() }); if (models) send({ type: 'models' }); });
+  const website = new WebsiteProvider({
+    host, sites, protocol: prompts.websiteProtocol(), learned: () => send({ type: 'models' }),
+    // The documents of the newest question, as files.
+    files: async (id) => Promise.all((store.getMessages(id).findLast((m) => m.role === 'user')?.docs ?? []).flatMap((d) => { const path = papers.file(d.id); return path ? [readFile(path).then((data) => ({ name: d.name, data }))] : []; })),
+  });
+  const providers = new Map<string, Provider>([ollama, ...LOCAL_RUNTIMES.map((r) => new OpenAiLocalProvider(r)), relay, ...(experimental ? [website] : [])].map((p) => [p.id, p]));
   const library = new Library(providers, ollama, (download, done) => { send({ type: 'download', download, done }); if (done) send({ type: 'models' }); });
   const cloud = new Connections(store, host, providers, () => send({ type: 'models' }));
   const monitor = new Monitor((load) => send({ type: 'load', load }), () => store.getSettings().monitor, eyes);
@@ -166,10 +178,13 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
   const setPermissions = (next: Partial<Permissions>) => { const permissions = store.savePermissions(next); emit({ type: 'permissions', permissions }); return permissions; };
   const fonts = new Fonts(join(dataDir, 'fonts'));
   const relays = new Map<string, RelayRequest>();
+  const waits = new Map<string, SiteWait>();
 
   const emit = (e: CoreEvent) => {
     if (e.type === 'relay') relays.set(e.relay.taskId, e.relay);
     if (e.type === 'relay-closed') relays.delete(e.taskId);
+    if (e.type === 'site-wait') waits.set(e.wait.taskId, e.wait);
+    if (e.type === 'site-go') waits.delete(e.taskId);
     send(e);
   };
   // What the user typed, without attached files: those may come from anyone.
@@ -205,7 +220,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
       set.tools = [...set.tools, ...memories.tools(id, taskId, () => typed(id).join('\n'), () => typed(id).at(-1) ?? '')];
       if (load !== 'full') return set;
       set.hint = memories.hint(taskId, typed(id).at(-1) ?? '');
-      const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
+      const others = (await library.statuses()).flatMap((s) => s.models.filter((m) => !m.lock).map((m) => `${m.label} (${s.kind === 'relay' || s.kind === 'website' ? 'website' : s.kind === 'cloud' ? `cloud, ${s.label}` : 'on this PC'})`));
       const files = workspace.note(id);
       if (files) set.notes.push(files);
       set.notes.push(`Models the user can switch to: ${others.slice(0, lean ? 8 : 40).join(', ')}`);
@@ -213,6 +228,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
     },
     modelName: (t) => library.nameOf(t),
     systemPrompt: (p, task, notes, lean) => {
+      if (p.kind === 'website' && !sites.get(task.model)?.tools) return ''; // it gets the user's messages and nothing else
       const { customInstructions, systemPrompt: load } = store.getSettings();
       return prompts.system(p, library.nameOf(task), customInstructions, notes, { depth: task.depth, at: task.startedAt, memory: load === 'full' ? memoryFor(p, task) : undefined, lean, load });
     },
@@ -221,7 +237,9 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
   // Stops a message to a model the user's key can't use, before anything is sent or saved.
   const reachable = ({ provider, model }: Target) => {
     const p = providers.get(provider);
+    if (provider === WEBSITE) lab();
     if (!p) throw new Error('The connection to this model was removed. Choose another model.');
+    if (p === website) { const site = sites.get(model); if (!site) throw new Error('This website was removed. Choose another model.'); if (!site.url) throw new Error(NO_ADDRESS); }
     const lock = p.lockOf?.(model);
     if (lock) throw new Error(`${lock} Choose another model, or check it again in Settings, API keys.`);
   };
@@ -238,7 +256,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
     acceptTerms: ({ updated }) => { const now = terms.accept(String(updated)); renew(); return now; },
     bootstrap: () => ({
       settings: store.getSettings(), permissions: store.getPermissions(), conversations: store.listConversations(),
-      approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId), working: working(),
+      approvals: gloss.pendingApprovals(), relays: [...relays.values()].filter((r) => r.conversationId), working: working(), sites: experimental ? sites.list() : [], waits: [...waits.values()], experimental,
     }),
     jobs: ({ conversationId }) => jobs.list(conversationId),
     stopJob: ({ id }) => jobs.stop(String(id)),
@@ -272,7 +290,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
         store.createConversation({ id, provider, model, updatedAt: Date.now(), title: line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line });
       }
       workspace.newRequest(id);
-      if (old) relay.forget(id);
+      if (old) { relay.forget(id); website.forget(id); }
       void gloss.start(id, { text: clean, images: attached.length ? attached : undefined, files: parts.length ? parts : undefined, ...(docs.length ? { docs, docText: papers.message(docs) } : {}), replaces: old?.id, depth: fitted, ...(work ? { auto: true, work } : {}) }, provider, model);
       return { conversationId: id };
     },
@@ -298,7 +316,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
       if (title.trim()) store.renameConversation(conversationId, title.trim().slice(0, 120));
       emit({ type: 'conversations' });
     },
-    showVersion({ messageId }) { const list = gloss.showVersion(String(messageId)); if (list[0]) relay.forget(list[0].conversationId); return list; },
+    showVersion({ messageId }) { const list = gloss.showVersion(String(messageId)); if (list[0]) { relay.forget(list[0].conversationId); website.forget(list[0].conversationId); } return list; },
     async remove({ conversationId }) {
       if (gloss.isRunning(conversationId)) throw new Error('Stop the task before deleting this conversation.');
       await jobs.stopAll(conversationId);
@@ -306,6 +324,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
       for (const d of viewer.list(conversationId)) viewer.close(d.id);
       await papers.remove(store.docsOf(conversationId));
       store.deleteConversation(conversationId);
+      website.forget(conversationId);
       emit({ type: 'conversations' });
     },
     exportMarkdown({ conversationId }) {
@@ -372,6 +391,24 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
     importFont: ({ path }) => fonts.add(path),
     fontData: ({ file }) => fonts.data(file),
     removeFont: ({ file }) => fonts.remove(file),
+    setExperimental({ on, anyway }) {
+      const { tasks, jobs: going } = working();
+      if (!anyway && tasks.length + going.length) return { busy: true };
+      // Without them, a new chat must not begin with a model that is no longer there.
+      store.saveSettings({ experimental: on === true, ...(on !== true && store.getSettings().provider === WEBSITE ? { provider: DEFAULT_SETTINGS.provider, model: DEFAULT_SETTINGS.model } : {}) });
+      return { busy: false };
+    },
+    sites: () => (experimental ? sites.list() : []),
+    addSite: (p) => { lab(); return sites.add(p); },
+    saveSite: ({ id, patch, accepted }) => { lab(); return sites.save(String(id), patch, accepted); },
+    duplicateSite: ({ id, name }) => { lab(); return sites.duplicate(String(id), String(name ?? '')); },
+    removeSite({ id }) {
+      if (gloss.chats().some((c) => { const task = store.getMessages(c).findLast((m) => m.task)?.task; return task?.provider === WEBSITE && task.model === id; })) throw new Error('A task is still using this website. Stop it first.');
+      sites.remove(String(id));
+    },
+    noteSite: ({ id, ...what }) => sites.note(String(id), what),
+    siteLogo: ({ id }) => { lab(); return sites.logo(String(id)); },
+    saveSiteLogo: ({ id, data }) => { lab(); return sites.setLogo(String(id), data); },
     saveSettings(patch) {
       const allowed = ['theme', 'provider', 'model', 'customInstructions', 'systemPrompt', 'depth', 'autoDepth', 'newChatDepth', 'limits', 'language', 'tour', 'appearance', 'typography', 'companion', 'fadeText', 'voice', 'roblox', 'keepScreenshots', 'browserWidth', 'reasoning', 'monitor', 'memory', 'closing', 'awake'] as const;
       const next = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as any))) as Partial<Settings>;
@@ -428,7 +465,7 @@ export function createCore({ dataDir, promptsDir, skillsDir, appDir, programDir,
       if (id === 'browser') return finishTest(id, await testBrowser(host, testPage));
       if (id === 'pictures') return finishTest(id, await testPictures(host, images, testPage));
       const provider = providers.get(id);
-      if (!provider || provider.kind === 'relay') throw new Error(`There is no test for ${id}.`);
+      if (!provider || provider.kind === 'relay' || provider.kind === 'website') throw new Error(`There is no test for ${id}.`);
       const { provider: p, model } = store.getSettings();
       return finishTest(id, await testLocal(provider, p === id ? model : undefined));
     },

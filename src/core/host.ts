@@ -9,6 +9,7 @@ export interface Host {
   combine?(pictures: Uint8Array[], sheet: Sheet): Promise<Uint8Array>; // draws several pictures into one
   print?(html: string, options: { landscape?: boolean }, signal?: AbortSignal): Promise<Uint8Array>; // a page of Cinderpanda's own as a PDF
   remote?(op: string, params: object, signal?: AbortSignal): Promise<unknown>; // the cursor and the bar on the screen while a model controls the PC
+  website?(op: string, params: object, signal?: AbortSignal): Promise<unknown>; // one step in the window of the user's own AI website
   key(id: string): Promise<string>; // one API key, right before it is used
 }
 
@@ -38,6 +39,7 @@ export function connectHost(port: Port): Host {
     combine: (pictures, sheet) => ask('picture', 'combine', { pictures, sheet }) as Promise<Uint8Array>,
     print: (html, options, signal) => ask('print', 'pdf', { html, options }, signal) as Promise<Uint8Array>,
     remote: (op, params, signal) => ask('remote', op, params, signal),
+    website: (op, params, signal) => ask('website', op, params, signal),
     key: (id) => ask('key', 'open', { id }) as Promise<string>,
     writeClipboard: (text) => ask('clipboard', 'write', { text }) as Promise<void>,
   };

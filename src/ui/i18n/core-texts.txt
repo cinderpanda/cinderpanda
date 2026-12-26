@@ -758,3 +758,175 @@ Remove it in the marketplace and install it again.
 A part of voice input was changed on this PC, so it does not run.
 Voice input is switched off.
 Get help with the program in front of you. The AI reads the window and tells you in the chat what to do next. If you are stuck, it points at the right button
+# AI websites the user added
+Enter a full website address that begins with https:// or http://.
+Enter the address of this website under Websites first.
+Enter the address of the website.
+Read the note about the terms of this website and confirm it first.
+This website is no longer there.
+This website was removed.
+A task is still using this website.
+This picture could not be used as a logo.
+This picture is too large for a logo.
+The website was closed.
+The website asks you to sign in.
+Open the website first.
+The website's session was closed under Websites.
+The website loaded its page anew.
+The website loaded its page anew, and the message is no longer there.
+The website loaded its page anew while the message was sent, and the message is not there. Try again.
+The website could not be opened ({0}).
+The website did not react.
+The message box of the website was not found.
+If the website wants something from you, do that on its page.
+If it has changed, choose the message box again under Websites.
+This selector is not valid: {0}
+The website can't be used here.
+Waiting for another chat to finish on the website
+The website can only answer one chat at a time.
+Started a new chat on the website
+The chat this one belongs to could not be opened there any more. The new one got the conversation so far.
+The website's AI wants to go on. Step {0}
+Cinderpanda sent it: {0}
+The website's AI is waiting for you
+Write your answer or your decision as the next message.
+The website's AI reported an error and stopped.
+The website's AI finished without giving an answer.
+The website's AI kept repeating the same step, so Cinderpanda stopped it.
+The limit of {0} further steps on the website is reached.
+The message box of the website was not found, so nothing was sent.
+The send button of the website was not found, so nothing was sent.
+If the website has changed, choose it again under Websites.
+The message could not be written into the message box of the website, so nothing was sent.
+The send button of the website stayed switched off, so nothing was sent.
+The website did not take the message: it is still in the message box there.
+Look at the website before you try again.
+The website doesn't take this picture, so nothing was sent. Choose Try again to send only the text in it.
+The website takes only one file at a time, so nothing was sent.
+The website did not take the attached files, so nothing was sent.
+The website only got the text of the documents
+It has no place for files of this kind, so Cinderpanda put their text into the message.
+"{0}" could not be done on the website
+Search could not be set on the website
+Thinking could not be set on the website
+The website did not react to the click.
+The website is still writing an earlier answer, so nothing was sent.
+The website shows another chat now, so its answer could not be read. Choose Try again to go back to it.
+The website reports a problem: {0}
+The website finished, but its answer was not found on the page.
+Enter a selector for the answer under Websites.
+Nothing new came from the website for {0} seconds, so this answer may not be complete.
+The message was sent, but no answer was found on the website within {0} seconds.
+If one is there, enter a selector for the answer under Websites.
+Opened the website again
+It was closed while it was answering.
+Cinderpanda went back to the same chat there.
+The website was closed, and this chat could not be found there again.
+The message was sent, but its answer is lost.
+From here on, this chat is sent to that website.
+The model was changed to one that can only chat.
+What you write and attach goes to the website you entered, under your account there.
+Cinderpanda doesn't know who runs that website or which model answers.
+Many websites limit automated use in their terms. Check whether this one allows it.
+Cinderpanda only uses the page of that website. Nothing goes to anyone else.
+Chatting with the AI on a website you added, without leaving Cinderpanda.
+It asks for tools in its messages, and your permissions decide about each one.
+What Cinderpanda reads for it is sent to that website.
+It only chats: it can't use Cinderpanda's tools. It gets your messages, but not Cinderpanda's persona, your instructions or what Cinderpanda remembers.
+Waiting for you to sign in to {0}
+Waiting for you on the website {0}
+You are signed in to {0}
+You took care of it on {0}
+# Whether a part of a website can be used, and what came out when it was tried
+Choose it on the page.
+Optional.
+The website asks you to sign in first.
+The page is still loading.
+Several parts of the page fit, so it isn't clear which one is meant.
+It is on the page, but can't be seen right now.
+It is only there while an answer is being written.
+It is not there while the message box is empty.
+Something else is in its place now.
+It is no longer on this page.
+Something else on the page covers it.
+Switched off until something is written.
+It is switched off right now.
+Recognized by a name the website gave it.
+Recognized by its label.
+Recognized by the hint inside it.
+Recognized by its kind.
+Recognized by what it says.
+Recognized by the selector that was entered.
+Recognized only by its style names.
+They may change when the website changes.
+Recognized only by its place on the page.
+That may change when the website changes.
+Found by itself, by its label or kind.
+No file field belongs to this button, so files can't be handed over.
+It has not been chosen on the page yet.
+It was not found on the page.
+It is not on the page right now. Some websites show it only after the first message.
+The text could not be written there.
+This choice is not in the list.
+Done.
+Look at the page to see whether it did what you want.
+Choose the message box first.
+There is already something in the message box.
+Empty it first.
+Nothing could be written there.
+A word was written and taken out again.
+It can be pressed once something is written.
+Nothing was sent.
+It stayed switched off, although something was written.
+The page should show an empty chat now.
+It was pressed, but there is no empty message box now.
+This is a text field, so it can't be switched on and off for you.
+It was pressed, but it doesn't say whether it is on or off.
+So it can't be switched for you.
+It was switched over and back again.
+It takes these files: {0}
+It takes files of every kind.
+It was found.
+It is pressed when you stop an answer.
+It is being checked.
+Open the website to check it.
+# Shown on the page while a part is being chosen
+Button
+Link
+Text field
+List to choose from
+Checkbox
+Switch
+File field
+Something else
+Click to choose it
+Esc: cancel
+Alt and click: use the page itself
+Arrow up: the part around it
+This part comes from another website inside the page, so it can't be chosen.
+This is not a text field, so nothing can be written there.
+This is a text field, but a button is needed.
+This is not a list to choose from.
+This is neither a file field nor a button.
+It doesn't say whether it is on or off, so it can't be switched reliably.
+The website showed its thinking, but no answer after it.
+The page says: "{0}"
+Step {0} of {1} did not work: {2}
+This action has no steps yet.
+Nothing opened that could be chosen from.
+The choices were read. Save the configuration to use them in the chat.
+A task is using this website right now.
+The website did not let Cinderpanda's script run: {0}
+Cinderpanda's script failed on this page: {0}
+The message box of the website was emptied again and again, so nothing was sent.
+The message box is locked at the moment.
+The message box takes only {0} characters, and this message has {1}.
+The message was sent, but no button to stop the answer was seen.
+A button was found and pressed, but the website did not react to the click.
+The website uses its send button for stopping too. Cinderpanda does that by itself, so there is nothing to choose.
+It was found, pressed, and the answer stopped. Save the configuration to keep it.
+The answer was stopped. This button can't be told apart from others, but Cinderpanda finds it by itself while an answer is written.
+This file is not a website configuration from Cinderpanda.
+This file was made by a newer version of Cinderpanda. Update Cinderpanda first.
+You switched attachments off for this website, so Cinderpanda put their text into the message.
+This is an experimental feature. Switch it on under Settings, Experimental.

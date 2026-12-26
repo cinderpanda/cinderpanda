@@ -115,19 +115,7 @@ export class RelayProvider implements Provider {
   }
   private images(p: Pending): ImageRef[] { return this.part(p).flatMap((m) => (m.entry.role === 'assistant' ? [] : m.entry.images ?? [])).slice(-3); }
 
-  private compose(p: Pending): string {
-    const { req, fresh, site, code } = p;
-    const thread = this.threads.get(`${req.conversationId}:${site.id}`);
-    const body = this.part(p).map((m) => write(m.entry)).join('\n\n');
-    const reminder = `Reply code: ${code}. Finish your reply with a line that says [cinderpanda:CODE:done] or [cinderpanda:CODE:continue], with CODE replaced by the reply code.`;
-    if (fresh) {
-      return [req.system, ...req.skills.map(skillText), this.protocol.replace('{{tools}}', () => req.tools.map(describe).join('\n\n')), '# Conversation', body, reminder, END].filter(Boolean).join('\n\n');
-    }
-    // Skills and tools that joined since the last round.
-    const skills = req.skills.filter((s) => !thread?.skills.has(s.name)).map(skillText);
-    const tools = req.tools.filter((t) => !thread?.tools.has(t.name)).map(describe);
-    return [body, ...skills, ...(tools.length ? ['# New tools you can use from now on', ...tools] : []), reminder, END].join('\n\n');
-  }
+  private compose(p: Pending): string { return composeRelay(p.req, this.part(p), p.code, this.protocol, p.fresh ? undefined : this.threads.get(`${p.req.conversationId}:${p.site.id}`) ?? { tools: new Set(), skills: new Set() }); }
 
   reply(taskId: string, raw: string, manual: boolean): { accepted: boolean; reason?: string } {
     const test = this.tests.get(taskId);
@@ -147,7 +135,21 @@ export class RelayProvider implements Provider {
   }
 }
 
-const newCode = () => Array.from({ length: 5 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
+// One message with everything a website's AI needs to work with Cinderpanda's tools. known: what it was
+// told about before. Without it, it is told everything.
+export function composeRelay(req: TurnRequest, part: TurnRequest['messages'], code: string, protocol: string, known?: { tools: Set<string>; skills: Set<string> }): string {
+  const body = part.map((m) => write(m.entry)).join('\n\n');
+  const reminder = `Reply code: ${code}. Finish your reply with a line that says [cinderpanda:CODE:done] or [cinderpanda:CODE:continue], with CODE replaced by the reply code.`;
+  if (!known) {
+    return [req.system, ...req.skills.map(skillText), protocol.replace('{{tools}}', () => req.tools.map(describe).join('\n\n')), '# Conversation', body, reminder, END].filter(Boolean).join('\n\n');
+  }
+  // Skills and tools that joined since the last round.
+  const skills = req.skills.filter((s) => !known.skills.has(s.name)).map(skillText);
+  const tools = req.tools.filter((t) => !known.tools.has(t.name)).map(describe);
+  return [body, ...skills, ...(tools.length ? ['# New tools you can use from now on', ...tools] : []), reminder, END].join('\n\n');
+}
+
+export const newCode = () => Array.from({ length: 5 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
 const testMessage = (t: Test) => `This is a connection test from Cinderpanda, an app on my PC. Please reply with two lines and nothing else.\n\nLine 1: Hello from ${t.site.name}\nLine 2: [cinderpanda:CODE:done], with CODE replaced by ${t.code}\n\n${END}`;
 
 interface Thread { seq: number; tools: Set<string>; skills: Set<string> }

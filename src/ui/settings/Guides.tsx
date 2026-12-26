@@ -85,7 +85,7 @@ export function Guides({ relays, copied, first, onUse, onPage, onClose, onError 
               <li>{t('An API key is optional. Without one, nothing here costs money.')}</li>
               <li>{t('Cinderpanda never asks for a password. You sign in to websites only on the websites themselves.')}</li>
               <li>{t('You need no Firefox extension. If you still have the old "DeepSeek PowerShell bridge", Cinderpanda doesn\'t use it.')}</li>
-              <li>{t('Cinderpanda doesn\'t type into AI websites for you, because their terms don\'t allow that. That\'s why you paste and copy.')}</li>
+              <li>{t('Cinderpanda doesn\'t type into the websites of this guide for you, because their terms don\'t allow that. That\'s why you paste and copy.')}</li>
               <li>{t('You can mix: start a task with one model and hand it to another in the middle.')}</li>
             </ul>
             <h3>{t('What is ready')}</h3>

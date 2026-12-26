@@ -63,7 +63,7 @@ export function Composer({ running, providers, target, handle, talk, onMic, onSe
   const pictures = items.some((i) => 'image' in i);
   const provider = providers.find((p) => p.id === target.provider);
   const model = provider?.models.find((m) => m.id === target.model);
-  const seer = [...providers].sort((a, b) => Number(b.kind === 'local') - Number(a.kind === 'local')).flatMap((p) => (p.ready && p.kind !== 'relay' ? p.models.filter((m) => m.caps.vision && !m.lock).map((m) => ({ provider: p.id, model: m.id })) : []))[0];
+  const seer = [...providers].sort((a, b) => Number(b.kind === 'local') - Number(a.kind === 'local')).flatMap((p) => (p.ready && p.kind !== 'relay' && p.kind !== 'website' ? p.models.filter((m) => m.caps.vision && !m.lock).map((m) => ({ provider: p.id, model: m.id })) : []))[0];
   const sight = !pictures || !model ? '' : provider?.kind === 'relay' ? t('Cinderpanda can\'t hand pictures to {0} for you. The next card lets you copy them over. Their text is included in the message.', model.label)
     : model.caps.vision ? '' : t('{0} can\'t see pictures. It only gets the text in them.', model.label);
 

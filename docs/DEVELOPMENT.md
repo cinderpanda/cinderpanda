@@ -69,7 +69,7 @@ window (src/ui)  <->  main process (src/main)  <->  core process (src/core)
 
 **One task, one reply.** Every message starts a task. Gloss 1 asks the model, runs the tools it requests, returns the results and repeats. All of it belongs to one assistant message. A task is complete only when the model ended its turn, an answer exists, every tool request has a result and no approval is open. After a crash, actions that had started are marked "result unknown" and never run again by themselves.
 
-**Relay mode.** Cinderpanda prepares a message, you paste it into the website and copy the reply. Cinderpanda never controls the website. The clipboard is read only while a relay message is waiting, and text without that message's one-time code is ignored. There is no Firefox extension.
+**Relay mode.** Cinderpanda prepares a message, you paste it into the website and copy the reply. In relay mode Cinderpanda never controls the website. Only the websites you add yourself work differently, see [AI websites](#ai-websites). The clipboard is read only while a relay message is waiting, and text without that message's one-time code is ignored. There is no Firefox extension.
 
 **Switching models.** While a task runs, the model menu asks whether you mean *This task, now* or *Next message*. A switch drops the reply being written, lets a running tool finish, and gives the new model the whole conversation with all tool results. A model without tools gets the results as text and is told it has none.
 
@@ -285,6 +285,92 @@ The chat comes first. The core allows one step on the screen for each question, 
 
 Before the user said yes, the model gets to know the names of open programs at most: no titles and nothing from a window. Password managers and windows that run as administrator are refused. The permission is `guide.see`, and it asks once in each chat. Only verified skills and the user's own can use the connection `pawsteps`.
 
+## Experimental features
+
+They are in every copy of the app and off until the user joins under **Settings, Experimental**. The setting is `experimental`. The core reads it once at the start (`src/core/core.ts`), and only then adds the parts that belong to them, so switching restarts the app (`cinderpanda:experimental` in `src/main/main.ts`). While it is off, their calls are refused and the window shows nothing of them. What was set up stays in the data folder. The list and the warnings are in `src/ui/settings/Experimental.tsx`. Nothing is downloaded or sent when someone joins.
+
+So far there is one: AI websites.
+
+## AI websites
+
+This is an experimental feature, see above.
+
+**Websites** in the sidebar holds as many AI websites as you like. Each one is a model in the model menu and is used through its page. There is no API and no key. Cinderpanda opens the address inside the app, writes your message into the message box, presses send and reads the answer from the page. Who runs a website and which model answers there is not known, so the app doesn't say. There is no entry at the start.
+
+| Part | File |
+|---|---|
+| What a website consists of, limits, statuses, texts of the picker | `src/shared/website.ts` |
+| Adding, saving, duplicating, deleting | `src/core/sites.ts` |
+| The model: conversations, waiting for a sign-in, tools, next steps, errors | `src/core/providers/website.ts` |
+| The pages, one profile each | `src/main/sites.ts` |
+| What runs inside a page: finding, checking, trying, writing, reading | `src/main/website-page.ts` |
+| Choosing a part on the page | `src/main/website-picker.ts` |
+| Overview, workspace, logo editor, the switches in the message box | `src/ui/sites/` |
+
+**Set one up.**
+
+1. Choose *Add website*: the plus next to *Websites* in the sidebar, or the button at the bottom of the model menu. Enter the address, any name you like and, if you want, a logo. The address is opened exactly as you typed it. The pencil changes the name at any time.
+2. Sign in on its page if it asks for that.
+3. Look at *Parts of the page*. What Cinderpanda recognizes by itself is marked *Valid*. For anything else press *Choose* and click the part on the page. Only the message box and Send are needed.
+4. Press *Try it* where you are not sure. Trying never sends a message.
+5. Choose *Save configuration*, then *Use in chat*.
+
+**Sessions.** Every website has a Chromium profile of its own (`persist:cinderpanda-site-<id>`), also when two have the same address. Cookies, storage and sign-ins are never shared. A duplicate gets the settings and the logo, and an empty profile. Cookies that would end with the browser session get an end date 90 days ahead in the same profile, so a sign-in survives a restart of the app. What a website keeps only in `sessionStorage` is gone after a restart, as in any browser. *Sign out* and *Clear session* work on one website only.
+
+**Signing in.** Cinderpanda looks for a password or code field, a check for robots, a sign-in page and the message box. If you are needed, the task waits, the page is shown and a card says what to do. As soon as the message box can be used, the task goes on by itself. This also works when a sign-in runs out in the middle. Cinderpanda never reads or fills in a password or a code, and never gets around a check.
+
+**Parts of the page.** A chosen part is remembered in several ways. Names the website gave it, its role and its label come first, style names and its place on the page last. Everything is checked again whenever the page changes.
+
+| Status | Meaning |
+|---|---|
+| Valid | found once, and of the right kind |
+| Invalid | the wrong kind, or something else is in its place |
+| Not found | no longer on this page |
+| Needs configuration | not chosen, or several parts fit |
+| Temporarily unavailable | there, but hidden, covered, switched off or still loading, or the page is closed |
+
+**Thinking and Search** are two switches in the message box of a chat with a website. A click presses the website's own switch on its page, and pressing it there changes the one in the chat. If the page is busy or closed, or the switch is not there yet, the wish is kept and set before the next message, as soon as the switch can be used. Some websites show it only after the first message. Cinderpanda recognizes a switch by itself only if its label fits and the page says whether it is on or off. Otherwise choose it under *Parts of the page*. For a switch inside a menu, make an action of your own.
+
+**The website's thinking** is shown above the answer under *Its thinking on the website*, always in full as far as the page shows it, and is left out of the answer. Cinderpanda recognizes it by a line such as "Thought for 5 seconds" that opens and closes a part, or by the name the website gave that part. What is folded up is opened once at the end to read it, then folded up again. If it is not recognized, enter its CSS selector under *How answers are read*. What it searched and opened in between, such as "Found 26 web pages" and the links under it, is shown there too. Thinking that a website opens in a panel at the side is not read.
+
+**Your own actions** are for everything else on the page, such as a reasoning level. An action is a button or a dropdown in the message box of the chat, and each choice of a dropdown has steps of its own, up to 12. *Record* notes down what you click, switch, write or choose on the page, also across pages. Passwords, codes and the message box are left out. *Read the choices from the page* fills a dropdown after one click on the website's own. For a list inside a menu, *Show one choice on the page* records the way to one choice and adds the ones beside it. A menu that opens only when the mouse is over it becomes a step *Point at it*, which is done with a real mouse move inside the page. A button can also run at the start of a chat or before every message. Each step waits until its part is there. A choice counts as taken only after all steps worked. An action whose name sounds like deleting, paying or publishing only runs when you press it yourself, after a question.
+
+**Switching functions off.** Everything except the message box and Send can be switched off, own actions too (`Site.off`, `CustomAction.off`). It is then neither in the chat nor done on the page, but what was chosen for it stays. The button that stops an answer still counts as a sign that one is being written.
+
+**Configuration file.** *Save as a file* writes everything `CARRIED` lists in `src/shared/website.ts`, with the name, address and logo, into a .json file. Loaded into a website it becomes a draft there and keeps that website's own name, address and logo. Loaded under *Add website* it becomes a new one. The sign-in, the chats, the agreement to terms and the permission to use tools are never in it, and what is read from a file goes through `cleanSite` like everything else.
+
+**The address of a chat** may change at any time: when something is written, when it is sent, or after the answer. Cinderpanda recognizes the chat by its last message or answer on the page and keeps the newest address. The address of one single chat works as the website's address too. New chats then begin at the part before it.
+
+**Stopping.** The button that stops an answer is learned while an answer is written: it is new at the message box and goes away afterwards. *Find it for me* does the same with a short message in a new chat, which uses one message of the account.
+
+**When something fails**, the message says which step it was, what the page itself says, and what usually helps. The advice is in `FIXES` in `src/shared/website.ts`.
+
+**Tools** are off at first. When you switch them on for a website, its AI can ask for the same tools as other models, in its messages (`prompts/provider-website.md`). Your permissions decide about each one. Results, Cinderpanda's instructions and the memory you allow then go to that website.
+
+**What a page may do.** It gets no permissions such as camera, microphone or location, and downloads are blocked. Cinderpanda reads and uses it only while it shows the address you entered or a part of the same domain. Elsewhere, such as on a separate sign-in page, it only waits. Without tools the website gets your messages and attachments, but not the persona, your instructions or the memory. The stop button in the chat and *Close session* both stop it at once. For websites of companies known to limit automated use, a note about their terms has to be confirmed first.
+
+**Next steps.** The website's AI can end an answer with a marker. A marker counts on a line of its own or at the very end, not inside a sentence or a block of code, and it is never shown.
+
+| Marker | What Cinderpanda does |
+|---|---|
+| `<AGENT_CONTINUE>` | sends "Continue with the next step" and waits for the next answer |
+| `<AGENT_COMPLETE>` | stops, the task is done |
+| `<AGENT_WAITING>` | stops and waits for your next message |
+| `<AGENT_ERROR>` | stops and says that the website's AI reported an error |
+| none | stops, like a normal answer |
+
+A short note in the first message of a chat explains the markers to the website's AI. You can switch it off for each website. It stops by itself at the limit of further steps (10 at first) and when an answer repeats.
+
+**Nothing is sent twice.** A message is saved as pending before the click. After a stop, a closed page or a crash, Cinderpanda first looks whether it is already on the page. Each chat keeps the address of its chat on the website, and *New chat* is used only for a new one. If the old chat is gone, a new one starts with the conversation so far, and the activity says so.
+
+**Reading answers.** The answer is the text that appears below your message. A send button that looks different, or a stop button, shows that it is still being written. Without such a sign, an answer counts as finished after a while without changes. If this goes wrong on a website, enter CSS selectors under *How answers are read*, for example to leave out a note above an answer.
+
+**While Cinderpanda is minimized** a page would have no size, and most of its text would count as hidden. A page that is opened or resized then waits in a window nobody sees and moves back afterwards.
+
+**What can't be chosen:** parts inside a frame of another website, and parts that a page hides from every script (closed shadow roots).
+
+**Try it on a real website.** Send a short message, then a second one that refers to the first. Ask for a list and a block of code. Stop a long answer. Attach a small picture. Close the page during an answer. Start a second chat and go back to the first.
+
 ## Voice input
 
 It is listed under Extensions, but it is a part of the app: an extension runs apart from Cinderpanda and must never reach the microphone. Nothing of it comes with the app. The user picks one of three Whisper models on its page, and then whisper.cpp and that model are downloaded and compared with the fingerprints in `PARTS`. Each file of the program and the model is compared again the first time it is used after a start.
@@ -320,6 +406,7 @@ node test/e2e/welcome.mjs <folder>    first start, choosing a theme, tour, showi
 node test/e2e/languages.mjs <folder>    all 11 languages: leftover English, cut-off text
 node test/e2e/keys.mjs <folder>    API keys and thinking modes, against a stand-in server
 node test/e2e/menu.mjs <folder>    the model menu in different window sizes
+node test/e2e/website.mjs <folder> <part>    AI websites, against a made-up one on this PC. The parts are chat, thinking, layouts, moving, actions, hover, minimized, markers, trouble, several, signin, setup, file, experimental and languages, and can run at the same time. For languages, add a list such as pl,de to try only those
 node test/e2e/workspace.mjs <folder>    code workspace, switching, combined pictures, fading words, the panda in many sizes
 node test/e2e/documents.mjs <folder>    documents and PDF files; add a model name to use a real one
 node test/e2e/attach.mjs <folder> [model]    attached documents
@@ -347,6 +434,7 @@ node test/e2e/model.mjs <folder>    pictures and the browser with a real model
 - The judgement of how hard a request is goes by words and can be wrong. Choose a mode yourself when it is.
 - The live measurements were tested on one PC with an NVIDIA card. The way for AMD and Intel cards was not tested on such a card.
 - LM Studio, llama.cpp and the websites in relay mode were tested with stand-ins.
+- AI websites were tried only with a made-up website, with its own sign-in, code page and expired sign-ins. No real one was opened. Signing in is recognized by common words and fields, so on some websites it may be noticed late or not at all.
 - Documents were tested with files that Microsoft Office made from its own templates, manuals and license texts in English, Polish and Chinese, and a large CSV file. Word, Excel and PowerPoint opened all 24 results. Adobe Reader and LibreOffice were not tried.
 - Scans were only made-up ones, not photos of paper. Text recognition makes mistakes, can't read handwriting, and knows only the languages installed in Windows. Cinderpanda says so when a page gives only nonsense.
 - A PDF made from another document has its text, lists and tables, not its pictures or exact look. The text inside an existing PDF can't be rewritten. Cinderpanda doesn't sign PDF files and doesn't calculate form fields.

@@ -80,7 +80,7 @@ test('core texts are translated; other people\'s words are not', async () => {
   // Every sentence the core puts together from parts has to be known.
   const parts = [
     ...(['plan', 'credit', 'permission', 'region', 'quota', 'gone'] as LockKind[]).map((k) => lockText(k, 'Groq')),
-    ...[['local', 'ollama', 'Ollama', 'qwen3.5:9b'], ['local', 'ollama', 'Ollama', 'someone/thing:7b'], ['local', 'lmstudio', 'LM Studio', 'x'], ['local', 'llamacpp', 'llama.cpp', 'x'], ['cloud', 'a', 'Groq', 'x'], ['relay', 'relay', 'Kimi', 'kimi']].flatMap((a) => safetyOf(...(a as [any, string, string, string])).points.map((p) => p.text)),
+    ...[['local', 'ollama', 'Ollama', 'qwen3.5:9b'], ['local', 'ollama', 'Ollama', 'someone/thing:7b'], ['local', 'lmstudio', 'LM Studio', 'x'], ['local', 'llamacpp', 'llama.cpp', 'x'], ['cloud', 'a', 'Groq', 'x'], ['relay', 'relay', 'Kimi', 'kimi'], ['website', 'website', 'Your websites', 'test']].flatMap((a) => safetyOf(...(a as [any, string, string, string])).points.map((p) => p.text)),
     'Free models today: 42 of 50 requests left. Left on this key: $3.20.', 'Credit left: 4.20 USD.', 'Groq reports this about your key.', 'Looked at the progress: 6 of 24 replies used', 'Almost at the limit: 6 of 8 replies used',
     'It used all 8 rounds of the mode No Think. What was done so far is saved.', 'Keys and passwords are never remembered.', 'The memory is full. Delete something you no longer need first.',
   ];

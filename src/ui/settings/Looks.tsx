@@ -14,7 +14,7 @@ export function Slider({ label, value, min, max, step = 1, show, onChange }: { l
 }
 
 export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange(v: T): void }) {
-  return <div className="segments" role="radiogroup" aria-label={label}>{options.map(([id, name]) => <button key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>;
+  return <div className="segments" role="radiogroup" aria-label={label}>{options.map(([id, name]) => <button type="button" key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>;
 }
 
 function Preview({ vars, children }: { vars: Record<string, string>; children?: ReactNode }) {

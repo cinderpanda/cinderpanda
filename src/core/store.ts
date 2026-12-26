@@ -75,7 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   typography: { ui: 'Geist', read: 'Geist', code: 'JetBrains Mono', uiSize: 15, readSize: 16, codeSize: 13, weight: 400, lineHeight: 1.65 },
   companion: { show: true, calm: false }, fadeText: true, roblox: true, keepScreenshots: false, browserWidth: 45,
   reasoning: false, monitor: true, memory: { on: true, auto: true, cloud: false, focus: '', never: '' },
-  voice: { on: false, model: 'small', language: 'auto', sound: true },
+  voice: { on: false, model: 'small', language: 'auto', sound: true }, experimental: false,
 };
 
 type Row = Record<string, any>;
@@ -183,7 +183,7 @@ export class Store {
     }
     return { shown, newest, versions };
   }
-  private together<T>(fn: () => T): T {
+  together<T>(fn: () => T): T {
     this.db.exec('BEGIN IMMEDIATE');
     try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
@@ -348,11 +348,12 @@ export class Store {
   clearMemories() { this.db.exec('DELETE FROM memories'); }
 
   // ---- settings ----
-  private value<T>(key: string): T | undefined {
+  value<T>(key: string): T | undefined {
     const r = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as Row | undefined;
     return r && JSON.parse(r.value) as T;
   }
-  private keep(key: string, value: unknown) {
+  drop(key: string) { this.db.prepare('DELETE FROM settings WHERE key = ?').run(key); }
+  keep(key: string, value: unknown) {
     this.db.prepare('INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
   }
   getPermissions(): Permissions {

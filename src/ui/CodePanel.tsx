@@ -2,7 +2,7 @@
 // Files that exist only in the chat are saved while the user types. Files on this PC are saved only
 // when the user says so, and never over a change that came from somewhere else.
 import { Code, Copy, FilePlus2, FileText, Globe, HardDrive, Maximize2, Minimize2, PanelRightClose, Save, Square, Trash2, Undo2, X } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createContext, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { languageName, languageOf } from '../shared/code.ts';
 import { countChanges, diff, hunks, type Line } from '../shared/diff.ts';
 import type { Task, WorkFile } from '../shared/types.ts';
@@ -11,16 +11,21 @@ import { PanelEdge } from './BrowserPanel.tsx';
 import { CopyButton } from './CopyButton.tsx';
 import { highlight } from './highlight.tsx';
 import { t, tc } from './i18n/index.ts';
+import { Logo } from './Logo.tsx';
 
-export type View = 'web' | 'code' | 'doc';
+export type View = 'web' | 'code' | 'doc' | 'site';
+// The AI website the open chat uses, if it uses one. Only then its page can be shown here.
+export const SiteOfChat = createContext<string | undefined>(undefined);
 
 // Both panels share one place, and this chooses between them.
 export function PanelSwitch({ view, onView }: { view: View; onView(v: View): void }) {
+  const site = useContext(SiteOfChat);
   return (
     <div className="panel-switch" role="radiogroup" aria-label={t('What is shown beside the chat')}>
       <button role="radio" aria-checked={view === 'web'} onClick={() => onView('web')} aria-label={t('Browser')} title={t('Browser')}><Globe size={15} /></button>
       <button role="radio" aria-checked={view === 'code'} onClick={() => onView('code')} aria-label={t('Code')} title={t('Code')}><Code size={15} /></button>
       <button role="radio" aria-checked={view === 'doc'} onClick={() => onView('doc')} aria-label={t('Documents')} title={t('Documents')}><FileText size={15} /></button>
+      {site && <button role="radio" aria-checked={view === 'site'} onClick={() => onView('site')} aria-label={t('The AI website')} title={t('The AI website')}><Logo brand={`site:${site}`} size={16} /></button>}
     </div>
   );
 }

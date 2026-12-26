@@ -7,11 +7,12 @@
 // delete a memory only when the user's own last message asks for that.
 import { randomUUID } from 'node:crypto';
 import { KEY_IN_TEXT } from '../shared/cloud.ts';
-import { MEMORY_KINDS, type Memory, type MemoryKind, type Settings } from '../shared/types.ts';
+import { MEMORY_KINDS, type Memory, type MemoryKind, type ProviderStatus, type Settings } from '../shared/types.ts';
 import { redact } from './redact.ts';
 import type { Store } from './store.ts';
 import { ToolError, type Tool } from './tools/types.ts';
 
+type Kind = ProviderStatus['kind'];
 const MOST = 300; // in all
 const LONGEST = 300;
 const ALWAYS = 6; // wishes about how Cinderpanda works count in every chat
@@ -114,10 +115,10 @@ export class Memories {
   clear() { this.store.clearMemories(); this.changed(); }
 
   // Memories leave this PC only with the user's permission.
-  private mayGo(kind: 'local' | 'relay' | 'cloud') { const { on, cloud } = this.settings; return on && (kind === 'local' || cloud); }
+  private mayGo(kind: Kind) { const { on, cloud } = this.settings; return on && (kind === 'local' || cloud); }
 
   // Only what has to do with this request, plus the user's general wishes.
-  relevant(request: string, kind: 'local' | 'relay' | 'cloud'): Memory[] {
+  relevant(request: string, kind: Kind): Memory[] {
     if (!this.mayGo(kind)) return [];
     const all = this.list();
     const about = words(request);
@@ -132,7 +133,7 @@ export class Memories {
     return [...always, ...fitting];
   }
   // `last`: the user's last message, which decides what they ask of the memory itself.
-  prompt(request: string, kind: 'local' | 'relay' | 'cloud', last = request): string | undefined {
+  prompt(request: string, kind: Kind, last = request): string | undefined {
     const { on, auto, focus, never } = this.settings;
     const ask = asked(last);
     const about = ask.remember || ask.list;

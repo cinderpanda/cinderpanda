@@ -3,6 +3,7 @@ import { Brain, Check, Download, ExternalLink, Eye, KeyRound, Lock, Search, Tras
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Category, Download as Progress, ModelCard, ModelFound, ModelLibrary, PromptMode, Settings, Target } from '../../shared/types.ts';
 import { cloudForSite } from '../../shared/cloud.ts';
+import { WEBSITE } from '../../shared/website.ts';
 import { api, onEvent } from '../bridge.ts';
 import { Locked } from '../Locked.tsx';
 import { brandOf, Logo } from '../Logo.tsx';
@@ -16,7 +17,7 @@ const FILTERS: [Category | 'all', string][] = [
 const FIT = { good: m('Runs well'), tight: m('Tight fit'), slow: m('Slow here'), no: m('Too big') };
 export const gb = (n?: number) => (n ? `${n < 10 ? n.toFixed(1) : Math.round(n)} GB` : '');
 export const marketed = (n: number) => `${Math.round((n * 1e9) / 2 ** 30)} GB`; // how cards and memory are sold
-const logoOf = (c: ModelCard) => (c.provider === 'relay' ? { chatgpt: 'openai' }[c.model] ?? c.model : brandOf(c.model));
+const logoOf = (c: ModelCard) => (c.provider === WEBSITE ? `site:${c.model}` : c.provider === 'relay' ? { chatgpt: 'openai' }[c.model] ?? c.model : brandOf(c.model));
 const idOf = (c: ModelCard) => `${c.provider}/${c.model}`;
 
 const PROMPTS: Record<PromptMode, [string, string]> = {
@@ -25,9 +26,9 @@ const PROMPTS: Record<PromptMode, [string, string]> = {
   none: [m('No Prompt'), m('No instructions at all. Without skills the model can\'t use the browser or Roblox Studio. Useful for local models.')],
 };
 
-interface Props { settings: Settings; onSave(p: Partial<Settings>): void; current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onKeys(site?: string): void; onError(e: unknown): void }
+interface Props { settings: Settings; onSave(p: Partial<Settings>): void; current: Target; running: boolean; onUse(t: Target): void; onSwitch(t: Target): void; onKeys(site?: string): void; onWebsite(id: string): void; onError(e: unknown): void }
 
-export function Models({ settings, onSave, current, running, onUse, onSwitch, onKeys, onError }: Props) {
+export function Models({ settings, onSave, current, running, onUse, onSwitch, onKeys, onWebsite, onError }: Props) {
   const [lib, setLib] = useState<ModelLibrary>();
   const [downloads, setDownloads] = useState<Record<string, Progress>>({});
   const [query, setQuery] = useState('');
@@ -58,9 +59,10 @@ export function Models({ settings, onSave, current, running, onUse, onSwitch, on
 
   const groups = ([
     [m('Ready on this PC'), shown.filter((c) => c.ready && c.categories.includes('local'))],
-    [m('With your API keys'), shown.filter((c) => c.categories.includes('cloud') && c.provider !== 'relay')],
+    [m('With your API keys'), shown.filter((c) => c.categories.includes('cloud') && c.provider !== 'relay' && c.provider !== WEBSITE)],
+    [m('Your websites'), shown.filter((c) => c.provider === WEBSITE)],
     [m('Through websites'), shown.filter((c) => c.provider === 'relay')],
-    [m('Download to this PC'), shown.filter((c) => !c.ready && !c.lock)],
+    [m('Download to this PC'), shown.filter((c) => !c.ready && !c.lock && c.provider !== WEBSITE)],
   ] as const).filter(([, l]) => l.length);
   const card = shown.find((c) => idOf(c) === picked) ?? groups[0]?.[1][0];
   const hidden = lib.cards.filter((c) => !c.ready && c.fit?.level === 'no').length;
@@ -93,7 +95,7 @@ export function Models({ settings, onSave, current, running, onUse, onSwitch, on
           {hidden > 0 && <label className="tick"><input type="checkbox" checked={big} onChange={(e) => setBig(e.target.checked)} />{t('Show {0} models too big for this PC', hidden)}</label>}
           <AddByName onAdd={(model) => { api('download', { model }).catch(onError); }} downloads={downloads} known={lib.cards} />
         </div>
-        {card && <Details key={idOf(card)} card={card} progress={downloads[card.model]} inUse={same(card, current)} running={running} onUse={() => onUse({ provider: card.provider, model: card.model })} onSwitch={() => onSwitch({ provider: card.provider, model: card.model })} onKeys={onKeys} onError={onError}
+        {card && <Details key={idOf(card)} card={card} progress={downloads[card.model]} inUse={same(card, current)} running={running} onUse={() => onUse({ provider: card.provider, model: card.model })} onSwitch={() => onSwitch({ provider: card.provider, model: card.model })} onKeys={onKeys} onWebsite={onWebsite} onError={onError}
           clear={() => setDownloads(({ [card.model]: _, ...rest }) => rest)} />}
       </div>
       <div>
@@ -110,9 +112,9 @@ export function Models({ settings, onSave, current, running, onUse, onSwitch, on
   );
 }
 
-interface DetailsProps { card: ModelCard; progress?: Progress; inUse: boolean; running: boolean; onUse(): void; onSwitch(): void; onKeys(site?: string): void; onError(e: unknown): void; clear(): void }
+interface DetailsProps { card: ModelCard; progress?: Progress; inUse: boolean; running: boolean; onUse(): void; onSwitch(): void; onKeys(site?: string): void; onWebsite(id: string): void; onError(e: unknown): void; clear(): void }
 
-function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, onError, clear }: DetailsProps) {
+function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, onWebsite, onError, clear }: DetailsProps) {
   const [sure, setSure] = useState(false);
   const facts = [[m('Parameters'), c.params], [m('Compression'), c.quant], [m('Download'), gb(c.sizeGb)], [m('Memory in use'), c.fit && t('about {0}', gb(c.fit.needsGb))], [m('Takes in at once'), c.context && t('{0}K tokens', Math.round(c.context / 1000))], [m('Runs with'), c.runtime], [m('Price per million tokens'), priceText(c)]].filter(([, v]) => v);
   const start = () => { clear(); api('download', { model: c.model }).catch(onError); };
@@ -120,7 +122,7 @@ function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, o
   return (
     <article className="model-details">
       <h3 className="with-logo"><Logo brand={logoOf(c)} size={24} />{c.label}</h3>
-      <p className="model-by">{[c.maker, c.provider === 'relay' ? t('through its website') : c.model].filter(Boolean).join(', ')}</p>
+      <p className="model-by">{[c.maker, c.provider === 'relay' || c.provider === WEBSITE ? t('through its website') : c.model].filter(Boolean).join(', ')}</p>
       <ul className="caps">
         <li className={c.caps.tools ? '' : 'no'}><Wrench size={14} />{c.caps.tools ? t('Uses tools') : t('No tools')}</li>
         {c.caps.thinking && <li><Brain size={14} />{t('Can think first')}</li>}
@@ -138,7 +140,8 @@ function Details({ card: c, progress, inUse, running, onUse, onSwitch, onKeys, o
         {c.ready && <button className={c.provider === 'relay' ? '' : 'primary'} disabled={inUse} onClick={onUse}>{inUse ? t('In use') : c.provider === 'relay' ? t('Use by hand: paste and copy') : running ? t('Use for the next message') : t('Use this model')}</button>}
         {c.ready && running && !inUse && <button onClick={onSwitch} title={t('The new model takes over where the current one is')}>{t('Switch the running task')}</button>}
         {c.downloadable && !busy && <button className={c.fit?.level === 'no' ? '' : 'primary'} onClick={start}><Download size={15} />{t('Download {0}', gb(c.sizeGb))}</button>}
-        {!c.ready && !c.lock && !c.downloadable && <p>{t('Install Ollama first. It\'s the program that runs this model.')}</p>}
+        {c.provider === WEBSITE && <button className={c.ready ? '' : 'primary'} onClick={() => onWebsite(c.model)}>{t('Open its settings')}</button>}
+        {!c.ready && !c.lock && !c.downloadable && c.provider !== WEBSITE && <p>{t('Install Ollama first. It\'s the program that runs this model.')}</p>}
         {busy && <><Bar progress={progress} /><button className="icon" onClick={() => { api('cancelDownload', { model: c.model }).catch(onError); }} aria-label={t('Stop the download')} title={t('Stop. You can continue later')}><X size={16} /></button></>}
         {c.ready && c.provider === 'ollama' && (sure
           ? <><button className="danger" onClick={() => { api('deleteModel', { model: c.model }).catch(onError); }}>{t('Delete {0}', gb(c.sizeGb))}</button><button className="quiet" onClick={() => setSure(false)}>{t('Keep it')}</button></>

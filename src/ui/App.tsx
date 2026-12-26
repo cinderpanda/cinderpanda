@@ -1,12 +1,12 @@
-import { BookOpen, Code, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as Gear, ShieldCheck, Trash2 } from 'lucide-react';
+import { AppWindow, BookOpen, Code, Download, Globe, PanelLeft, Pencil, Plus, Search, Settings as Gear, ShieldCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserState } from '../shared/browser.ts';
 import { MODES, type Permissions } from '../shared/permissions.ts';
-import { isFinal, type Approval, type Conversation, type Job, type Load, type Message, type OpenDocument, type ProviderStatus, type RelayRequest, type Settings, type Target, type WorkFile, type Working } from '../shared/types.ts';
+import { isFinal, type Approval, type Conversation, type Job, type Load, type Message, type OpenDocument, type ProviderStatus, type RelayRequest, type Settings, type SiteWait, type Target, type WorkFile, type Working } from '../shared/types.ts';
 import { api, browser, browserState, exportChat, notify, onEvent, setWords } from './bridge.ts';
 import { BrowserPanel } from './BrowserPanel.tsx';
-import { ApprovalCard, RelayCard } from './Cards.tsx';
-import { CodePanel, type View } from './CodePanel.tsx';
+import { ApprovalCard, RelayCard, SiteWaitCard } from './Cards.tsx';
+import { CodePanel, SiteOfChat, type View } from './CodePanel.tsx';
 import { Companion } from './Companion.tsx';
 import { JobList } from './Jobs.tsx';
 import { Composer, type ComposerHandle, type Draft } from './Composer.tsx';
@@ -23,6 +23,11 @@ import { SettingsDialog, type Page } from './settings/Settings.tsx';
 import { useTalk } from './talk.ts';
 import { ThinkMenu } from './ThinkMenu.tsx';
 import { VOICE } from '../shared/voice.ts';
+import { fixFor, WEBSITE } from '../shared/website.ts';
+import { SitesPage } from './sites/Sites.tsx';
+import { SiteSwitches } from './sites/Switches.tsx';
+import { SitePanel } from './sites/SiteView.tsx';
+import { setSites, watchSites } from './sites/store.ts';
 import { FilesOfChat, Outcome, Thread } from './Thread.tsx';
 
 const SUGGESTIONS = [m('What is using the most memory right now?'), m('How much space is left on my drives?'), m('Which version of Firefox do I have?')];
@@ -39,6 +44,10 @@ export function App({ greeted }: { greeted?: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [relays, setRelays] = useState<RelayRequest[]>([]);
+  const [experimental, setExperimental] = useState(false);
+  const [waits, setWaits] = useState<SiteWait[]>([]); // tasks that wait for a sign-in
+  const [atSites, setAtSites] = useState<{ id?: string; add?: number }>(); // the page "Websites" fills the window
+  const unsaved = useRef<(go: () => void) => void>(undefined); // asks first, while a website has changes that are not saved
   const [copied, setCopied] = useState<string[]>([]); // relay codes already on the clipboard
   const [choice, setChoice] = useState<Target>({ provider: 'ollama', model: '' });
   const [sidebar, setSidebar] = useState(() => !isSmall());
@@ -79,7 +88,9 @@ export function App({ greeted }: { greeted?: boolean }) {
     const q = queryRef.current;
     api('conversations', { query: q }).then((list) => { if (q === queryRef.current) setConversations(list); }).catch(fail);
   }, [fail]);
-  const refreshProviders = useCallback(() => { api('providers').then(setProviders).catch(fail); }, [fail]);
+  // Asking every provider can take a while. An older answer never replaces a newer one.
+  const askedProviders = useRef(0);
+  const refreshProviders = useCallback(() => { const nr = ++askedProviders.current; api('providers').then((x) => { if (nr === askedProviders.current) setProviders(x); }).catch(fail); }, [fail]);
   const loadMessages = useCallback((id: string) => {
     api('files', { conversationId: id }).then((f) => { if (currentRef.current === id) setFiles(f); }).catch(fail);
     api('jobs', { conversationId: id }).then((j) => { if (currentRef.current === id) setJobs(j); }).catch(fail);
@@ -96,6 +107,9 @@ export function App({ greeted }: { greeted?: boolean }) {
     setApprovals(b.approvals);
     setRelays(b.relays);
     setWorking(b.working);
+    setSites(b.sites);
+    setWaits(b.waits);
+    setExperimental(b.experimental);
     return b;
   }, []);
 
@@ -106,7 +120,8 @@ export function App({ greeted }: { greeted?: boolean }) {
     }).catch(fail);
     browser('layout').then(browserState).then(setWeb).catch(fail); // after a reload the panel starts closed
     refreshProviders();
-    return onEvent((e) => {
+    const offSites = watchSites();
+    const off = onEvent((e) => {
       switch (e.type) {
         case 'conversations': return refreshList();
         case 'models': return refreshProviders();
@@ -123,6 +138,12 @@ export function App({ greeted }: { greeted?: boolean }) {
         case 'approval-closed': return setApprovals((l) => l.filter((a) => a.id !== e.id));
         case 'relay': return setRelays((l) => [...l.filter((r) => r.taskId !== e.relay.taskId), e.relay]);
         case 'relay-closed': return setRelays((l) => l.filter((r) => r.taskId !== e.taskId));
+        case 'site-wait':
+          notify(t('Cinderpanda needs you'), e.wait.person ? t('{0} needs something only you can do', e.wait.name) : t('Sign in to {0}', e.wait.name));
+          setWaits((l) => [...l.filter((w) => w.taskId !== e.wait.taskId), e.wait]);
+          if (e.wait.conversationId === currentRef.current && !pageRef.current) { setView('site'); setPanel(true); }
+          return;
+        case 'site-go': return setWaits((l) => l.filter((w) => w.taskId !== e.taskId));
         case 'relay-copied': return setCopied((l) => [...l.slice(-20), e.code]);
         case 'replaced': return setMessages((l) => l.filter((x) => !e.ids.includes(x.id)));
         case 'working': return setWorking(e.working);
@@ -158,6 +179,7 @@ export function App({ greeted }: { greeted?: boolean }) {
           return setError(t('Cinderpanda\'s core stopped unexpectedly and was restarted. Choose Continue to pick the task up again.'));
       }
     });
+    return () => { offSites(); off(); };
   }, [bootstrap, fail, loadMessages, putFile, refreshList, refreshProviders]);
 
   const dark = settings ? (settings.theme === 'system' ? systemDark : settings.theme === 'dark') : systemDark;
@@ -187,7 +209,8 @@ export function App({ greeted }: { greeted?: boolean }) {
     return () => clearTimeout(timer);
   }, [query, refreshList]);
 
-  const open = useCallback((c?: Conversation) => {
+  const leaveSites = useCallback((go: () => void) => { const then = () => { unsaved.current = undefined; setAtSites(undefined); go(); }; if (unsaved.current) unsaved.current(then); else then(); }, []);
+  const open = useCallback((c?: Conversation) => leaveSites(() => {
     currentRef.current = c?.id;
     setCurrent(c?.id);
     setMessages([]);
@@ -200,7 +223,8 @@ export function App({ greeted }: { greeted?: boolean }) {
     if (!c && s && s.newChatDepth !== 'last' && (s.autoDepth || s.newChatDepth !== s.depth)) api('saveSettings', { depth: s.newChatDepth, autoDepth: false }).then(setSettings).catch(fail);
     if (c) { setChoice({ provider: c.provider, model: c.model }); loadMessages(c.id); }
     if (isSmall()) setSidebar(false);
-  }, [loadMessages, fail]);
+  }), [loadMessages, fail, leaveSites]);
+  const openSites = (id?: string, add?: boolean) => { const go = () => { setPage(undefined); setAtSites({ id, ...(add ? { add: Date.now() } : {}) }); if (isSmall()) setSidebar(false); }; if (unsaved.current) unsaved.current(go); else go(); };
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -244,7 +268,7 @@ export function App({ greeted }: { greeted?: boolean }) {
   const openPanel = (what: View) => { hiddenDuring.current = undefined; setView(what); setPanel(true); if (what === 'web' && !web.open) browser('new').catch(fail); };
   const chatFiles = useMemo(() => ({ files, open: (id: string) => { hiddenDuring.current = undefined; setFile(id); setView('code'); setPanel(true); } }), [files]);
   const busy = new Set([...working.tasks, ...working.jobs]);
-  const attention = new Set([...approvals, ...relays].map((x) => x.conversationId));
+  const attention = new Set([...approvals, ...relays, ...waits].map((x) => x.conversationId));
   // The chat itself remembers the choice too, so it is the same after looking at another chat.
   const use = (t: Target) => { setChoice(t); void save(t); if (current) api('useModel', { conversationId: current, target: t }).catch(fail); };
   // Moving a running task also moves the chat, so the next message doesn't jump back.
@@ -252,22 +276,25 @@ export function App({ greeted }: { greeted?: boolean }) {
   const companion = settings?.companion;
   const openKeys = (to?: string) => { setSite(to); setPage('keys'); };
   const task = messages.findLast((m) => m.task)?.task;
-  const errorBar = error && <div className="error-bar" role="alert"><span>{tc(error)}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>;
+  const errorBar = error && <div className="error-bar" role="alert"><span>{tc(error)}{choice.provider === WEBSITE && fixFor(error) && <small className="fix">{t('What you can do: {0}', t(fixFor(error)))}</small>}</span><button className="link" onClick={() => setError('')}>{t('Dismiss')}</button></div>;
   const composer = (
     <Composer key={current ?? 'new'} handle={composerRef} running={running} providers={providers} target={choice} talk={talk} onMic={() => { if (settings?.voice.on) talk.toggle(); else { setSite(VOICE); setPage('market'); } }} onSend={send} onStop={stop} onUse={use} onKeys={() => openKeys()}>
-      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={openKeys} />
+      <ModelMenu providers={providers} value={choice} running={running} onOpen={refreshProviders} onNext={use} onSwitch={switchTask} onBrowse={() => setPage('models')} onKeys={openKeys} onWebsite={openSites} onAddWebsite={experimental ? () => openSites(undefined, true) : undefined} />
       {permissions && <button type="button" data-tour="permissions" className={`picker-button mode-button${permissions.mode === 'ask' ? ' strict' : ''}`} onClick={() => setPage('permissions')} title={t('{0}. Click to change permissions', t(MODES[permissions.mode].label))} aria-label={t('Permissions: {0}', t(MODES[permissions.mode].label))}><ShieldCheck size={14} /><span>{t(MODES[permissions.mode].short)}</span></button>}
-      {settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(d) => { void save(d === 'auto' ? { autoDepth: true, newChatDepth: 'last' } : { depth: d, autoDepth: false }); }} onSave={save} />}
+      {choice.provider === WEBSITE ? <SiteSwitches id={choice.model} running={!!running} onError={fail} onSetUp={openSites} /> : settings && <ThinkMenu depth={settings.depth} model={findModel(providers, choice)[1]} website={choice.provider === 'relay'} running={!!running} settings={settings} onDepth={(d) => { void save(d === 'auto' ? { autoDepth: true, newChatDepth: 'last' } : { depth: d, autoDepth: false }); }} onSave={save} />}
     </Composer>
   );
 
+  const siteOfChat = !experimental ? undefined : running ? (running.provider === WEBSITE ? running.model : undefined) : choice.provider === WEBSITE ? choice.model : undefined;
+  const side = panel && !atSites && (view !== 'site' || !!siteOfChat);
   const beside = {
     task: running, wide, onView: openPanel, onWide: setWide, onHide: hidePanel, onStop: stop, onError: fail,
     onResize: (percent: number, done: boolean) => { const w = Math.min(70, Math.max(25, percent)); setWide(false); setWidth(w); if (done) void save({ browserWidth: w }); },
   };
 
   return (
-    <div className={`app${sidebar ? '' : ' narrow'}${panel ? ' browsing' : ''}`} style={panel ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
+    <SiteOfChat value={siteOfChat}>
+    <div className={`app${sidebar ? '' : ' narrow'}${side ? ' browsing' : ''}${atSites ? ' at-sites' : ''}`} style={side ? { '--web': `${wide ? 70 : width}vw` } as React.CSSProperties : undefined}>
       <aside className="sidebar" inert={!sidebar} data-tour="sidebar">
         <div className="brand">
           <Panda size={30} /><b>{t('Cinderpanda')}</b>
@@ -280,13 +307,17 @@ export function App({ greeted }: { greeted?: boolean }) {
             <div key={day} className="day">
               <h2>{day}</h2>
               {list.map((c) => (
-                <ChatRow key={c.id} chat={c} on={c.id === current} attention={attention.has(c.id)} working={busy.has(c.id)} onOpen={() => open(c)} onDelete={() => setDeleting(c)}
+                <ChatRow key={c.id} chat={c} on={!atSites && c.id === current} attention={attention.has(c.id)} working={busy.has(c.id)} onOpen={() => open(c)} onDelete={() => setDeleting(c)}
                   onRename={(title) => { api('rename', { conversationId: c.id, title }).catch(fail); }} />
               ))}
             </div>
           ))}
           {!conversations.length && <p className="none">{query ? t('No chats match that.') : t('Your chats will appear here.')}</p>}
         </nav>
+        {experimental && <div className="side-sites">
+          <button className="side-settings" onClick={() => openSites()} aria-current={atSites ? 'page' : undefined}><AppWindow size={17} />{t('Websites')}</button>
+          <button className="icon" onClick={() => openSites(undefined, true)} aria-label={t('Add website')} title={t('Add website')}><Plus size={17} /></button>
+        </div>}
         <button className="side-settings" onClick={() => setPage('guides')}><BookOpen size={17} />{t('Setup guide')}</button>
         <button className="side-settings" data-tour="settings" onClick={() => setPage('general')}><Gear size={17} />{t('Settings')}</button>
       </aside>
@@ -303,8 +334,9 @@ export function App({ greeted }: { greeted?: boolean }) {
           {active && messages.length > 0 && (
             <button className="icon" onClick={() => { exportChat(active.id).catch(fail); }} aria-label={t('Save chat as a file')} title={t('Save chat as a file')}><Download size={17} /></button>
           )}
-          {!panel && <button className="icon" onClick={() => openPanel('code')} aria-label={t('Open the code workspace')} title={t('Open the code workspace')}><Code size={17} /></button>}
-          {!panel && <button className="icon" data-tour="browser" onClick={() => openPanel('web')} aria-label={t('Open Cinderpanda\'s browser')} title={t('Open Cinderpanda\'s browser')}><Globe size={17} /></button>}
+          {!side && siteOfChat && <button className="icon" onClick={() => openPanel('site')} aria-label={t('Show the AI website')} title={t('Show the AI website')}><AppWindow size={17} /></button>}
+          {!side && <button className="icon" onClick={() => openPanel('code')} aria-label={t('Open the code workspace')} title={t('Open the code workspace')}><Code size={17} /></button>}
+          {!side && <button className="icon" data-tour="browser" onClick={() => openPanel('web')} aria-label={t('Open Cinderpanda\'s browser')} title={t('Open Cinderpanda\'s browser')}><Globe size={17} /></button>}
         </header>
         {current ? (
           <FilesOfChat value={chatFiles}>
@@ -313,7 +345,8 @@ export function App({ greeted }: { greeted?: boolean }) {
                 <>
                   {approvals.filter((a) => a.taskId === task.id).map((a) => <ApprovalCard key={a.id} approval={a} onError={fail} />)}
                   {relays.filter((r) => r.taskId === task.id).map((r) => <RelayCard key={r.code} relay={r} copied={copied.includes(r.code)} onError={fail} />)}
-                  <Outcome task={task} last={last} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target: target ?? (choice.model ? choice : undefined), depth }).catch(fail); }} />
+                  {waits.filter((w) => w.taskId === task.id).map((w) => <SiteWaitCard key={w.taskId} wait={w} onShow={() => openPanel('site')} onError={fail} />)}
+                  <Outcome task={task} last={last} onSetUp={task.provider === WEBSITE ? () => openSites(task.model) : undefined} onUse={use} onResume={(target) => { if (target) use(target); api('resume', { taskId: task.id, target: target ?? (choice.model ? choice : undefined), depth }).catch(fail); }} />
                 </>
               )}
             </Thread>
@@ -330,10 +363,12 @@ export function App({ greeted }: { greeted?: boolean }) {
         )}
       </main>
 
-      {panel && view === 'web' && <BrowserPanel state={web} {...beside} />}
-      {panel && view === 'code' && <CodePanel files={files} chat={current} selected={file} onSelect={setFile} onFile={putFile} {...beside} />}
-      {panel && view === 'doc' && <DocPanel documents={docs} selected={docAt?.id} go={docAt} onSelect={(id) => setDocAt({ id })} onClose={(id) => { api('closeDocument', { id }).catch(fail); setDocs((l) => l.filter((d) => d.id !== id)); if (docs.length === 1) hidePanel(); }} {...beside} />}
-      {page && settings && permissions && <SettingsDialog page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} site={site} onPage={(p, to) => { setSite(to); setPage(p); }} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
+      {atSites && <SitesPage at={atSites.id} add={atSites.add} settings={settings} onSave={save} sidebar={sidebar} current={choice} tasks={running?.provider === WEBSITE ? [running.model] : []} onSidebar={() => setSidebar(true)} onGo={(id) => setAtSites({ id })} onUse={(x) => leaveSites(() => use(x))} onPermissions={() => setPage('permissions')} onGuard={(ask) => { unsaved.current = ask; }} />}
+      {side && view === 'site' && siteOfChat && <SitePanel key={siteOfChat} site={siteOfChat} {...beside} onSetUp={openSites} />}
+      {side && view === 'web' && <BrowserPanel state={web} {...beside} />}
+      {side && view === 'code' && <CodePanel files={files} chat={current} selected={file} onSelect={setFile} onFile={putFile} {...beside} />}
+      {side && view === 'doc' && <DocPanel documents={docs} selected={docAt?.id} go={docAt} onSelect={(id) => setDocAt({ id })} onClose={(id) => { api('closeDocument', { id }).catch(fail); setDocs((l) => l.filter((d) => d.id !== id)); if (docs.length === 1) hidePanel(); }} {...beside} />}
+      {page && settings && permissions && <SettingsDialog experimental={experimental} page={page} settings={settings} permissions={permissions} onPermissions={setPermissions} relays={relays} copied={copied} dark={dark} current={choice} running={!!running} site={site} onPage={(p, to) => { setSite(to); setPage(p); }} onSave={save} onUse={use} onSwitch={switchTask} onClose={() => setPage(undefined)} onWebsite={openSites} onIntro={(what) => { setPage(undefined); setIntro(what); }} />}
       {intro === 'welcome' && settings && (
         <Welcome greeted={greeted} settings={settings} current={choice} onSave={save} onUse={use}
           onClose={(tour) => { void save({ tour: { welcomed: true, again: false } }); setIntro(tour ? {} : undefined); }} />
@@ -352,6 +387,7 @@ export function App({ greeted }: { greeted?: boolean }) {
         }} />
       )}
     </div>
+    </SiteOfChat>
   );
 }
 

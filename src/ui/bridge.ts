@@ -1,6 +1,7 @@
 import type { Bridge } from '../main/preload.ts';
 import type { BrowserState } from '../shared/browser.ts';
 import type { CloudConnection, NewConnection } from '../shared/cloud.ts';
+import type { SiteLive } from '../shared/website.ts';
 import type { Api, ApiMethod, CustomFont, ImageRef } from '../shared/types.ts';
 
 const cinderpanda = (window as unknown as { cinderpanda: Bridge }).cinderpanda;
@@ -25,6 +26,11 @@ export const placeOf = (file: File): string => cinderpanda.placeOf(file);
 export const pickFolder = () => unwrap<string | null>(cinderpanda.pickFolder());
 export const browser = <T = void>(action: 'state' | 'layout' | 'visit' | 'go' | 'new' | 'select' | 'close' | 'forget', value?: unknown) => unwrap<T>(cinderpanda.browser(action, value));
 export const browserState = () => browser<BrowserState>('state');
+// The page and the browser session of one AI website.
+export const website = <T = void>(action: 'start' | 'restart' | 'go' | 'close' | 'check' | 'test' | 'flip' | 'perform' | 'record' | 'recorded' | 'choices' | 'catchStop' | 'pick' | 'unpick' | 'signOut' | 'clear' | 'remove' | 'layout', id?: string, value?: unknown) => unwrap<T>(cinderpanda.website(action, id, value));
+export const websiteStates = () => unwrap<SiteLive[]>(cinderpanda.website('states'));
+// Restarts the app, unless something is running.
+export const setExperimental = (on: boolean, anyway: boolean) => unwrap<{ busy: boolean }>(cinderpanda.setExperimental(on, anyway));
 export const exportChat = (id: string) => unwrap<boolean>(cinderpanda.exportChat(id));
 // Asks with the dialog of Windows where the file should go.
 export const saveAs = (name: string, text: string) => unwrap<boolean>(cinderpanda.saveAs(name, text));

@@ -23,8 +23,9 @@ const LAST = [
   note('Safe with your chats does not mean always right. Check important answers yourself.'),
 ];
 
-export function safetyOf(kind: 'local' | 'cloud' | 'relay', provider: string, label: string, model: string, care: string[] = []): Safety {
+export function safetyOf(kind: 'local' | 'cloud' | 'relay' | 'website', provider: string, label: string, model: string, care: string[] = []): Safety {
   if (kind === 'cloud') return { stays: 'leaves', points: [warn(`What you write, and what Cinderpanda reads for you, is sent to ${label}.`), note(`How long ${label} keeps it, and whether it trains on it, is written in its privacy terms.`), good('Only Cinderpanda and that provider are involved. Nothing goes to anyone else.')] };
+  if (kind === 'website') return { stays: 'leaves', points: [warn('What you write and attach goes to the website you entered, under your account there.'), note('Cinderpanda doesn\'t know who runs that website or which model answers.'), note('Many websites limit automated use in their terms. Check whether this one allows it.'), good('Cinderpanda only uses the page of that website. Nothing goes to anyone else.')] };
   if (kind === 'relay') return { stays: 'leaves', points: [warn('What you paste goes to that website, under your account there.'), note('Some websites train on chats unless you switch that off in their settings.'), good('Cinderpanda itself sends nothing. Only what you paste gets there.')] };
   if (provider === 'lmstudio') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Cinderpanda sends your chats to no other address.`), note('LM Studio says that chats stay on your PC. Cinderpanda has not measured that itself.'), ...LAST] };
   if (provider !== 'ollama') return { stays: 'here', points: [good(`It runs on this PC, in ${label}. Cinderpanda sends your chats to no other address.`), note('You chose this model file yourself, so Cinderpanda has not checked it.'), ...LAST] };

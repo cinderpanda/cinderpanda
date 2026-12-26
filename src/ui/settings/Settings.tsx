@@ -1,4 +1,4 @@
-import { ArrowLeft, Blocks, BookHeart, BookOpen, Check, Cpu, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
+import { ArrowLeft, Blocks, BookHeart, BookOpen, Check, Cpu, FlaskConical, KeyRound, Palette, RefreshCw, ShieldCheck, SlidersHorizontal, Store, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { standing, type Permissions } from '../../shared/permissions.ts';
 import { CLOSING } from '../../shared/types.ts';
@@ -8,6 +8,7 @@ import { PandaOnSwing } from '../Companion.tsx';
 import { LANGUAGES, m, systemLanguage, t, tc } from '../i18n/index.ts';
 import { SECTIONS, type Section } from '../Tour.tsx';
 import { Guides } from './Guides.tsx';
+import { ExperimentalPage } from './Experimental.tsx';
 import { FontPage, ThemePage } from './Looks.tsx';
 import { KeysPage } from './Keys.tsx';
 import { Market } from './Market.tsx';
@@ -18,12 +19,12 @@ import { Switch } from './Switch.tsx';
 import { UseSkill } from './UseSkill.tsx';
 import { TermsPart } from '../Terms.tsx';
 
-export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections' | 'market';
-const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['market', m('Marketplace'), Store], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type]] as const;
+export type Page = 'general' | 'guides' | 'permissions' | 'models' | 'keys' | 'memory' | 'theme' | 'fonts' | 'connections' | 'market' | 'experimental';
+const PAGES = [['general', m('General'), SlidersHorizontal], ['guides', m('Setup guide'), BookOpen], ['permissions', m('Permissions'), ShieldCheck], ['models', m('Models'), Cpu], ['keys', m('API keys'), KeyRound], ['memory', m('Memory'), BookHeart], ['connections', m('Connections'), Blocks], ['market', m('Marketplace'), Store], ['theme', m('Theme'), Palette], ['fonts', m('Fonts'), Type], ['experimental', m('Experimental'), FlaskConical]] as const;
 
-interface Props { permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; site?: string; onPage(p: Page, site?: string): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onIntro(what: 'welcome' | { tour?: Section }): void }
+interface Props { experimental: boolean; permissions: Permissions; relays: RelayRequest[]; copied: string[]; onPermissions(p: Permissions): void; page: Page; settings: Settings; dark: boolean; current: Target; running: boolean; site?: string; onPage(p: Page, site?: string): void; onSave(p: Partial<Settings>): void; onUse(t: Target): void; onSwitch(t: Target): void; onClose(): void; onWebsite(id: string): void; onIntro(what: 'welcome' | { tour?: Section }): void }
 
-export function SettingsDialog({ permissions, relays, copied, onPermissions, page, settings, dark, current, running, site, onPage, onSave, onUse, onSwitch, onClose, onIntro }: Props) {
+export function SettingsDialog({ experimental, permissions, relays, copied, onPermissions, page, settings, dark, current, running, site, onPage, onSave, onUse, onSwitch, onClose, onWebsite, onIntro }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [back, setBack] = useState<() => void>(); // set while a skill fills the whole window
@@ -45,13 +46,14 @@ export function SettingsDialog({ permissions, relays, copied, onPermissions, pag
         {page === 'general' && <General {...props} onIntro={onIntro} />}
         {page === 'guides' && <Guides first={site} relays={relays} copied={copied} onUse={onUse} onPage={onPage} onClose={close} onError={fail} />}
         {page === 'permissions' && <PermissionsPage value={permissions} onChange={onPermissions} onError={fail} />}
-        {page === 'models' && <Models settings={settings} onSave={onSave} current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onError={fail} />}
+        {page === 'models' && <Models settings={settings} onSave={onSave} current={current} running={running} onUse={onUse} onSwitch={onSwitch} onKeys={(to) => onPage('keys', to)} onWebsite={onWebsite} onError={fail} />}
         {page === 'keys' && <KeysPage key={site ?? ''} {...props} current={current} site={site} onUse={onUse} onClose={close} />}
         {page === 'memory' && <MemoryPage {...props} />}
         {page === 'connections' && <Connections permissions={permissions} onMarket={() => onPage('market')} {...props} />}
         {page === 'market' && <Market settings={props.settings} onSave={props.onSave} first={site} permissions={permissions} onGuide={() => onPage('guides', 'skill')} onBack={setBack} onError={fail} />}
         {page === 'theme' && <ThemePage {...props} />}
         {page === 'fonts' && <FontPage {...props} />}
+        {page === 'experimental' && <ExperimentalPage on={experimental} onError={fail} />}
       </div>
     </dialog>
   );
@@ -101,7 +103,7 @@ function General({ settings, onSave, onIntro }: PageProps & Pick<Props, 'onIntro
         </div>
       </div>
       <TermsPart />
-      <p className="about">{t('Cinderpanda 0.5, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Cinderpanda type in the browser.')}</p>
+      <p className="about">{t('Cinderpanda 0.7, powered by Gloss 1. Your chats and pictures are stored on this PC. What leaves it: chats with a model you use through an API key, what you paste into websites, and what you or Cinderpanda type in the browser.')}</p>
     </>
   );
 }

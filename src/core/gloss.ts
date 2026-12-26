@@ -32,6 +32,7 @@ export const LIMITS = {
   failing: 3, // failures of one tool in a row before the model is told to step back
   resultChars: 12_000, // tool output given to the model
   storedChars: 20_000, // tool output kept for the activity panel
+  thinkingChars: 200_000, // what an AI website shows of its thinking
 };
 
 interface Deps {
@@ -289,6 +290,7 @@ export class Gloss {
       if (news) this.systemNote(run, news);
       const turn = await this.askModel(run, round, partial, draft);
       if (turn === 'again') { round--; continue; } // another model, or a smaller request. Costs no round
+      if (turn.unfinished) run.limit = turn.unfinished;
       if (limit && turn.toolCalls.length) { this.systemNote(run, 'No more tools. Write the final answer as plain text now.'); continue; }
 
       if (draft !== undefined) {
@@ -533,7 +535,8 @@ export class Gloss {
     run.next = undefined;
     if (!next || (next.provider === task.provider && next.model === task.model)) return;
     const { store, modelName } = this.deps;
-    const cloud = this.requireProvider(next.provider).kind === 'cloud';
+    const { kind } = this.requireProvider(next.provider);
+    const cloud = kind === 'cloud';
     const before = modelName(task);
     const results = store.getTranscript(task.conversationId).filter((e) => e.entry.role === 'tool').length;
     Object.assign(task, { provider: next.provider, model: next.model });
@@ -548,7 +551,7 @@ export class Gloss {
     task.depth = task.auto ? fitAuto(wanted, efforts) : fitDepth(depthOf(task), efforts);
     store.saveTask(task);
     this.step(run, 'model', `${modelName(next)} took over from ${before}`, 'ok', {
-      output: `Handed over: the whole conversation${results ? `, including ${results} tool ${results === 1 ? 'result' : 'results'}` : ''}. Finished steps are not repeated.${cloud ? ' From here on, this chat is sent to that provider.' : ''}`,
+      output: `Handed over: the whole conversation${results ? `, including ${results} tool ${results === 1 ? 'result' : 'results'}` : ''}. Finished steps are not repeated.${cloud ? ' From here on, this chat is sent to that provider.' : kind === 'website' ? ' From here on, this chat is sent to that website.' : ''}`,
     });
     this.systemNote(run, `You are now ${modelName(next)}, and you continue this task from ${before}. Everything above already happened. Carry on from there and do not repeat finished steps.`);
     this.deps.emit({ type: 'conversations' });
@@ -606,14 +609,14 @@ export class Gloss {
       const last = stored.at(-1)?.entry;
       // Says only what is really going on: what the model is being asked to do in this round.
       const title = draft !== undefined ? 'Checking the answer' : last?.role === 'tool' ? 'Going through the results' : applied.effort === 'none' || !(applied.effort || caps.thinking) ? 'Answering' : 'Thinking';
-      const reasoning = !!this.deps.reasoning?.() && !!await provider.showsReasoning?.(task.model) && applied.effort !== 'none';
+      const reasoning = (provider.kind === 'website' || !!this.deps.reasoning?.()) && !!await provider.showsReasoning?.(task.model) && applied.effort !== 'none';
       if (provider.kind !== 'relay') step = this.step(run, 'thinking', title, 'running', { note: [`Mode: ${DEPTH[depth].label}.`, applied.effort && `Sent to the model: thinking ${EFFORT_LABEL[applied.effort]}.`, why].filter(Boolean).join(' ') });
       if (applied.how === 'nearest' || applied.how === 'always') this.tell(run, `depth:${depth}`, `${name} has no level for ${DEPTH[depth].label}`, why);
       const perToken = this.perToken.get(target) ?? 3;
       const whole = provider.contextChars(0, task.model, perToken);
       const lean = provider.kind === 'local' || whole / perToken < SMALL_ROOM;
       run.room = Math.round(Math.min(LIMITS.resultChars, Math.max(1500, whole * SQUEEZE[run.squeeze] * 0.3)));
-      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), work, !caps.vision ? 'text' : provider.kind === 'cloud' ? 'cloud' : 'here', task.id, lean);
+      const set = await this.deps.toolset(task.conversationId, stored.map((e) => e.entry), work, !caps.vision ? 'text' : provider.kind === 'cloud' || provider.kind === 'website' ? 'cloud' : 'here', task.id, lean);
       const others = store.modelsOf(task.conversationId).filter((m) => m.provider !== task.provider || m.model !== task.model).map((m) => modelName(m)).filter((n) => n !== name);
       if (others.length) set.notes.push(`Earlier in this chat other models answered: ${others.join(', ')}. You are not one of them. What an earlier reply said about its own model is out of date: if asked, you run on ${name}.`);
       signal.throwIfAborted();
@@ -625,7 +628,7 @@ export class Gloss {
         const files = this.deps.files?.(task.conversationId, run.room * 2);
         if (files) set.notes.push(files);
         set.notes.push('You have no tools with the current model. If the request needs the PC, files, programs or Roblox Studio, say so and tell the user to switch to a model that can use tools.');
-        this.tell(run, 'no-tools', `${name} can't use tools`, 'It can answer from the conversation, but it can\'t look at this PC, change files or use Roblox Studio. Switch this task to another model for that.');
+        if (provider.kind !== 'website') this.tell(run, 'no-tools', `${name} can't use tools`, 'It can answer from the conversation, but it can\'t look at this PC, change files or use Roblox Studio. Switch this task to another model for that.');
       }
       const system = this.deps.systemPrompt(provider, { ...task, depth: work }, set.notes, lean);
       const skills = set.skills.map(({ name, text }) => ({ name, text }));
@@ -655,13 +658,25 @@ export class Gloss {
         },
         onQuiet: () => { heard(); if (step?.kind === 'thinking' && step.title !== WRITING) { step.title = WRITING; this.emitTask(run); } },
         onTokens: (n) => { heard(); meter?.tokens(n); },
-        onReasoning: (text) => { if (step && reasoning) { step.reasoning = clip(redact(text), LIMITS.storedChars); this.emitTask(run); } },
+        onReasoning: (text) => { if (step && reasoning) { step.reasoning = clip(redact(text), provider.kind === 'website' ? LIMITS.thinkingChars : LIMITS.storedChars); this.emitTask(run); } },
         onProgress: (text) => this.progress(run, text),
         onNotice: (key, title, detail) => this.tell(run, key, title, detail),
         onRelay: (relay) => {
           step = this.step(run, 'relay', `Waiting for you to relay to ${relay.siteName}`, 'waiting');
           this.setState(run, 'WAITING_RELAY');
           emit({ type: 'relay', relay: { ...relay, stepId: step.id } });
+        },
+        onHold: (person) => {
+          const since = Date.now();
+          const hold = this.step(run, 'relay', person ? `Waiting for you on the website ${name}` : `Waiting for you to sign in to ${name}`, 'waiting');
+          this.setState(run, 'WAITING_RELAY');
+          emit({ type: 'site-wait', wait: { taskId: task.id, conversationId: task.conversationId, site: task.model, name, person } });
+          return (went) => {
+            this.endStep(run, hold, went ? 'ok' : 'cancelled', went ? { title: person ? `You took care of it on ${name}` : `You are signed in to ${name}` } : {});
+            task.waited = (task.waited ?? 0) + Date.now() - since;
+            emit({ type: 'site-go', taskId: task.id });
+            if (went) this.setState(run, 'THINKING');
+          };
         },
       });
       heard();
@@ -802,7 +817,7 @@ export class Gloss {
   private helper(run: Run, step: Step): Helper | undefined {
     const target = () => run.next ?? run.task;
     const now = () => this.requireProvider(target().provider);
-    if (now().kind === 'relay') return undefined;
+    if (now().kind === 'relay' || now().kind === 'website') return undefined;
     return {
       room: run.room,
       reader: () => {
@@ -810,12 +825,13 @@ export class Gloss {
         const cloud = now().kind === 'cloud';
         return { key: `${provider}/${model}`, room: now().contextChars(0, model, Math.min(3, this.perToken.get(`${provider}/${model}`) ?? 3)), most: cloud ? 48_000 : 16_000, together: cloud ? 3 : 1 };
       },
-      enough: () => (now().kind === 'relay' ? 'The model was changed to one that only gets messages by hand.' : this.reachedLimit(run, 0)),
+      enough: () => (now().kind === 'website' ? 'The model was changed to one that can only chat.' : now().kind === 'relay' ? 'The model was changed to one that only gets messages by hand.' : this.reachedLimit(run, 0)),
       say: (text) => { step.note = text; this.emitTask(run); },
       ask: async (system, text, signal) => {
         const { provider: id, model } = target();
         const provider = now();
         if (provider.kind === 'relay') throw new Error('This model only gets messages by hand.');
+        if (provider.kind === 'website') throw new Error('The model was changed to one that can only chat.');
         const meter = provider.kind === 'local' ? this.deps.meter?.start(run.task, (await provider.status()).label) : undefined;
         let usage: Usage | undefined;
         try {

@@ -1,8 +1,8 @@
 import { m, t, tc } from './i18n/index.ts';
-import { Check, Copy, ExternalLink, ShieldAlert } from 'lucide-react';
+import { Check, Copy, ExternalLink, LogIn, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { MODES, RISK_LABEL } from '../shared/permissions.ts';
-import type { Approval, Decision, RelayRequest } from '../shared/types.ts';
+import type { Approval, Decision, RelayRequest, SiteWait } from '../shared/types.ts';
 import { api, copyImage, copyRelay } from './bridge.ts';
 import { CopyButton } from './CopyButton.tsx';
 import { Picture } from './pictures.tsx';
@@ -60,6 +60,17 @@ export function ApprovalCard({ approval: a, onError }: { approval: Approval; onE
           {a.trustable && <button className="link" disabled={locked} onClick={() => decide('always')} title={t('You can take this back in Settings, Permissions')}>{t('Always allow exactly this script')}</button>}
         </div>
       )}
+    </section>
+  );
+}
+
+// The task stands still until the user has signed in on the website. It notices that by itself.
+export function SiteWaitCard({ wait: w, onShow, onError }: { wait: SiteWait; onShow(): void; onError(e: unknown): void }) {
+  return (
+    <section className="card site-wait" aria-label={t('Waiting for you on {0}', w.name)}>
+      <header><h3>{w.person ? t('{0} needs something only you can do', w.name) : t('Sign in to {0}', w.name)}</h3></header>
+      <p className="card-note">{w.person ? t('It asks for a code or checks that you are not a robot. Do that on its page. Your message goes on by itself afterwards.') : t('Sign in on its page as usual, also with a code if it asks for one. Your message goes on by itself afterwards.')}</p>
+      <div className="row"><button className="primary" onClick={onShow}><LogIn size={15} />{t('Show the website')}</button><button className="quiet" onClick={() => { api('cancel', { taskId: w.taskId }).catch(onError); }}>{t('Cancel task')}</button></div>
     </section>
   );
 }

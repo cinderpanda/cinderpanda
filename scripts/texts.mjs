@@ -10,6 +10,7 @@ import { DEPTH, EFFORT_LABEL, explainDepth } from '../src/shared/thinking.ts';
 import { CATEGORIES } from '../src/shared/skills.ts';
 import { TERMS } from '../src/shared/terms.ts';
 import { MEMORY_KINDS } from '../src/shared/types.ts';
+import { ALL_FIXES } from '../src/shared/website.ts';
 
 const texts = new Set();
 const NAMES = new Set(['Cinderpanda', 'Ollama', 'llama.cpp', 'Roblox Studio', 'PowerShell', 'Ctrl N', 'Ultra', 'Max', 'Remote Control']); // the same in every language
@@ -23,7 +24,7 @@ export function collect() {
     }
     for (const k in n) if (k !== 'type') visit(n[k]);
   };
-  for (const dir of ['src/ui', 'src/ui/settings']) for (const f of readdirSync(dir).sort()) if (/\.tsx?$/.test(f)) {
+  for (const dir of ['src/ui', 'src/ui/settings', 'src/ui/sites']) for (const f of readdirSync(dir).sort()) if (/\.tsx?$/.test(f)) {
     const code = readFileSync(join(dir, f), 'utf8');
     visit(parseAst(code, { lang: 'tsx' }).body);
     for (const x of code.matchAll(/^\/\/ Texts.*$/gm)) for (const y of x[0].matchAll(/m\('([^']+)'\)/g)) texts.add(y[1]);
@@ -34,7 +35,7 @@ export function collect() {
   for (const x of Object.values(DEPTH)) { texts.add(x.label); texts.add(x.note); }
   for (const [d, e] of [['max', ['none', 'on']], ['none', ['on']], ['max', []]]) texts.add(explainDepth(d, e, '{0}'));
   texts.add('{0} has no level for {1}. It uses its nearest one: {2}.'); texts.add('{0} can\'t switch thinking off. It uses its lowest level: {1}.');
-  for (const c of CATEGORIES) texts.add(c);
+  for (const c of [...CATEGORIES, ...ALL_FIXES]) texts.add(c);
   if (existsSync('market/skills')) for (const s of readdirSync('market/skills')) texts.add(/^description: (.*)$/m.exec(readFileSync(join('market/skills', s, 'SKILL.md'), 'utf8'))[1].trim());
   for (const s of TERMS.sections) [s.title, ...s.text].forEach((y) => texts.add(y));
   for (const c of CLOUD) if (c.note) texts.add(c.note);

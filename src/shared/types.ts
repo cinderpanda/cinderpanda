@@ -2,13 +2,14 @@
 
 import type { VoiceInfo, VoiceModel, VoiceSettings } from './voice.ts';
 import type { TermsState } from './terms.ts';
+import type { Auth, Checks, Site, SiteConfig, SiteInfo } from './website.ts';
 import type { CloudConnection } from './cloud.ts';
 import type { AuditEntry, Mode, Op, Permissions, Risk } from './permissions.ts';
 import type { Depth, Effort, ThinkingLimits } from './thinking.ts';
 
 export type TaskState =
   | 'THINKING'
-  | 'WAITING_RELAY' // waiting for the user to paste a prompt and copy a reply
+  | 'WAITING_RELAY' // waiting for the user to paste a prompt and copy a reply, or to sign in to a website
   | 'AWAITING_APPROVAL'
   | 'EXECUTING_TOOL'
   | 'FINALIZING'
@@ -185,12 +186,12 @@ export interface RelayRequest {
 // read. notes: what a model on this PC wrote down while thinking. Missing: nothing is offered.
 export type ReasoningKind = 'summary' | 'notes';
 export interface Caps { tools: boolean; thinking: boolean; vision: boolean }
-export interface ModelInfo { id: string; label: string; caps: Caps; efforts?: Effort[]; reasoning?: ReasoningKind; lock?: string; checking?: boolean; sizeGb?: number; params?: string; quant?: string; context?: number; free?: boolean; price?: [number, number] }
+export interface ModelInfo { id: string; label: string; caps: Caps; efforts?: Effort[]; reasoning?: ReasoningKind; lock?: string; checking?: boolean; sizeGb?: number; params?: string; quant?: string; context?: number; free?: boolean; price?: [number, number]; setup?: boolean }
 
 export interface ProviderStatus {
   id: string;
   label: string;
-  kind: 'local' | 'relay' | 'cloud';
+  kind: 'local' | 'relay' | 'cloud' | 'website'; // website: the user's own AI website, used through its page
   brand?: string; // whose service it is, for the logo
   ready: boolean;
   installed: boolean;
@@ -353,6 +354,7 @@ export interface Settings {
   memory: MemorySettings;
   browserWidth: number; // share of the window, in percent
   voice: VoiceSettings;
+  experimental: boolean; // features that are not finished. Counts from the next start
 }
 
 // The result of really trying a connection out, not of looking at settings.
@@ -385,18 +387,34 @@ export type CoreEvent =
   | { type: 'load'; load: Load | null } // null: no local model is working any more
   | { type: 'file'; file: WorkFile }
   | { type: 'file-gone'; id: string; conversationId: string }
-  | { type: 'memories' };
+  | { type: 'memories' }
+  | { type: 'sites'; sites: SiteInfo[] }
+  | { type: 'site-wait'; wait: SiteWait }
+  | { type: 'site-go'; taskId: string }; // the waiting is over
+
+// A task that waits until the user has signed in to a website.
+export interface SiteWait { taskId: string; conversationId: string; site: string; name: string; person: boolean } // person: a code or a check for robots, not a sign-in
 
 export interface Decision { approvalId: string; choice: 'once' | 'conversation' | 'always' | 'deny' }
 
 // Everything the interface may ask the core to do.
 export interface Api {
-  bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[]; working: Working };
+  bootstrap(): { settings: Settings; permissions: Permissions; conversations: Conversation[]; approvals: Approval[]; relays: RelayRequest[]; working: Working; sites: SiteInfo[]; waits: SiteWait[]; experimental: boolean }; // experimental: whether those features are on since the start
   conversations(p: { query?: string }): Conversation[];
   messages(p: { conversationId: string }): Message[];
   // replaces: the question in this chat that the text takes the place of. Its attachments stay, and the old version is kept.
   send(p: { conversationId?: string; replaces?: string; text: string; images?: ImageRef[]; files?: TextPart[]; docs?: DocRef[]; provider: string; model: string; depth?: Depth }): { conversationId: string };
   cancel(p: { taskId: string }): void;
+  setExperimental(p: { on: boolean; anyway?: boolean }): { busy: boolean }; // busy: something is running, so nothing was changed. Only the main process, which restarts the app
+  // The AI websites the user added. Their browser sessions belong to the main process.
+  sites(): SiteInfo[];
+  addSite(p: { url: string; name: string; accepted?: boolean; config?: SiteConfig }): SiteInfo; // config: from a file. accepted: the user read that the website's terms may forbid this
+  saveSite(p: { id: string; patch: Partial<Site>; accepted?: boolean }): SiteInfo;
+  duplicateSite(p: { id: string; name: string }): SiteInfo;
+  removeSite(p: { id: string }): void; // only the main process, after it has cleared the session
+  noteSite(p: { id: string; auth?: Auth; checks?: Checks; opened?: number; fresh?: boolean }): void; // only the main process
+  siteLogo(p: { id: string }): string | undefined; // as a data address
+  saveSiteLogo(p: { id: string; data: Uint8Array }): SiteInfo;
   resume(p: { taskId: string; target?: Target; depth?: Depth }): void;
   // Changes the model in charge of a running task. The next message's model is separate.
   switchModel(p: { taskId: string; target: Target }): void;

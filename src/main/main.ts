@@ -12,6 +12,8 @@ import { TERMS_SITE } from '../shared/terms.ts';
 import { withoutSecrets } from '../core/redact.ts';
 import { paint, type Sheet } from '../shared/sheet.ts';
 import { CinderpandaBrowser } from './browser.ts';
+import { Sites } from './sites.ts';
+import { cleanPicked, cleanSite, NEW_SITE, PICK_WORDS, type Site, type SiteInfo } from '../shared/website.ts';
 import { Vault } from './vault.ts';
 import { Background } from './background.ts';
 import { dress, iconOf, introduce, mendShortcut } from './identity.ts';
@@ -101,6 +103,7 @@ const browser = new CinderpandaBrowser({
   window: () => win, mayCopy: () => permissions?.rules['browser.clipboard'] === 'allow',
   changed: (state, reveal) => toWindow({ type: 'browser', state, reveal }),
 });
+const sites = new Sites({ window: () => win, data: app.getPath('userData'), changed: (state) => toWindow({ type: 'website', state }), note: (id, what) => { callCore('noteSite', { id, ...what }).catch(console.error); } });
 const vault = new Vault(join(app.getPath('userData'), 'keys.json'));
 const hostCalls = new Map<number, AbortController>();
 // Only the main process can read and write picture files. What goes where is worked out in shared/sheet.ts.
@@ -121,6 +124,7 @@ async function onHost(child: UtilityProcess, { id, kind, op, params }: { id: num
   try {
     let result: unknown;
     if (kind === 'browser') result = await browser.run(op, params, abort.signal);
+    else if (kind === 'website') result = await sites.run(op, params, abort.signal);
     else if (kind === 'key') result = await vault.open(String(params.id));
     else if (kind === 'remote' && op.startsWith('guide')) result = await guide.run(op, params);
     else if (kind === 'remote') { if (op === 'start') guide.end(); result = await remote.run(op, params); }
@@ -147,6 +151,7 @@ let checking = false;
 function onCoreEvent(e: CoreEvent) {
   if (e.type === 'working') background.now(e.working);
   if (e.type === 'permissions') permissions = e.permissions;
+  if (e.type === 'sites') sites.configure(e.sites);
   if (e.type === 'relay') void onRelay(e.relay);
   if (e.type === 'relay-closed') relays.delete(e.taskId);
   if (!relays.size) { clearInterval(watcher); watcher = undefined; }
@@ -224,9 +229,9 @@ function handle(channel: string, fn: (...args: any[]) => unknown) {
   });
 }
 handle('cinderpanda:call', async (method: string, params) => {
-  if (['importFont', 'connectCloud', 'removeCloud'].includes(method)) throw new Error('Not allowed'); // these have their own way in, below
+  if (['importFont', 'connectCloud', 'removeCloud', 'removeSite', 'noteSite', 'setExperimental'].includes(method)) throw new Error('Not allowed'); // these have their own way in, below
   const result = await callCore(method, params);
-  if (method === 'bootstrap') { permissions = result.permissions; background.now(result.working); }
+  if (method === 'bootstrap') { permissions = result.permissions; background.now(result.working); sites.configure(result.sites); }
   if (method === 'saveSettings' || method === 'bootstrap') background.settings(method === 'bootstrap' ? result.settings : result);
   if (method === 'removeVoice' && !result.voice.installed.length) mayHear = false;
   if (method === 'saveSettings' || method === 'bootstrap') mayHear = (method === 'bootstrap' ? result.settings : result).voice.on;
@@ -270,19 +275,56 @@ handle('cinderpanda:copy-image', async (image: { id: string; mime: string }) => 
 handle('cinderpanda:notify', (title: string, body: string) => notify(String(title).slice(0, 100), String(body).slice(0, 200)));
 handle('cinderpanda:words', (next: Partial<Words>) => { for (const k of Object.keys(words) as (keyof Words)[]) if (typeof next?.[k] === 'string') words[k] = next[k].slice(0, 200); background.update(); });
 handle('cinderpanda:pick-folder', async () => (await dialog.showOpenDialog(win!, { title: words.folder, properties: ['openDirectory'] })).filePaths[0] ?? null);
+// An area of the window, as the page measures it, in the pixels of the window.
+function area(v?: any): Electron.Rectangle | undefined {
+  const z = win?.webContents.getZoomFactor() ?? 1;
+  return v ? { x: Math.round(v.x * z), y: Math.round(v.y * z), width: Math.max(1, Math.round(v.width * z)), height: Math.max(1, Math.round(v.height * z)) } : undefined;
+}
 handle('cinderpanda:browser', async (action: string, value?: any) => {
   switch (action) {
     case 'state': return browser.state();
-    case 'layout': {
-      const z = win?.webContents.getZoomFactor() ?? 1;
-      return browser.layout(value ? { x: Math.round(value.x * z), y: Math.round(value.y * z), width: Math.max(1, Math.round(value.width * z)), height: Math.max(1, Math.round(value.height * z)) } : undefined);
-    }
+    case 'layout': return browser.layout(area(value));
     case 'visit': return browser.visit(String(value));
     case 'go': return browser.go(String(value));
     case 'new': return browser.newTab();
     case 'select': return browser.select(Number(value));
     case 'close': return browser.close(value === undefined ? undefined : Number(value));
     case 'forget': return browser.forget();
+    default: throw new Error('Not allowed');
+  }
+});
+// Switches the unfinished features on or off. They are put together when the app starts, so it starts again.
+handle('cinderpanda:experimental', async (on: boolean, anyway: boolean) => {
+  const result = await callCore('setExperimental', { on: on === true, anyway: anyway === true });
+  if (!result.busy) { app.relaunch(); setTimeout(() => app.quit(), 700); } // time to read what happens
+  return result;
+});
+// The pages of the AI websites. Only the window can ask for these, never a model.
+handle('cinderpanda:website', async (action: string, id?: string, value?: any) => {
+  if (action === 'states') return sites.states();
+  if (action === 'layout') return sites.layout(id, area(value));
+  const site = sites.get(id);
+  const draft = (): Partial<Site> | undefined => { if (!value?.draft) return undefined; const { actions, off, custom, reading } = cleanSite({ ...NEW_SITE, id: 'draft', name: 'draft', url: '' }, value.draft); return { actions, off, custom, reading }; };
+  const free = () => { if (site.state.working) throw new Error('A task is using this website right now.'); };
+  switch (action) {
+    case 'start': await site.start(); return site.state;
+    case 'restart': await site.restart(); return site.state;
+    case 'go': return site.go(String(value));
+    case 'close': return site.close();
+    case 'check': return site.check(draft());
+    case 'flip': return site.flip(String(value?.id), !!value?.on);
+    case 'test': free(); return site.test(String(value?.id), draft(), value?.choice === undefined ? undefined : String(value.choice));
+    case 'perform': return site.perform(String(value?.id), value?.choice === undefined ? undefined : String(value.choice));
+    case 'record': free(); return site.record(String(value?.name));
+    case 'recorded': return site.recorded(!!value?.keep);
+    case 'choices': { free(); const target = cleanPicked(value?.target); if (!target) throw new Error('Not allowed'); return site.choices(target); }
+    case 'catchStop': return site.catchStop();
+    case 'pick': return site.pick(String(value?.what), String(value?.name), Object.fromEntries(PICK_WORDS.map((w) => [w, String(value?.words?.[w] ?? w).slice(0, 300)])));
+    case 'unpick': return site.unpick();
+    case 'signOut': return site.clear(false);
+    case 'clear': return site.clear(true);
+    // The core first: it refuses while a task still uses the website.
+    case 'remove': await callCore('removeSite', { id }); await site.clear(true); return sites.configure((await callCore('sites')) as SiteInfo[]);
     default: throw new Error('Not allowed');
   }
 });
@@ -296,7 +338,8 @@ handle('cinderpanda:export', async (conversationId: string) => {
 
 // A file from the code workspace, to the place the user picks in the dialog.
 handle('cinderpanda:save-as', async (name: string, text: string) => {
-  const { filePath } = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), basename(String(name)).slice(0, 120)) });
+  const file = basename(String(name)).slice(0, 120);
+  const { filePath } = await dialog.showSaveDialog(win!, { defaultPath: join(app.getPath('documents'), file), ...(file.endsWith('.json') ? { filters: [{ name: 'JSON', extensions: ['json'] }] } : {}) });
   if (!filePath) return false;
   await writeFile(filePath, String(text), 'utf8');
   return true;
@@ -319,8 +362,9 @@ function createWindow() {
   win.removeMenu();
   dress(win, root);
   background.attach(win);
-  win.on('closed', () => { remote.end(); guide.end(); });
+  win.on('closed', () => { remote.end(); guide.end(); sites.closeAll(); });
   win.once('ready-to-show', () => win?.show());
+  for (const event of ['restore', 'maximize', 'show'] as const) win.on(event as 'restore', () => sites.restored());
   // Right-click: the usual copy and paste, which Electron leaves out.
   win.webContents.on('context-menu', (_e, { editFlags: can, isEditable, selectionText }) => {
     const items = isEditable

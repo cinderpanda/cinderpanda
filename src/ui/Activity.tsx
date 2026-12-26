@@ -2,7 +2,9 @@ import { ArrowLeftRight, Blocks, BookHeart, BookOpen, Check, ChevronRight, Clipb
 import { useEffect, useState } from 'react';
 import { Reasoning } from './Reasoning.tsx';
 import { isFinal, type PlanItem, type Step, type Task } from '../shared/types.ts';
+import { fixFor } from '../shared/website.ts';
 import { DEPTH } from '../shared/thinking.ts';
+import { WEBSITE } from '../shared/website.ts';
 import { CopyButton } from './CopyButton.tsx';
 import { language, m, t, tc } from './i18n/index.ts';
 import { Picture } from './pictures.tsx';
@@ -68,7 +70,7 @@ export function Activity({ task, writing, reasoning }: { task: Task; writing: bo
       {open && ((task.depth && task.depth !== 'none') || tokens) && <p className="activity-facts">{[task.depth && task.depth !== 'none' && `${t('Thinking')}: ${t(DEPTH[task.depth].label)}`, tokens && t('{0} tokens, counted by the provider', tokens.toLocaleString(language()))].filter(Boolean).join('. ')}</p>}
       {open && <ol className="timeline">{steps.map((s) => <StepRow key={s.id} step={s} live={live} />)}</ol>}
     </section>
-    {reasoning && <Reasoning steps={task.steps} />}
+    {(reasoning || task.provider === WEBSITE) && <Reasoning steps={task.steps} website={task.provider === WEBSITE} />}
     </>
   );
 }
@@ -103,6 +105,7 @@ function StepRow({ step, live }: { step: Step; live: boolean }) {
             {step.input && <><h4>{step.kind === 'powershell' ? t('Script') : t('Request')}<CopyButton text={step.input} /></h4><pre>{step.input}</pre></>}
             {step.note && <p className="step-note">{step.note.split('\n').map((x) => tc(x)).join('\n')}</p>}
             {output && <><h4>{step.kind === 'note' || step.kind === 'model' ? t('Details') : step.status === 'failed' ? t('Error') : step.status === 'blocked' ? t('Why') : t('Result')}<CopyButton text={output} /></h4><pre>{step.kind === 'note' || step.kind === 'model' || step.status === 'blocked' || step.status === 'failed' ? tc(output) : output}</pre></>}
+            {output && step.kind === 'note' && /website/.test(step.title) && fixFor(output) && <p className="fix">{t('What you can do: {0}', t(fixFor(output)))}</p>}
             {!!step.images?.length && <div className="pictures">{step.images.map((i) => <Picture key={i.id} image={i} live={live} />)}</div>}
           </div>
         )}

@@ -1,5 +1,5 @@
 import { m, t, tc, useLanguage } from './i18n/index.ts';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Code, FileText, Pencil, RefreshCw, RotateCw } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Code, FileText, Pencil, RefreshCw, RotateCw, Settings2 } from 'lucide-react';
 import { createContext, memo, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import { belongsInWorkspace, blocksOf, defaultName, languageName, languageOf, MARK, MARKED, markFor, unfold } from '../shared/code.ts';
 import { FIRST_FILE_MARK } from '../shared/first-name.ts';
 import { changedBy, isFinal, type Message, type Target, type Task, type WorkFile } from '../shared/types.ts';
+import { fixFor } from '../shared/website.ts';
 import { Activity } from './Activity.tsx';
 import { api } from './bridge.ts';
 import { Changed } from './CodePanel.tsx';
@@ -133,9 +134,10 @@ function Reply({ message: m, question, last, busy, onAgain, onVersion, by, draft
 }
 
 interface Suggestion { target: Target; label: string; why: string }
-interface OutcomeProps { task: Task; last: boolean; onResume(target?: Target): void; onUse(target: Target): void }
+// onSetUp: for a website, opens its configuration
+interface OutcomeProps { task: Task; last: boolean; onSetUp?(): void; onResume(target?: Target): void; onUse(target: Target): void }
 
-export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
+export function Outcome({ task, last, onSetUp, onResume, onUse }: OutcomeProps) {
   const [better, setBetter] = useState<Suggestion | null>(null);
   const final = isFinal(task.state);
   const noTools = task.state === 'COMPLETED' && task.steps.some((s) => s.kind === 'note' && s.title.endsWith("can't use tools"));
@@ -150,9 +152,11 @@ export function Outcome({ task, last, onResume, onUse }: OutcomeProps) {
   if (!final || (task.state === 'COMPLETED' && !limit && !(noTools && better))) return null;
   const text = { CANCELLED: m('You stopped this.'), INTERRUPTED: m('Cinderpanda closed before this was finished.'), COMPLETED: limit ? `${limit} What was done so far is saved.` : m('This model can\'t use tools.'), FAILED: task.error }[task.state as 'FAILED'] ?? '';
   const done = task.state === 'COMPLETED' && !limit;
+  const fix = onSetUp && last ? fixFor(task.state === 'FAILED' ? task.error : limit) : '';
   return (
     <div className={`outcome${task.state === 'FAILED' ? ' bad' : ''}`}>
-      <span>{tc(text)}</span>
+      <span>{tc(text)}{fix && <small className="fix">{t('What you can do: {0}', t(fix))}</small>}</span>
+      {fix && <button onClick={onSetUp}><Settings2 size={14} />{t('Open its configuration')}</button>}
       {last && !done && <button onClick={() => onResume()}><RotateCw size={14} />{task.state === 'FAILED' ? t('Try again') : t('Continue')}</button>}
       {better && <button title={tc(better.why)} onClick={() => (done ? onUse(better.target) : onResume(better.target))}><ArrowLeftRight size={14} />{done ? t('Use {0}', better.label) : t('Continue with {0}', better.label)}</button>}
     </div>

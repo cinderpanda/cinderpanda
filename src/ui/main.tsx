@@ -7,6 +7,7 @@ import './styles/base.css';
 import './styles/companion.css';
 import './styles/settings.css';
 import './styles/panels.css';
+import './styles/sites.css';
 
 applyRemembered();
 createRoot(document.getElementById('root')!).render(<StrictMode><Start /></StrictMode>);

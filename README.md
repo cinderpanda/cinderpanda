@@ -59,6 +59,7 @@ Ready-made themes, your own colours and over thirty fonts.
 | **Roblox Studio** | Builds and scripts through the connection that comes with Studio |
 | **Background jobs** | Long downloads and builds go on while you chat, also from the tray |
 | **Memory** | Remembers what you tell it, by itself or when you ask, and forgets it when you ask. Stored on your PC |
+| **Experimental** | Features that are not finished, for beta testers. Off until you switch them on under Settings, Experimental. So far: chatting with the AI of a website you add yourself. They can fail or lose data, and you use them at your own risk |
 | **Languages** | English, Polish, German, French, Spanish, Portuguese, Italian, Dutch, Japanese, Chinese and Korean |
 
 ## Install

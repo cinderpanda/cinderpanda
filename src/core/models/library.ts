@@ -21,7 +21,7 @@ export class Library {
     for (const c of CATALOG) this.names.set(`ollama/${c.model}`, c.label);
   }
 
-  nameOf({ provider, model }: Target) { return this.names.get(`${provider}/${model}`) ?? model; }
+  nameOf({ provider, model }: Target) { return this.providers.get(provider)?.nameOf?.(model) ?? this.names.get(`${provider}/${model}`) ?? (provider === 'website' ? 'AI website' : model); }
 
   async statuses(): Promise<ProviderStatus[]> {
     const list = await Promise.all([...this.providers.values()].map((p) => p.status()));
@@ -43,6 +43,10 @@ export class Library {
         if (s.kind === 'relay') {
           const n = SITE_NOTES[m.id];
           cards.push({ ...base, maker: n.maker, categories: ['cloud', ...n.categories], caps: m.caps, strengths: n.strengths, limits: 'You paste and copy each round yourself, and what you paste goes to that website. The site decides which model answers.' });
+          continue;
+        }
+        if (s.kind === 'website') {
+          cards.push({ ...base, ready: !m.setup, maker: '', categories: ['cloud', 'general'], caps: m.caps, strengths: 'Chatting with the AI on a website you added, without leaving Cinderpanda.', limits: m.caps.tools ? 'It asks for tools in its messages, and your permissions decide about each one. What Cinderpanda reads for it is sent to that website.' : 'It only chats: it can\'t use Cinderpanda\'s tools. It gets your messages, but not Cinderpanda\'s persona, your instructions or what Cinderpanda remembers.' });
           continue;
         }
         if (s.kind === 'cloud') {

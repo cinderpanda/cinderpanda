@@ -16,6 +16,7 @@ export class Prompts {
   private read(name: string) { return readFileSync(join(this.dir, name), 'utf8').replace(/<!--[\s\S]*?-->\s*/g, '').trim(); }
 
   relayProtocol() { return this.read('relay-protocol.md'); }
+  websiteProtocol() { return this.relayProtocol(); } // the same way to ask for tools, only that nobody carries the messages
 
   system(provider: Provider, model: string, custom: string, notes: string[] = [], { depth = 'medium', at = Date.now(), memory, lean, load = 'full' }: { depth?: Depth; at?: number; memory?: string; lean?: boolean; load?: PromptMode } = {}): string {
     if (load === 'none') return '';
@@ -28,6 +29,7 @@ export class Prompts {
       `PC: ${windowsName()}, home folder ${homedir()}`,
       provider.kind === 'local' ? `The model underneath is ${model}, running locally on this PC.`
         : provider.kind === 'cloud' ? `The model underneath is ${model}, running at a cloud provider with the user's own key.`
+        : provider.kind === 'website' ? `The model underneath runs on a website the user added under the name "${model}". Cinderpanda writes each message into its page and reads the answer there.`
         : `The model underneath runs on the ${model} website, and the user carries each message by hand.`,
       ...notes,
     ].join('\n');

@@ -43,6 +43,7 @@ export interface TurnResult {
   usage?: Usage;
   native?: unknown; // see ModelMessage
   served?: string; // the model the provider says it used
+  unfinished?: string; // why this answer is not the end of it. The user can choose Continue
 }
 // A failure that a smaller request can solve. heavy: the model was too much for this PC.
 export class TooMuch extends Error { heavy: boolean; constructor(message: string, heavy = false) { super(message); this.heavy = heavy; } }
@@ -60,6 +61,7 @@ export interface TurnHooks {
   onQuiet?(): void; // it works, but sends nothing until a longer tool request is complete
   onNotice?(key: string, title: string, detail: string): void; // something the user should know
   onRelay(r: Omit<RelayRequest, 'stepId'>): void;
+  onHold?(person: boolean): (went: boolean) => void; // the user has to do something on the website first. Call the result when that is over
 }
 
 // Everything Gloss 1 needs to know about a model source. Adding one means writing one of these.
@@ -68,6 +70,7 @@ export interface Provider {
   kind: ProviderStatus['kind'];
   picturesByHand?: boolean; // the user attaches pictures on the website
   status(): Promise<ProviderStatus>;
+  nameOf?(model: string): string; // for names the user can change at any time
   capsOf(model: string): Caps | Promise<Caps>;
   effortsOf?(model: string): Effort[] | Promise<Effort[]>; // which thinking levels the model accepts
   showsReasoning?(model: string): ReasoningKind | undefined | Promise<ReasoningKind | undefined>;

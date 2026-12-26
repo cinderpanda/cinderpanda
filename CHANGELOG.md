@@ -2,6 +2,11 @@
 
 What changed in Cinderpanda, newest version first.
 
+## 0.7.0 (December 26, 2026)
+
+- Settings have a new page, **Experimental**. There you can try features before they are finished. It is off at first. One button switches it on and restarts the app, and the same button switches it off again. The page says what is in it and what can go wrong. Nothing is downloaded or sent.
+- The first experimental feature is **AI websites**. You add a website with an AI, sign in on its page, and choose its message box and send button. Then you chat with it in Cinderpanda. Each website has a sign-in of its own, switches for thinking and search, and buttons and dropdowns you make yourself. Its configuration can be saved and loaded as a .json file. Many websites limit automated use, so read their terms first.
+
 ## 0.6.0 (December 25, 2026)
 
 - Cinderpanda has an installer for Windows. It needs no administrator, and your chats, keys and settings stay when you update or remove the app. It is not signed, so Windows warns before it starts.

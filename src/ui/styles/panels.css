@@ -58,7 +58,7 @@
 .composer-note { padding: 0 .5rem .4rem; color: var(--soft); font-size: var(--t-s); } .composer-note.problem { color: var(--bad); }
 .composer-note .link { margin-left: .4rem; }
 .composer-row { justify-content: flex-start; gap: .1rem; } .composer-row .send { margin-left: auto; }
-.composer-row > .icon { color: var(--soft); }
+.composer-row > .icon { color: var(--soft); } .composer-row { flex-wrap: wrap; row-gap: .25rem; } .own-button { max-width: 15rem; } .own-button > svg { flex: none; }
 .composer-row .picker-button { font-size: var(--t-s); } .mode-button { min-width: 0; } .mode-button span { overflow: hidden; text-overflow: ellipsis; }
 .mode-button.strict { color: var(--cinder-text); }
 @container main (max-width: 34rem) { .mode-button span, .think-button > span:last-child { display: none; } }
@@ -205,7 +205,7 @@ a.button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2
 .memories li { display: flex; align-items: center; gap: .3rem; min-height: 2.7rem; padding: .35rem 0; border-top: 1px solid var(--line); } .memories li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .memories small { display: block; color: var(--faint); }
 .memory-edit { flex: 1; } .memory-edit input { flex: 1 1 16rem; min-width: 0; }
 .reasoning-models { display: grid; gap: .4rem; }
-.reasoning-text { display: grid; gap: .7rem; margin: .3rem 0 .2rem .2rem; padding-left: 1rem; border-left: 1px solid var(--line); color: var(--soft); max-height: 24rem; overflow-y: auto; } .reasoning-text p { white-space: pre-wrap; overflow-wrap: anywhere; } .reasoning-text small { color: var(--faint); }
+.reasoning-text { display: grid; gap: .7rem; margin: .3rem 0 .2rem .2rem; padding-left: 1rem; border-left: 1px solid var(--line); color: var(--soft); max-height: 24rem; overflow-y: auto; } .reasoning-text p { white-space: pre-wrap; overflow-wrap: anywhere; } .reasoning-text small { color: var(--faint); } .reasoning-text .prose { font-size: 1rem; color: inherit; } .reasoning-text .prose p { white-space: normal; }
 .meter { flex: none; }
 .meter-button { anchor-name: --meter-button; } .meter-button.live { gap: .85rem; min-height: 1.9rem; padding: 0 .75rem; background: none; color: var(--text); font-size: var(--t-s); font-weight: var(--w); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter-button small { margin-right: .3rem; color: var(--faint); font-size: .95em; } .meter-button i { font-style: normal; color: var(--faint); }

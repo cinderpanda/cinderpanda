@@ -14,7 +14,9 @@ const profile = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-'));
 const work = mkdtempSync(join(tmpdir(), 'cinderpanda-e2e-notes-')); // not inside the profile, which no tool may touch
 writeFileSync(join(work, 'todo.txt'), 'buy milk\ncall Ania\n');
 
-const launch = () => _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, CINDERPANDA_PROFILE: profile } });
+const start = () => _electron.launch({ executablePath: electronPath, args: ['.'], colorScheme: 'no-override', env: { ...process.env, CINDERPANDA_PROFILE: profile } });
+// Says why a page ended, if one does.
+const launch = async () => { const a = await start(); await a.evaluate(({ app: x }) => { x.on('render-process-gone', (_e, wc, d) => console.log(`page ended: ${d.reason} ${d.exitCode} ${wc.getURL().split('/').at(-1)}`)); x.on('child-process-gone', (_e, d) => console.log(`page ended: ${d.type} ${d.reason} ${d.exitCode}`)); }); a.process().stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (l.startsWith('page ended')) console.log(`    ${l.trim()}`); }); return a; };
 let app = await launch();
 let page = await app.firstWindow();
 const problems = [];
